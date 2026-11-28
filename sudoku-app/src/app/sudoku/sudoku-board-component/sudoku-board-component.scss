@@ -1,13 +1,14 @@
 :host {
-  container-type: size;
-
   display: block;
   height: 100%;
   width: 100%;
   padding: 8px;
 
+  /* Initialized by SudokuBoardComponent (ngAfterViewInit + window resize);
+     mirrors the former container-query formula min(100cqw, (100cqh - 16px) * 0.9). */
+  --boardSide: 0px;
+
   .inner__container {
-    --boardSide: min(100cqw, calc((100cqh - 16px) * 0.9));
     font-size: calc((var(--boardSide) / 9) * 0.8);
 
     display: flex;
