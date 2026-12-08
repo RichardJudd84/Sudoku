@@ -25,13 +25,15 @@ jobs:
         with:
           node-version: '22'
       
+      # The repo root is an npm workspace: sudoku-app and the SudokuImageRecognition
+      # submodule. The app depends on the package by name, so the workspace install
+      # links it from the submodule checkout (nothing is published to npm). The root
+      # build script compiles the package's dist/ first, then builds the app.
       - name: Install dependencies
         run: npm install
-        working-directory: ./sudoku-app
-      
-      - name: Build Angular app
+
+      - name: Build package and app
         run: npm run build
-        working-directory: ./sudoku-app
       
       - name: Build And Deploy
         id: builddeploy

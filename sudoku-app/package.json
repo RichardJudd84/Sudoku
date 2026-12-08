@@ -36,6 +36,7 @@
     "@fortawesome/free-regular-svg-icons": "^7.1.0",
     "@fortawesome/free-solid-svg-icons": "^7.1.0",
     "rxjs": "~7.8.0",
+    "sudoku-image-recognition": "^0.2.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
@@ -45,6 +46,7 @@
     "@types/node": "^20.17.19",
     "jsdom": "^27.1.0",
     "prettier": "^3.8.1",
+    "rollup": "npm:@rollup/wasm-node@^4.30.0",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
   }

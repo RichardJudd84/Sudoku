@@ -4,4 +4,55 @@
 
 .board__container {
   height: calc(100% - var(--controlsHeight));
+  position: relative;
+}
+
+/* the picker is opened by the scan control, never shown */
+.scan__file {
+  display: none;
+}
+
+.scan__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.scan__spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid lightyellow;
+  border-top-color: black;
+  border-radius: 50%;
+  animation: scan-spin 1s linear infinite;
+}
+
+@keyframes scan-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.scan__busy {
+  font-size: 14px;
+}
+
+.scan__message {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: black;
+  background-color: lightyellow;
+  border: 1px solid black;
+  border-radius: 4px;
 }

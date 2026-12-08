@@ -1,68 +1,74 @@
 # SudokuApp
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.1.2.
+The Angular app in this repository (Angular 21, standalone components, SCSS, PWA).
+It is one workspace of the repo root — see [the repo README](../README.md) and
+[AGENTS.md](../AGENTS.md) for the workspace layout, the `SudokuImageRecognition`
+submodule, and the root-level commands.
+
+## What the app does
+
+- **`/new` — enter a puzzle.** Type the given clues by pressing a number and clicking a
+  cell (each clue becomes a readonly given), **or press the camera button and take a
+  photo** of a printed puzzle: the recognizer reads the givens and fills the board
+  (readonly), reporting how many clues it read and how many cells it left empty.
+  Press **Play** to save the puzzle and start solving.
+- **`/play` — solve the puzzle.** Fill cells with the selected number, toggle pencil
+  marks (possible values) with the board's mode button, and press **Reset** to clear
+  every non-given cell. Progress is auto-saved to `localStorage` (one saved game) and
+  restored when you return.
+
+There is **no puzzle generator, no solver, no validation and no win detection** — the
+app stores what you enter, and you check your own solution.
+
+## Scanning a photo
+
+- The camera button opens the file picker (`capture="environment"` → the phone camera).
+  Supported shots: JPEG, printed digits, **grid lines visible**, straight-on, one
+  puzzle per image.
+- Recognition runs **in the browser tab** (no server, no Web Worker, no WASM) from a
+  **lazy chunk** that is fetched only when you pick a photo, so the initial app load is
+  unchanged. A scan of a typical phone photo takes ~1 second on a desktop.
+- A scan **replaces the whole board**. A failure (unreadable JPEG, no grid found,
+  contradictory grid) shows a message and leaves the board as it was; cells the
+  recognizer could not read are left empty and named in the summary, so check them.
+- A scanned given can be **corrected** on `/new`: press a different number and click the
+  cell. Pressing the cell's own number again clears it.
+- The lazy chunk is precached by the service worker, so scanning works offline.
 
 ## Development server
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+To start a local development server, run `npm start` (or `ng serve`) inside this
+folder, and open `http://localhost:4200/`. The app reloads when you modify sources.
+Use `ng serve --host 0.0.0.0` to test on a phone over the network.
 
 ## Code scaffolding
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
+`ng generate component component-name` (see `ng generate --help` for all schematics).
 
 ## Building
 
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+`npm run build` (from here, or `npm run build` at the repo root, which also builds the
+recognition package first). The production build goes to
+`dist/angular-basic/browser`.
 
 ## Running unit tests
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+`npm test` (from here, or `npm test` at the repo root, which runs the recognition
+package's suite first). Runner: Vitest, jsdom environment.
 
-```bash
-ng test
-```
+On Windows the Vitest runner uses the WebAssembly rollup build (the native rollup
+binary is blocked by Smart App Control on this machine); see `overrides` in
+`package.json`.
 
 ## Running end-to-end tests
 
-For end-to-end (e2e) testing, run:
+`ng e2e` — Angular CLI has no e2e framework by default; pick one that suits.
+
+## Serving the built PWA (service worker needs HTTPS)
 
 ```bash
-ng e2e
+npm run build -- --configuration production
+python server.py --dir dist/angular-basic/browser --port 8080 --ssl
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
-
-To serve with service worker
-run: ng build --configuration production
-run: python server.py --dir dist/sudoku-app/browser --port 8080 --ssl
-open browser in localhost:8080
-or over network 192.168.1.24:8080
-
-To test over network with hot reload
-run: ng serve --host 0.0.0.0
+Then open `localhost:8080` (or the network address, e.g. `192.168.1.24:8080`).

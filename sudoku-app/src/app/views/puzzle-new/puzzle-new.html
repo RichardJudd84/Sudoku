@@ -1,9 +1,33 @@
 <div class="controls__container">
   <app-sudoku-contols>
+    <app-scan-control (click)="pickPhoto()" />
     <app-reset-control (click)="clearPuzzle()" />
     <app-play-control (click)="play()" />
   </app-sudoku-contols>
+  <div class="scan__hint">
+    Scan reads a photo of a printed puzzle: grid lines visible, digits printed, straight-on,
+    one puzzle per image.
+  </div>
 </div>
 <div class="board__container">
   <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'" />
+  @if (scanning) {
+    <div class="scan__overlay">
+      <span class="scan__spinner" aria-hidden="true"></span>
+      <span class="scan__busy">Reading the photo&hellip;</span>
+    </div>
+  }
+  @if (message) {
+    <div class="scan__message" role="status" title="click to dismiss" (click)="message = null">
+      {{ message }}
+    </div>
+  }
 </div>
+<input
+  #photo
+  class="scan__file"
+  type="file"
+  accept="image/jpeg"
+  capture="environment"
+  (change)="photoChosen(photo)"
+/>
