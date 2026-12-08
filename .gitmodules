@@ -1,0 +1,3 @@
+[submodule "SudokuImageRecognition"]
+	path = SudokuImageRecognition
+	url = https://github.com/RichardJudd84/SudokuImageRecognition.git
