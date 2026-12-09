@@ -1,0 +1,13 @@
+{
+  "name": "sudoku",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "sudoku-app",
+    "SudokuImageRecognition"
+  ],
+  "scripts": {
+    "build": "npm run build -w sudoku-image-recognition && npm run build -w sudoku-app",
+    "test": "npm run test -w sudoku-image-recognition && npm run test -w sudoku-app"
+  }
+}

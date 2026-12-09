@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnDestroy } from '@angular/core';
 import { SudokuCellComponent } from './sudoku-cell-component/sudoku-cell-component';
 import { CellValue, InputMode, SudokuCell, SudokuPuzzle } from '../models/sudoku-models';
 import { cellValues } from '../models/sudoku-constants';
@@ -14,7 +14,7 @@ import { Router } from '@angular/router';
   templateUrl: './sudoku-board-component.html',
   styleUrl: './sudoku-board-component.scss',
 })
-export class SudokuBoardComponent {
+export class SudokuBoardComponent implements AfterViewInit, OnDestroy {
   faPenToSquare = faPenToSquare;
   faPencil = faPencil;
   faPen = faPen;
@@ -25,10 +25,26 @@ export class SudokuBoardComponent {
 
   protected selectedValue: CellValue = '1';
 
+  private readonly host: HTMLElement;
+  private readonly onResize: () => void;
+
   constructor(
+    private readonly elRef: ElementRef<HTMLElement>,
     private readonly dataProvider: SudokuDataProvider,
     private readonly router: Router,
-  ) {}
+  ) {
+    this.host = elRef.nativeElement;
+    this.onResize = () => this.updateBoardSide();
+  }
+
+  ngAfterViewInit(): void {
+    window.addEventListener('resize', this.onResize);
+    this.updateBoardSide();
+  }
+
+  ngOnDestroy(): void {
+    window.removeEventListener('resize', this.onResize);
+  }
 
   protected selectValue(value: CellValue) {
     this.selectedValue = value;
@@ -50,5 +66,20 @@ export class SudokuBoardComponent {
   protected savePuzzle() {
     this.dataProvider.savePuzzle(this.cells);
     this.router.navigate(['/sudoku/play']);
+  }
+
+  /**
+   * Sizes the board from the host's measured size (replaces the former
+   * container-query formula min(100cqw, calc((100cqh - 16px) * 0.9)));
+   * cqw/cqh were the host's content-box size, i.e. clientWidth/clientHeight minus padding.
+   */
+  private updateBoardSide(): void {
+    const style = getComputedStyle(this.host);
+    const padH = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const padV = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    const widthLimit = this.host.clientWidth - padH;
+    const heightLimit = (this.host.clientHeight - padV - 16) * 0.9;
+    const side = Math.max(0, Math.min(widthLimit, heightLimit));
+    this.host.style.setProperty('--boardSide', `${side}px`);
   }
 }

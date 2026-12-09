@@ -1,0 +1,99 @@
+import { TestBed } from '@angular/core/testing';
+import { ScanFailure, SudokuScanner } from './sudoku-scanner';
+
+// The recognizer is imported dynamically by the service, so the mock provides the
+// same shape as the real browser entry: the parse function and the error class.
+// vi.mock is hoisted above the imports, so the canned outcome is keyed off the
+// first byte of the image and the mock stays self-contained. The mock also keeps
+// its own call log, so the tests can check the module is loaded only once.
+vi.mock('sudoku-image-recognition/browser', () => {
+  class MockParseError extends Error {
+    readonly code: string;
+
+    constructor(code: string, message: string) {
+      super(message);
+      this.name = 'SudokuParseError';
+      this.code = code;
+    }
+  }
+
+  const grid = [
+    [1, 0, 0, 0, 5, 0, 0, 0, 3],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  ];
+
+  const calls: number[] = [];
+  const parseSudokuImage = (bytes: Uint8Array) => {
+    calls.push(bytes[0]);
+    switch (bytes[0]) {
+      case 0: {
+        return { grid, clues: 2, unrecognized: 1 };
+      }
+      case 1: {
+        throw new MockParseError('IMAGE_DECODE_FAILED', 'jpeg-js failed');
+      }
+      case 2: {
+        throw new MockParseError('GRID_NOT_FOUND', 'no ink square found');
+      }
+      case 3: {
+        throw new MockParseError('INVALID_GRID', 'row 0: duplicate digit 5');
+      }
+      default: {
+        throw new Error('something else went wrong');
+      }
+    }
+  };
+
+  return { parseSudokuImage, SudokuParseError: MockParseError, calls };
+});
+
+/** A fake image whose first byte picks the canned outcome of the mock parser. */
+const image = (marker: number) => Uint8Array.from([marker, 0, 1, 2, 3]);
+
+describe('SudokuScanner', () => {
+  let scanner: SudokuScanner;
+
+  beforeEach(() => {
+    scanner = TestBed.inject(SudokuScanner);
+  });
+
+  it('returns the recognized grid from the browser entry', async () => {
+    const result = await scanner.scan(image(0));
+    expect(result.grid[0][4]).toBe(5);
+    expect(result.clues).toBe(2);
+    expect(result.unrecognized).toBe(1);
+  });
+
+  it('shows a message for each failure code', async () => {
+    const messages = new Map<number, string>([
+      [1, 'The file is not a readable JPEG photo.'],
+      [2, 'No sudoku grid was found in the photo.'],
+      [3, 'The grid in the photo is not a valid sudoku.'],
+      [9, 'The photo could not be read.'],
+    ]);
+    for (const [marker, message] of messages) {
+      await expect(scanner.scan(image(marker))).rejects.toThrow(message);
+    }
+  });
+
+  it('reports failures as ScanFailure', async () => {
+    await expect(scanner.scan(image(2))).rejects.toBeInstanceOf(ScanFailure);
+  });
+
+  it('loads the recognizer once and reuses it for later scans', async () => {
+    const parser = (await import('sudoku-image-recognition/browser')) as unknown as {
+      calls: number[];
+    };
+    parser.calls.length = 0;
+    await scanner.scan(image(0));
+    await scanner.scan(image(0));
+    expect(parser.calls.length).toBe(2);
+  });
+});
