@@ -287,8 +287,27 @@ bytes, reading it as u16 rejects a big-endian tag) and
   first pick, exactly **one** request for `sudoku-image-recognition_browser.js`, cached
   for later scans. Initial bundle is 76.92 kB under `ng serve` (unchanged), 355.63 kB
   in the production build. Console: **no errors, no warnings** across 5 scans. ✅
-- [ ] **4.5** Deploy to Azure Static Web Apps via the workflow; verify the
-  submodule checkout, the workspace install, and the served chunk sizes.
+- [x] **4.5** CI (PR #1, run #9) green in **1m 40s**: `actions/checkout@v3` with
+  `submodules: true` clones the package at the pinned **`b476961`**, root
+  `npm install` links the workspace package (Oryx reports `Detected the following
+  frameworks: Angular, Typescript`, Node 22.23.2), `npm run build` runs the package
+  `tsc` then `ng build` with **initial total 355.63 kB (92.05 kB transfer)** and
+  lazy `parse` **239.06 kB raw / 18.76 kB transfer** — byte-identical to the local
+  build; only the expected `jpeg-js is not ESM` warning. Deploy `Status:
+  Succeeded`, preview site **`https://green-smoke-038991810-1.centralus.6.azurestaticapps.net`**.
+  Verified in a browser against that preview: `/new` served by the SPA fallback,
+  sample 1 scans to the **exact 30-clue grid** ("30 clues read", 682 ms including
+  the first chunk fetch), givens are readonly in `/play` (clicking the scanned `1`
+  changes nothing), Play saves (`saved_puzzles`, 11 380 bytes) and a reload restores
+  the same grid, `blank.jpg` → "No sudoku grid was found in the photo."; the
+  recognizer chunk is requested **only** after a photo is picked, `ngsw.json`'s
+  prefetch `app` group contains `/chunk-E4F4WOFE.js`, and the service worker is
+  active. Console: **0 errors**; 1 benign warning (a preload / service-worker
+  "cross-world resource mismatch" on the 898-byte runtime chunk
+  `chunk-KAT7YFEL.js`). Two prerequisites found: the package repo must be readable
+  by the runner (it was private, so `GITHUB_TOKEN` could not clone it → "repository
+  … not found"), and the pinned commit must be reachable from the package's default
+  branch (it was on `pure-js-recognition` only). ✅
 - [x] **4.6** `README` / `AGENTS.md` updated with the Scan feature, the root-level
   workspace commands, and the gotchas found in the browser (see below). ✅
 
