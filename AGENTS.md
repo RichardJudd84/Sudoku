@@ -151,6 +151,7 @@ Readonly cells ignore `VALUE` and `POSSIBLE_VALUES` input.
 - `ngsw-config.json`'s `app` asset group prefetches `/*.js`, which includes the lazy `parse` chunk, so a scan also works offline.
 - **Submodule in CI**: the runner can only check out the pinned submodule commit if (a) the package repo is readable by `GITHUB_TOKEN` (public, or a `token:` on the checkout step with a PAT that can read it), and (b) the pinned commit is reachable from the package's **default branch**. A private package repo fails with `repository '…' not found`; a commit on a non-default branch fails with `… referenced commit not found`. Pushing the package to `main` satisfies both.
 - Deployed preview builds print their URL in the `Build And Deploy` step log (`Visit your site at: …`); the deploy also tries to post a PR comment and logs `Unexectedly failed to add GitHub comment` when `GITHUB_TOKEN` lacks permission — harmless.
+- Production site: **`https://green-smoke-038991810.6.azurestaticapps.net`** (pushes to `main`); PR deploys serve the `-1` host (`green-smoke-038991810-1.centralus.6.azurestaticapps.net`). The `centralus` subdomain form 404s.
 
 ## Testing
 

@@ -307,9 +307,19 @@ bytes, reading it as u16 rejects a big-endian tag) and
   `chunk-KAT7YFEL.js`). Two prerequisites found: the package repo must be readable
   by the runner (it was private, so `GITHUB_TOKEN` could not clone it → "repository
   … not found"), and the pinned commit must be reachable from the package's default
-  branch (it was on `pure-js-recognition` only). ✅
+  branch (it was on `pure-js-recognition` only).
 - [x] **4.6** `README` / `AGENTS.md` updated with the Scan feature, the root-level
   workspace commands, and the gotchas found in the browser (see below). ✅
+- [x] **4.7** Merged PR #1 (**`15744fe`**); the push run **#11** is green in **1m 41s**
+  and deploys the production site **`https://green-smoke-038991810.6.azurestaticapps.net`**
+  (the `-1` host is the PR preview). Verified there in a browser: sample 1 → **exact
+  30-clue grid** (809 ms, first scan incl. the chunk fetch), sample 2 → **exact 26**
+  (513 ms), sample 3 → **exact 36** (512 ms), `blank.jpg` → "No sudoku grid was found
+  in the photo."; givens are readonly in `/play`, Play saves (`saved_puzzles`,
+  11 380 bytes) and a reload restores the 30-clue grid; the recognizer chunk is
+  fetched only after a photo is picked; the active service worker's `app` cache holds
+  **7** entries including `/chunk-E4F4WOFE.js`, so a scan works offline; console
+  **0 errors**, 1 benign preload / service-worker warning. ✅
 
 ## Definition of done
 
