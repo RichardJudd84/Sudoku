@@ -1,0 +1,71 @@
+@if (loadError) {
+  <p class="review__error" role="alert">{{ loadError }}</p>
+} @else if (!image) {
+  <p class="review__loading">Opening the photo&hellip;</p>
+} @else {
+  <div class="review__viewport">
+    <div
+      class="review__stage"
+      [style.width.px]="stageSize"
+      [style.height.px]="stageSize"
+      (pointerdown)="pointerDown($event)"
+      (pointermove)="pointerMove($event)"
+      (pointerup)="pointerUp($event)"
+      (pointercancel)="pointerUp($event)"
+    >
+      <img
+        class="review__img"
+        [src]="imageUrl"
+        [style.transform]="transformStyle()"
+        alt="The selected puzzle photo"
+        draggable="false"
+      />
+      <svg
+        class="review__guides"
+        [attr.width]="stageSize"
+        [attr.height]="stageSize"
+        aria-hidden="true"
+      >
+        @for (i of [1, 2]; track i) {
+          <line
+            [attr.x1]="(stageSize * i) / 3"
+            y1="0"
+            [attr.x2]="(stageSize * i) / 3"
+            [attr.y2]="stageSize"
+          />
+          <line
+            x1="0"
+            [attr.y1]="(stageSize * i) / 3"
+            [attr.x2]="stageSize"
+            [attr.y2]="(stageSize * i) / 3"
+          />
+        }
+      </svg>
+    </div>
+  </div>
+}
+@if (renderError) {
+  <p class="review__error review__error--inline" role="alert">{{ renderError }}</p>
+}
+<div class="review__bar">
+  <button type="button" (click)="cancel()">Cancel</button>
+  @if (image) {
+    <button type="button" (click)="rotate(-1)" aria-label="Rotate left">
+      <fa-icon [icon]="faRotateLeft" />
+    </button>
+    <button type="button" (click)="rotate(1)" aria-label="Rotate right">
+      <fa-icon [icon]="faRotateRight" />
+    </button>
+    <button type="button" (click)="zoomBy(1 / 1.4)" aria-label="Zoom out">
+      <fa-icon [icon]="faMagnifyingGlassMinus" />
+    </button>
+    <button type="button" (click)="zoomBy(1.4)" aria-label="Zoom in">
+      <fa-icon [icon]="faMagnifyingGlassPlus" />
+    </button>
+    <button type="button" (click)="resetView()">Reset</button>
+  }
+  <button type="button" class="review__scan" [disabled]="busy || !image" (click)="confirm()">
+    <fa-icon [icon]="faCamera" />
+    {{ busy ? 'Reading…' : 'Scan photo' }}
+  </button>
+</div>

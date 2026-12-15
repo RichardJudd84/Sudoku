@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PuzzleNewComponent } from './puzzle-new';
 import { ScanFailure, ScanResult, SudokuScanner } from '../../core/services/sudoku-scanner';
+import { PhotoProcessor } from '../../core/services/photo-processor';
+import { settle } from '../../testing/settle';
 
 /** The grid the stub scanner answers with: three givens, everything else empty. */
 const GRID: number[][] = [
@@ -27,39 +29,92 @@ class StubScanner {
   }
 }
 
-/** Picks a photo through the view's hidden file input. jsdom's File has no
- *  arrayBuffer(), so the double provides the one method the view uses.
- */
-function choosePhoto(fixture: ComponentFixture<PuzzleNewComponent>, bytes: number[]) {
+/** jsdom cannot decode or render images, so the processor answers with a fixed
+ *  image object and fixed JPEG bytes: what is under test is the view's wiring,
+ *  not the pixels. */
+class StubProcessor {
+  loaded: File[] = [];
+  renders = 0;
+  outcome: () => Promise<Uint8Array> = () => Promise.resolve(Uint8Array.from([7, 3, 1]));
+
+  load(file: File) {
+    this.loaded.push(file);
+    return Promise.resolve({
+      image: { width: 4, height: 4 } as unknown as HTMLImageElement,
+      url: 'blob:stub',
+    });
+  }
+
+  render(): Promise<Uint8Array> {
+    this.renders++;
+    return this.outcome();
+  }
+}
+
+/** Picks a photo through the view's hidden file input. */
+function choosePhoto(fixture: ComponentFixture<PuzzleNewComponent>) {
   const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
-  const file = {
-    name: 'photo.jpg',
-    arrayBuffer: () => Promise.resolve(Uint8Array.from(bytes).buffer),
-  } as unknown as File;
+  const file = { name: 'photo.jpg' } as unknown as File;
   Object.defineProperty(input, 'files', { value: [file] });
   input.dispatchEvent(new Event('change'));
 }
 
+/** Picks a photo and waits until the review overlay shows its stage: the first
+ *  settle renders the overlay and starts the child's image load, the second
+ *  lets that load resolve and renders the stage (zoneless timing, see `settle`). */
+async function openReview(fixture: ComponentFixture<PuzzleNewComponent>) {
+  choosePhoto(fixture);
+  await settle(fixture);
+  await settle(fixture);
+}
+
+/** Presses the review overlay's "Scan photo" button. */
+function confirmReview(fixture: ComponentFixture<PuzzleNewComponent>) {
+  (
+    fixture.nativeElement.querySelector('.review__scan') as HTMLButtonElement
+  ).click();
+}
+
 describe('PuzzleNewComponent scan', () => {
   let scanner: StubScanner;
+  let processor: StubProcessor;
   let fixture: ComponentFixture<PuzzleNewComponent>;
 
   beforeEach(async () => {
     scanner = new StubScanner();
+    processor = new StubProcessor();
     await TestBed.configureTestingModule({
       imports: [PuzzleNewComponent],
-      providers: [provideRouter([]), { provide: SudokuScanner, useValue: scanner }],
+      providers: [
+        provideRouter([]),
+        { provide: SudokuScanner, useValue: scanner },
+        { provide: PhotoProcessor, useValue: processor },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PuzzleNewComponent);
     fixture.detectChanges();
-    await fixture.whenStable();
+  });
+
+  it('opens the review overlay for a picked photo instead of scanning at once', async () => {
+    await openReview(fixture);
+
+    expect(processor.loaded).toHaveLength(1);
+    expect(scanner.scans).toHaveLength(0);
+    expect(fixture.componentInstance.reviewFile).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-photo-review')).not.toBeNull();
+  });
+
+  it('the picker takes camera photos and images already on the device', () => {
+    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.accept).toBe('image/*');
+    expect(input.hasAttribute('capture')).toBe(false);
   });
 
   it('replaces the board with the recognized givens as readonly clues', async () => {
-    choosePhoto(fixture, [7, 3, 1]);
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
 
     const puzzle = fixture.componentInstance.puzzle;
     expect(puzzle[0][0].value).toBe('1');
@@ -68,24 +123,30 @@ describe('PuzzleNewComponent scan', () => {
     expect(puzzle[0][4].readonly).toBe(true);
     expect(puzzle[1][3].value).toBeNull();
     expect(puzzle[1][3].readonly).toBe(false);
+    expect(processor.renders).toBe(1);
     expect(scanner.scans[0]).toEqual(Uint8Array.from([7, 3, 1]));
     expect(fixture.componentInstance.message).toBe('3 clues read');
     expect(fixture.componentInstance.scanning).toBe(false);
+    expect(fixture.componentInstance.reviewFile).toBeNull();
     expect(fixture.nativeElement.querySelector('.scan__overlay')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain('3 clues read');
+    expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain(
+      '3 clues read',
+    );
   });
 
   it('names the cells the recognizer left empty so the user checks them', async () => {
     scanner.outcome = () => Promise.resolve({ grid: GRID, clues: 3, unrecognized: 2 });
-    choosePhoto(fixture, [7]);
-    await fixture.whenStable();
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
     expect(fixture.componentInstance.message).toBe('3 clues read, 2 cell(s) left empty - check them');
   });
 
-  it('shows the busy indicator while the photo is being read', () => {
+  it('shows the busy indicator while the photo is being read', async () => {
     scanner.outcome = () => new Promise<ScanResult>(() => {});
-    choosePhoto(fixture, [7]);
-    fixture.detectChanges();
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
 
     expect(fixture.componentInstance.scanning).toBe(true);
     const overlay = fixture.nativeElement.querySelector('.scan__overlay') as HTMLElement;
@@ -97,9 +158,9 @@ describe('PuzzleNewComponent scan', () => {
       Promise.reject(new ScanFailure('No sudoku grid was found in the photo.'));
     const before = fixture.componentInstance.puzzle;
 
-    choosePhoto(fixture, [7]);
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
 
     expect(fixture.componentInstance.message).toBe('No sudoku grid was found in the photo.');
     expect(fixture.componentInstance.puzzle).toBe(before);
@@ -108,6 +169,18 @@ describe('PuzzleNewComponent scan', () => {
     expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain(
       'No sudoku grid was found in the photo.',
     );
+  });
+
+  it('cancel closes the review without scanning', async () => {
+    await openReview(fixture);
+
+    (
+      fixture.nativeElement.querySelector('.review__bar button') as HTMLButtonElement
+    ).click();
+    await settle(fixture);
+
+    expect(fixture.componentInstance.reviewFile).toBeNull();
+    expect(scanner.scans).toHaveLength(0);
   });
 
   it('the scan control opens the photo picker, and not twice while busy', () => {

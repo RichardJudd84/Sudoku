@@ -4,6 +4,14 @@
   width: 100%;
   padding: 8px;
 
+  /* Clip the board to the host: while a resize is in flight the previous
+     --boardSide can still be larger than the new space, and an overflowing
+     board would give `main` scrollbars — whose 15px shrink the observed host
+     size, feeding back into updateBoardSide() (Chrome reports "ResizeObserver
+     loop completed with undelivered notifications"). The board is always
+     sized to fit, so nothing legitimate is ever clipped. */
+  overflow: hidden;
+
   /* Initialized by SudokuBoardComponent (ngAfterViewInit + window resize);
      mirrors the former container-query formula min(100cqw, (100cqh - 16px) * 0.9). */
   --boardSide: 0px;

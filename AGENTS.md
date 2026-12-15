@@ -36,7 +36,8 @@ Sudoku/                       # repo root: git + the npm workspace root
 │           │   ├── components/header/    # header-component: shows active route title
 │           │   ├── guards/               # saved-game-guard, save-on-nav-guard
 │           │   └── services/             # sudoku-builder, sudoku-data-provider,
-│           │                             # sudoku-utils, sudoku-scanner
+│           │                             # sudoku-utils, sudoku-scanner,
+│           │                             # photo-processor, photo-transform
 │           ├── sudoku/
 │           │   ├── models/               # sudoku-models.ts, sudoku-constants.ts
 │           │   ├── sudoku-board-component/
@@ -46,6 +47,7 @@ Sudoku/                       # repo root: git + the npm workspace root
 │           │           └── icon-control/       # renaming everywhere at once
 │           └── views/
 │               ├── puzzle-new/           # route: /new  — enter clues / scan a photo
+│               │   └── photo-review/     # full-screen review overlay (zoom/crop/rotate)
 │               └── sudoku-play/          # route: /play — solve puzzle (default)
 └── SudokuImageRecognition/   # git submodule, its own repo/README/docs
     ├── package.json          # sudoku-image-recognition; `prepare` builds dist/
@@ -90,7 +92,7 @@ Route `title` fields are displayed by `header-component` (it walks to the deepes
 ### Views
 
 - **`views/sudoku-play/sudoku-play.ts`** (`SudokuPlayComponent`): loads the saved puzzle from `SudokuDataProvider` in the constructor; saves on `window:beforeunload` (`@HostListener`); controls: **Reset** (`SudokuUtils.resetGame`) and **New** (navigate to `new`).
-- **`views/puzzle-new/puzzle-new.ts`** (`PuzzleNewComponent`): creates a blank grid via `SudokuBuilder.getNewPuzzle()`; the board is rendered in `inputMode="PUZZLE"`; controls: **Scan** (hidden `<input type="file" capture>` → `photoChosen()`), **Reset** (`clearPuzzle()`) and **Play** (save to `localStorage` → navigate to `play`). A scan replaces the board with a fresh grid whose recognized clues are readonly givens; `scanning` drives a full-screen busy overlay and `message` a dismissible toast.
+- **`views/puzzle-new/puzzle-new.ts`** (`PuzzleNewComponent`): creates a blank grid via `SudokuBuilder.getNewPuzzle()`; the board is rendered in `inputMode="PUZZLE"`; controls: **Scan** (hidden `<input type="file" accept="image/*">` — no `capture`, so the gallery is reachable too — → `pickPhoto()` opens the `PhotoReviewComponent` overlay), **Reset** (`clearPuzzle()`) and **Play** (save to `localStorage` → navigate to `play`). Confirming the review scans the framed crop and replaces the board with a fresh grid whose recognized clues are readonly givens; `scanning` drives a busy overlay over the board and `message` a dismissible toast.
 
 ### Core services (`src/app/core/services/`)
 
@@ -100,10 +102,15 @@ Route `title` fields are displayed by `header-component` (it walks to the deepes
 | `SudokuDataProvider` | `localStorage` persistence under key **`saved_puzzles`** — exactly **one** saved puzzle (`savePuzzle`, `getPuzzle`, `hasSavedPuzzled`) |
 | `SudokuUtils` | `resetGame(puzzle)`: clears `value` + all `possibleValues` on every non-readonly cell (mutates in place) |
 | `SudokuScanner` | `scan(bytes)` → `Promise<ScanResult>`; loads `sudoku-image-recognition/browser` via a **dynamic `import()`** (cached), and turns `SudokuParseError.code` into a `ScanFailure` with a user-facing message |
+| `PhotoProcessor` | turns the picked file into recognizer bytes: `load(file)` decodes through an `<img>` (the browser applies the **EXIF orientation** tag, so a rotated phone photo arrives upright and any browser-decodable image works), `render(image, view, stage)` draws the review stage's crop to a square JPEG at the photo's **own pixel density** (see gotcha 13) |
+| `photo-transform.ts` (pure functions, not a service) | the shared geometry of the review stage — `ImageView` (zoom/offset/turn), `fitScale`, `viewTransform`, `cssTransform` (the `<img>` preview) and `applyViewTransform` (the same chain on a canvas context). One definition for both paths keeps the crop WYSIWYG |
 
 ### Scanning (the photo feature)
 
-- `SudokuScanner` does `await import('sudoku-image-recognition/browser')` inside `scan()` — esbuild puts the whole recognizer in a **lazy chunk** named `parse` (239 kB raw, ~19 kB transfer), so the initial bundle is unchanged. It is loaded once and cached; nothing is fetched until the user picks a photo.
+- Picking a file (`accept="image/*"`, no `capture` — camera **or gallery**) opens the **`PhotoReviewComponent`** overlay instead of scanning straight away: a full-screen stage with 3×3 guides where the user can **pan** (drag), **zoom** (wheel/pinch or the ± buttons, ×1.4 steps, 1–8×), **rotate** in quarter turns and **Reset** the view. **Scan photo** hands the framed crop to the recognizer; **Cancel** closes without scanning. The stage measures itself with a `ResizeObserver` on the viewport (see gotcha 14).
+- `PhotoProcessor.load()` decodes the file through an `<img>` object URL, so the browser applies the **EXIF orientation** tag (a landscape-shot phone photo arrives upright) and any browser-decodable image works (PNG, WebP, HEIC on Safari) — not just JPEG. Decode failure keeps the overlay open with a message.
+- `PhotoProcessor.render()` draws exactly what the stage shows — the same transform chain as the CSS preview (`photo-transform.ts`) applied to a canvas — into a square JPEG at the photo's **own pixel density** (`max(naturalWidth, naturalHeight) / zoom`, clamped 800–4000 px; see gotcha 13). A scan failure keeps the overlay's error distinct (`renderError`) from a decode failure (`loadError`).
+- `SudokuScanner` does `await import('sudoku-image-recognition/browser')` inside `scan()` — esbuild puts the whole recognizer in a **lazy chunk** named `parse` (239 kB raw, ~19 kB transfer), so the initial bundle is unchanged. It is loaded once and cached; nothing is fetched until the user confirms a scan.
 - The package entry returns `{ grid, clues, unrecognized }` (`grid[row][col]` is `0..9`). Failures are `SudokuParseError` with codes `IMAGE_DECODE_FAILED`, `GRID_NOT_FOUND`, `INVALID_GRID`; the service maps them to messages (an unknown error gets a generic one).
 - `PuzzleNewComponent.buildPuzzle()` turns digits > 0 into `builder.getNewCell(digit)` — i.e. **readonly** givens; `summary()` reports "N clues read" plus "M cell(s) left empty - check them" when `unrecognized > 0`.
 - A scan replaces the **whole board**; the old board is not kept. Play/Reset/the guards are unchanged.
@@ -128,9 +135,10 @@ Readonly cells ignore `VALUE` and `POSSIBLE_VALUES` input.
 
 ### Components
 
-- `sudoku-board-component` (`SudokuBoardComponent`): renders the 9×9 grid, the 1–9 number selector, and the mode toggle button (pencil ↔ square-pen icons; disabled in `PUZZLE` mode). The selected number is shared with cells via two-way `[(selectedValue)]`.
+- `sudoku-board-component` (`SudokuBoardComponent`): renders the 9×9 grid, the 1–9 number selector, and the mode toggle button (pencil ↔ square-pen icons; disabled in `PUZZLE` mode). The selected number is shared with cells via two-way `[(selectedValue)]`. The board's side is set from a `ResizeObserver` on the host (`--boardSide` write, guarded — see gotcha 14).
 - `sudoku-cell-component` (`SudokuCellComponent`): one cell; shows pencil marks (small numbers in the cell's 3×3 grid) when the cell has no value and mode ≠ `PUZZLE`; click → `cellClicked()`; keyboard `1`–`9` on a focused cell also sets the value and emits `selectedValueChange`.
 - `sudoku-contols-component` (`SudokuControlsComponent`): dumb wrapper with `<ng-content/>`. Control buttons: `new-control`, `play-control`, `reset-control`, `save-control`, `scan-control`, all built on the reusable `icon-control`.
+- `photo-review/photo-review.ts` (`PhotoReviewComponent`): the full-screen review overlay (inputs: `file`; outputs: `confirmed(bytes)`, `cancelled`). Owns the `ImageView` state (zoom/offset/turn), the stage sizing, pointer/wheel/keyboard input, and the busy/error states; the controls bar renders in **all** states so Cancel is always available.
 - `header-component`: root header showing the current route title.
 - `App` shell (`app.ts`): `HeaderComponent` + `RouterOutlet`.
 
@@ -155,8 +163,8 @@ Readonly cells ignore `VALUE` and `POSSIBLE_VALUES` input.
 
 ## Testing
 
-- Runner: Vitest via the `@angular/build:unit-test` architect target (`ng test`), jsdom environment (`jsdom` devDependency). `tsconfig.spec.json` adds `"node"` to `types` (the sample-photo spec uses `node:fs`).
-- App specs (21 tests): `app.spec.ts`, `core/services/sudoku-scanner.spec.ts` (mocked browser entry), `core/services/sudoku-scanner-samples.spec.ts` (the three real sample photos + `blank.jpg`, read straight from the submodule checkout via `process.cwd()`), `controls/scan-control.spec.ts`, `views/puzzle-new/puzzle-new.spec.ts` (stubbed scanner), `sudoku-cell-component.spec.ts` (readonly / puzzle-mode correction).
+- Runner: Vitest via the `@angular/build:unit-test` architect target (`ng test`), jsdom environment (`jsdom` devDependency). `tsconfig.spec.json` adds `"node"` to `types` (the sample-photo spec uses `node:fs`). **The app is zoneless** (Angular 21 default, no zone.js): promise continuations and native listeners are invisible to change detection, and `ComponentFixture.whenStable()` does not wait for raw microtasks — specs that drive async flows use the shared `settle()` helper (`src/app/testing/settle.ts`), which drains the microtask queue via a macrotask and then runs `detectChanges()`.
+- App specs (37 tests, 8 files): `app.spec.ts`, `core/services/sudoku-scanner.spec.ts` (mocked browser entry), `core/services/sudoku-scanner-samples.spec.ts` (the three real sample photos + `blank.jpg`, read straight from the submodule checkout via `process.cwd()`), `core/services/photo-transform.spec.ts` (the shared stage geometry), `controls/scan-control.spec.ts`, `views/puzzle-new/puzzle-new.spec.ts` (stubbed scanner + processor), `views/puzzle-new/photo-review/photo-review.spec.ts` (stubbed processor; jsdom has no canvas/image decoding), `sudoku-cell-component.spec.ts` (readonly / puzzle-mode correction).
 - Package specs (9 files, 84 tests) — see `SudokuImageRecognition/README.md`. One of them, `test/portability.test.ts`, walks the `dist/parse.js` module graph and fails if any module in it uses `node:` imports, `require`, `__dirname`, `process`, or `Buffer`.
 - ⚠️ **Windows**: the app's Vitest runner needs the native rollup binary, which Smart App Control blocks. `package.json` overrides `rollup` with `npm:@rollup/wasm-node@^4.30.0`; the package's own vitest does not need the override.
 
@@ -169,11 +177,14 @@ Readonly cells ignore `VALUE` and `POSSIBLE_VALUES` input.
 5. **Naming quirks** — folder `sudoku-contols-component` (typo "contols") and selector `app-sudoku-contols` are as-shipped; component files use a `-component` suffix but view components (`puzzle-new.ts`, `sudoku-play.ts`) do not.
 6. **Control buttons are DOM-click wrappers, not `@Output` chains** — `app-*-control` renders `icon-control` and has **no** `@Output`; the consumer binds `(click)="…"` on the control's host, and the button click inside `icon-control` bubbles to it. Chaining an `@Output` through the wrapper fires the consumer's handler **twice** (once from the `@Output`, once from the bubbled DOM click — measured in `puzzle-new.spec.ts`), which opens the photo picker twice per press. Keep the pattern.
 7. **jsdom has no `File.arrayBuffer()`** — the puzzle-new spec feeds the view a file double that supplies `arrayBuffer()`; production code uses the real API.
-8. **The recognition package is JPEG-only, printed digits, visible grid lines**; `accept="image/jpeg"` + `capture="environment"` on the file input encodes that. A 90°-rotated sensor plane without EXIF orientation parses as plausible garbage (31 clues on sample 1) rather than an error.
+8. **The recognition package is printed digits, visible grid lines** — the review pipeline now handles the rest: `PhotoProcessor.load()` decodes through an `<img>`, so the browser applies the EXIF orientation tag (the old 90°-rotated-sensor-plane garbage parse is fixed) and any decodable image format works; the overlay's rotate control fixes photos whose orientation the browser still gets wrong (a mis-tagged or over-rotated file). `accept="image/*"` with no `capture` keeps the gallery reachable.
 9. **Build warning** `Module 'jpeg-js' used by '../SudokuImageRecognition/dist/jpeg.js' is not ESM` — expected: `jpeg-js` is CommonJS; it is bundled fine.
 10. **No Node globals in the browser entry** — the recognizer runs in a browser tab. `Buffer`, `node:fs` or `process` in the `dist/parse.js` graph fail at runtime while *every* jsdom test passes (jsdom defines `Buffer`), and the app shows the generic "The photo could not be read." message. `test/portability.test.ts` is the guard; `base64` decoding uses `atob`, not `Buffer.from`.
-11. **The scan resolves outside the Angular zone** — the lazy `import()` of the recognizer is not zone-patched, so the promise continuation is invisible to change detection. `PuzzleNewComponent.photoChosen` ends with `this.cdr.markForCheck()`; without it the busy overlay and the toast never render (measured in the browser: the scan finished, the DOM stayed "Reading the photo…").
+11. **The app is zoneless — promise continuations need `markForCheck()`** — the lazy `import()` of the recognizer is not tracked, so the scan continuation is invisible to change detection: `PuzzleNewComponent.reviewed()`, `PhotoReviewComponent.confirm()`/`setView()`/`reviewed()` and the wheel/ResizeObserver listeners all end with `cdr.markForCheck()` (the stage's `measure()` uses `detectChanges()` — a plain `markForCheck` there can be absorbed by the pass already finishing, leaving the stage at its old zero size). Without these the busy overlay, the toast, or the stage size never render.
 12. **The dev server pre-bundles the workspace package** — `ng serve` caches an optimized copy of `sudoku-image-recognition/browser` under `.angular/cache/<version>/sudoku-app/vite/deps`. Editing `SudokuImageRecognition/dist` does **not** invalidate it: after a package change, delete that cache folder and restart `ng serve`, otherwise the browser runs the old code.
+13. **The scan JPEG is rendered at the photo's own pixel density, with high-quality smoothing** — a fixed 1200 px output broke the acceptance samples: downscaling the 1500×2000 and 1448×2573 photos to 1200 made the recogniser misread them (INVALID_GRID / 37 instead of 36 clues) even at quality 1.0, and the default bilinear smoothing blurred sample 1 enough to fail when it was *upscaled* to the output. `PhotoProcessor.render()` therefore outputs `max(naturalWidth, naturalHeight) / zoom` px (clamped 800–4000; 4000² stays under Safari's canvas-area limit) with `imageSmoothingQuality = 'high'`. All four browser fixtures (3 samples + the EXIF one) then scan to their exact ground-truth grids.
+14. **ResizeObserver + layout can feed back into itself** — the board's host write (`--board-side`) once made `main` grow scrollbars, which shrank the observed host by 15 px, re-firing the observer in a loop (`ResizeObserver loop completed with undelivered notifications`). Fixes: `overflow: hidden` on the board host so a stale oversized board can never overflow `main`, a `lastBoardSide` no-op-write guard in `updateBoardSide()`, and the review stage measuring the viewport's *parent* with a `side !== stageSize` guard. When adding an RO-driven style write, check both directions.
+15. **The service worker serves stale bundles when verifying a new build** — the production app registers ngsw (`registerWhenStable:30000`), and ngsw keeps serving the previously precached `index.html` + hashed bundles after a rebuild, even against a `no-store` static server (error stacks keep pointing at the old `main-*.js` hash). Before testing any new build: unregister all service workers (`navigator.serviceWorker.getRegistrations()` → `unregister()`) and delete every `caches` key, then reload — and remember each prod page load re-registers ngsw ~30 s later, so clean again before the next check.
 
 ## Local environment notes (this machine)
 

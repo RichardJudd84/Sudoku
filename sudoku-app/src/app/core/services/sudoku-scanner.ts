@@ -26,7 +26,7 @@ export class ScanFailure extends Error {
  * (see the import in `load()`).
  */
 const failureMessages: Record<SudokuParseErrorCode, string> = {
-  IMAGE_DECODE_FAILED: 'The file is not a readable JPEG photo.',
+  IMAGE_DECODE_FAILED: 'The file is not a readable image.',
   GRID_NOT_FOUND: 'No sudoku grid was found in the photo.',
   INVALID_GRID: 'The grid in the photo is not a valid sudoku.',
 };

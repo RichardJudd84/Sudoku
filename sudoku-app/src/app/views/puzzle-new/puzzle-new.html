@@ -4,10 +4,10 @@
     <app-reset-control (click)="clearPuzzle()" />
     <app-play-control (click)="play()" />
   </app-sudoku-contols>
-  <div class="scan__hint">
-    Scan reads a photo of a printed puzzle: grid lines visible, digits printed, straight-on,
-    one puzzle per image.
-  </div>
+</div>
+<div class="scan__hint">
+  Scan reads a photo of a printed puzzle: grid lines visible, digits printed, one puzzle per image.
+  Take a photo or pick an existing one, then zoom, crop and rotate it before reading.
 </div>
 <div class="board__container">
   <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'" />
@@ -23,11 +23,17 @@
     </div>
   }
 </div>
+@if (reviewFile) {
+  <app-photo-review
+    [file]="reviewFile"
+    (confirmed)="reviewed($event)"
+    (cancelled)="closeReview()"
+  />
+}
 <input
   #photo
   class="scan__file"
   type="file"
-  accept="image/jpeg"
-  capture="environment"
+  accept="image/*"
   (change)="photoChosen(photo)"
 />

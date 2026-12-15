@@ -9,8 +9,9 @@ submodule, and the root-level commands.
 
 - **`/new` — enter a puzzle.** Type the given clues by pressing a number and clicking a
   cell (each clue becomes a readonly given), **or press the camera button and take a
-  photo** of a printed puzzle: the recognizer reads the givens and fills the board
-  (readonly), reporting how many clues it read and how many cells it left empty.
+  photo** (or pick one from the gallery): a review view lets you zoom, crop and rotate
+  the photo, then the recognizer reads the givens and fills the board (readonly),
+  reporting how many clues it read and how many cells it left empty.
   Press **Play** to save the puzzle and start solving.
 - **`/play` — solve the puzzle.** Fill cells with the selected number, toggle pencil
   marks (possible values) with the board's mode button, and press **Reset** to clear
@@ -22,13 +23,19 @@ app stores what you enter, and you check your own solution.
 
 ## Scanning a photo
 
-- The camera button opens the file picker (`capture="environment"` → the phone camera).
-  Supported shots: JPEG, printed digits, **grid lines visible**, straight-on, one
-  puzzle per image.
+- The camera button opens the file picker (`accept="image/*"` — camera **or gallery**;
+  on a phone the picker offers both). Supported shots: printed digits, **grid lines
+  visible**, one puzzle per image.
+- After picking, a **review view** opens: drag to pan, scroll/pinch or use the ± buttons
+  to zoom (1–8×), rotate in quarter turns, and **Reset** the view. The photo is decoded
+  through the browser's image pipeline, so **EXIF orientation is applied** — a
+  landscape-shot phone photo arrives upright — and PNG/WebP/HEIC work too.
+  **Scan photo** reads exactly the framed crop; **Cancel** closes without scanning.
 - Recognition runs **in the browser tab** (no server, no Web Worker, no WASM) from a
-  **lazy chunk** that is fetched only when you pick a photo, so the initial app load is
-  unchanged. A scan of a typical phone photo takes ~1 second on a desktop.
-- A scan **replaces the whole board**. A failure (unreadable JPEG, no grid found,
+  **lazy chunk** that is fetched only when you confirm a scan, so the initial app load is
+  unchanged. The crop is rendered at the photo's own pixel density; a scan of a typical
+  phone photo takes ~1 second on a desktop.
+- A scan **replaces the whole board**. A failure (unreadable image, no grid found,
   contradictory grid) shows a message and leaves the board as it was; cells the
   recognizer could not read are left empty and named in the summary, so check them.
 - A scanned given can be **corrected** on `/new`: press a different number and click the

@@ -73,7 +73,7 @@ describe('SudokuScanner', () => {
 
   it('shows a message for each failure code', async () => {
     const messages = new Map<number, string>([
-      [1, 'The file is not a readable JPEG photo.'],
+      [1, 'The file is not a readable image.'],
       [2, 'No sudoku grid was found in the photo.'],
       [3, 'The grid in the photo is not a valid sudoku.'],
       [9, 'The photo could not be read.'],

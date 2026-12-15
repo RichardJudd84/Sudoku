@@ -8,6 +8,7 @@ import { SudokuBuilder } from '../../core/services/sudoku-builder';
 import { PlayControlComponent } from '../../sudoku/sudoku-contols-component/controls/play-control';
 import { ResetControlComponent } from '../../sudoku/sudoku-contols-component/controls/reset-control';
 import { ScanControlComponent } from '../../sudoku/sudoku-contols-component/controls/scan-control';
+import { PhotoReviewComponent } from './photo-review/photo-review';
 import { Router } from '@angular/router';
 
 @Component({
@@ -18,6 +19,7 @@ import { Router } from '@angular/router';
     ResetControlComponent,
     PlayControlComponent,
     ScanControlComponent,
+    PhotoReviewComponent,
   ],
   templateUrl: './puzzle-new.html',
   styleUrl: './puzzle-new.scss',
@@ -26,6 +28,8 @@ export class PuzzleNewComponent {
   puzzle: SudokuPuzzle;
   scanning = false;
   message: string | null = null;
+  /** The picked photo waiting in the review overlay, if any. */
+  reviewFile: File | null = null;
 
   // the scan resolves on a promise chain that is not tracked by the zone (the
   // lazy `import()` of the recognizer is not zone-patched), so the busy overlay
@@ -52,31 +56,43 @@ export class PuzzleNewComponent {
     this.router.navigate(['play']);
   }
 
-  /** Opens the photo picker (camera on phones, file chooser elsewhere). */
+  /** Opens the photo picker (camera or the image library, per the OS). */
   protected pickPhoto() {
-    if (!this.scanning) {
+    if (!this.scanning && !this.reviewFile) {
       this.photoInput.nativeElement.click();
     }
   }
 
-  /**
-   * Reads the chosen photo and replaces the board with the recognized givens.
-   * The recognition runs on the main thread in a lazy chunk, so `scanning` drives
-   * the busy overlay and is cleared when the grid arrives (or the failure message
-   * is shown). `markForCheck` is required: the promise continuation runs outside
-   * the zone, so nothing else would refresh the DOM.
-   */
-  protected async photoChosen(input: HTMLInputElement) {
+  /** Hands the picked file to the review overlay, where it can be zoomed,
+   *  cropped and rotated before it is read. */
+  protected photoChosen(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = ''; // let the same file be picked again
-    if (!file) {
-      return;
+    if (file) {
+      this.reviewFile = file;
     }
+  }
 
+  protected closeReview() {
+    this.reviewFile = null;
+  }
+
+  /**
+   * Reads the reviewed photo and replaces the board with the recognized givens.
+   * The recognition runs on the main thread in a lazy chunk, so `scanning` drives
+   * the busy overlay and is cleared when the grid arrives (or the failure message
+   * is shown). `markForCheck` is required: the emit arrives in a promise
+   * continuation that this zoneless app does not track, so closing the overlay
+   * and showing the busy state have to be pushed to change detection by hand —
+   * once now and once when the scan settles.
+   */
+  protected async reviewed(bytes: Uint8Array) {
+    this.reviewFile = null;
     this.scanning = true;
     this.message = null;
+    this.cdr.markForCheck();
     try {
-      const result = await this.scanner.scan(new Uint8Array(await file.arrayBuffer()));
+      const result = await this.scanner.scan(bytes);
       this.puzzle = this.buildPuzzle(result);
       this.message = this.summary(result);
     } catch (error) {

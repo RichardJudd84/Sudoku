@@ -1,0 +1,96 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background-color: rgba(18, 18, 18, 0.94);
+}
+
+.review__viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+/* the square stage is the crop: what it shows is what gets scanned */
+.review__stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  border: 2px solid white;
+  border-radius: 4px;
+  background-color: #2b2b2b;
+}
+
+.review__img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.review__guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  line {
+    stroke: rgba(255, 255, 255, 0.4);
+    stroke-width: 1;
+  }
+}
+
+.review__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 15px;
+    font-family: 'Courier New', Courier, monospace;
+    color: black;
+    background-color: lightyellow;
+    border: 1px solid black;
+    border-radius: 6px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+}
+
+.review__scan {
+  font-weight: 700;
+}
+
+.review__error,
+.review__loading {
+  margin: auto;
+  padding: 24px;
+  color: white;
+  text-align: center;
+}
+
+/* a render failure keeps the overlay open: compact banner above the bar */
+.review__error--inline {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 14px;
+}
