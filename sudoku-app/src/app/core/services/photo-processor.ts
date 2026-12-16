@@ -15,10 +15,17 @@ export interface LoadedPhoto {
  *  (samples 2/3 misread when downscaled to it), so the output tracks the zoom
  *  instead of a fixed side. */
 const SCAN_OUTPUT_MIN = 800;
-/** Canvas-area guard: 4000² stays under Safari's 16.7M-pixel canvas limit. */
-const SCAN_OUTPUT_MAX = 4000;
+/** Canvas-area guard: iOS Safari caps a canvas at 16,777,216 px². 4095² stays
+ *  just under it, and — unlike the old 4000 cap — lets a 12 MP phone photo
+ *  (4032 px long side) render 1:1: the 4032→4000 downscale the cap used to
+ *  force destroyed the recogniser's lattice fit on the sdk_fail photos. */
+const SCAN_OUTPUT_MAX = 4095;
 
-const JPEG_QUALITY = 0.9;
+/** 0.95, not 0.9: the q0.9 re-encode cost sdk_fail_2's r1c0 `4` (template
+ *  score 0.456, near the 0.40 gate) its last points of margin; q0.95 keeps
+ *  all five acceptance photos exact. The bytes never leave the tab, so the
+ *  larger JPEG costs encode time only. */
+const JPEG_QUALITY = 0.95;
 
 /**
  * Turns a picked file into pixels the recognizer understands.
