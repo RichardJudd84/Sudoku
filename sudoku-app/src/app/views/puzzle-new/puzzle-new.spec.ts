@@ -34,7 +34,7 @@ class StubScanner {
  *  not the pixels. */
 class StubProcessor {
   loaded: File[] = [];
-  renders = 0;
+  captures = 0;
   outcome: () => Promise<Uint8Array> = () => Promise.resolve(Uint8Array.from([7, 3, 1]));
 
   load(file: File) {
@@ -45,8 +45,8 @@ class StubProcessor {
     });
   }
 
-  render(): Promise<Uint8Array> {
-    this.renders++;
+  capture(): Promise<Uint8Array> {
+    this.captures++;
     return this.outcome();
   }
 }
@@ -123,7 +123,7 @@ describe('PuzzleNewComponent scan', () => {
     expect(puzzle[0][4].readonly).toBe(true);
     expect(puzzle[1][3].value).toBeNull();
     expect(puzzle[1][3].readonly).toBe(false);
-    expect(processor.renders).toBe(1);
+    expect(processor.captures).toBe(1);
     expect(scanner.scans[0]).toEqual(Uint8Array.from([7, 3, 1]));
     expect(fixture.componentInstance.message).toBe('3 clues read');
     expect(fixture.componentInstance.scanning).toBe(false);

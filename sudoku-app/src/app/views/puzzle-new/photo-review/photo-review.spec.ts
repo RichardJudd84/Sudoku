@@ -7,22 +7,27 @@ import { settle } from '../../../testing/settle';
 
 class StubProcessor {
   loaded: File[] = [];
-  rendered: number[] = [];
+  captured: number[] = [];
   loadOutcome: () => Promise<{ image: HTMLImageElement; url: string }> = () =>
     Promise.resolve({
       image: { width: 200, height: 100 } as unknown as HTMLImageElement,
       url: 'blob:stub',
     });
-  renderOutcome: () => Promise<Uint8Array> = () => Promise.resolve(Uint8Array.from([9, 8, 7]));
+  captureOutcome: () => Promise<Uint8Array> = () => Promise.resolve(Uint8Array.from([9, 8, 7]));
 
   load(file: File) {
     this.loaded.push(file);
     return this.loadOutcome();
   }
 
-  render(_image: HTMLImageElement, _view: unknown, stage: number): Promise<Uint8Array> {
-    this.rendered.push(stage);
-    return this.renderOutcome();
+  capture(
+    _file: File,
+    _image: HTMLImageElement,
+    _view: unknown,
+    stage: number,
+  ): Promise<Uint8Array> {
+    this.captured.push(stage);
+    return this.captureOutcome();
   }
 }
 
@@ -97,20 +102,20 @@ describe('PhotoReviewComponent', () => {
     expect(view()).toEqual({ zoom: 1, offsetX: 0, offsetY: 0, turn: 0 });
   });
 
-  it('hands the rendered crop to the view on confirm', async () => {
+  it('hands the scanned bytes to the view on confirm', async () => {
     const emitted: Uint8Array[] = [];
     component.confirmed.subscribe((bytes) => emitted.push(bytes));
 
     button('.review__scan').click();
     await settle(fixture);
 
-    expect(processor.rendered).toHaveLength(1);
+    expect(processor.captured).toHaveLength(1);
     expect(emitted).toHaveLength(1);
     expect(emitted[0]).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
-  it('keeps the overlay open when the crop cannot be rendered', async () => {
-    processor.renderOutcome = () => Promise.reject(new ScanFailure('The photo could not be read.'));
+  it('keeps the overlay open when the scan bytes cannot be produced', async () => {
+    processor.captureOutcome = () => Promise.reject(new ScanFailure('The photo could not be read.'));
 
     button('.review__scan').click();
     await settle(fixture);
@@ -131,6 +136,6 @@ describe('PhotoReviewComponent', () => {
 
     expect(cancelled).toHaveBeenCalledTimes(1);
     expect(confirmed).not.toHaveBeenCalled();
-    expect(processor.rendered).toHaveLength(0);
+    expect(processor.captured).toHaveLength(0);
   });
 });

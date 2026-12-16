@@ -27,6 +27,12 @@ const SCAN_OUTPUT_MAX = 4095;
  *  larger JPEG costs encode time only. */
 const JPEG_QUALITY = 0.95;
 
+/** Pixel ceiling for the scan-the-original-file path: covers phone JPEGs up
+ *  to ~50 MP. Bigger photos would need a full-resolution JS decode on top of
+ *  the browser's own, risking mobile OOM — there the rendered crop (capped at
+ *  SCAN_OUTPUT_MAX²) is the safe source. */
+const MAX_DIRECT_PIXELS = 50_000_000;
+
 /**
  * Turns a picked file into pixels the recognizer understands.
  *
@@ -51,6 +57,39 @@ export class PhotoProcessor {
       };
       image.src = url;
     });
+  }
+
+  /**
+   * Produces the bytes to scan. When the user left the stage untouched —
+   * fitted, no pan, no rotation — the framed crop *is* the whole photo, so a
+   * JPEG file is passed through as its original bytes: the recognizer decodes
+   * JPEG itself and applies the EXIF orientation tag, and the untouched bytes
+   * skip the canvas resample + JPEG re-encode that cost sdk_fail_2's weakest
+   * digit its margin at q0.9 (and, with Chrome's encoder, pushed a smudge on
+   * sdk_fail_1 past the gate as a false `1`). Anything else — a moved view, or
+   * a format the recognizer cannot decode (PNG, WebP, HEIC) — falls back to
+   * the rendered crop.
+   */
+  async capture(
+    file: File,
+    image: HTMLImageElement,
+    view: ImageView,
+    stage: number,
+  ): Promise<Uint8Array> {
+    const untouched =
+      view.zoom === 1 && view.offsetX === 0 && view.offsetY === 0 && view.turn === 0;
+    const pixels = image.naturalWidth * image.naturalHeight;
+    if (!untouched || pixels > MAX_DIRECT_PIXELS) {
+      return this.render(image, view, stage);
+    }
+    if (!(await isJpegFile(file))) {
+      return this.render(image, view, stage);
+    }
+    try {
+      return new Uint8Array(await file.arrayBuffer());
+    } catch {
+      throw new ScanFailure('The photo could not be read.');
+    }
   }
 
   /**
@@ -96,5 +135,17 @@ export class PhotoProcessor {
           .catch(() => reject(new ScanFailure('The photo could not be read.')));
       }, 'image/jpeg', JPEG_QUALITY);
     });
+  }
+}
+
+/** True when the file's own bytes start with the JPEG SOI marker — ground
+ *  truth, because `file.type` is empty or wrong for some camera and gallery
+ *  picks, and the recognizer only understands JPEG. */
+async function isJpegFile(file: File): Promise<boolean> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+    return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  } catch {
+    return false;
   }
 }

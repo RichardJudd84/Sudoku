@@ -34,8 +34,11 @@ import {
 /**
  * Full-screen review of a picked photo before it is scanned: the image fills a
  * square stage that the user can pan, pinch- or wheel-zoom and rotate, with a
- * 3x3 guide to help line the puzzle up with the frame. "Scan photo" renders
- * exactly what the stage shows (see `photo-transform`) and emits the JPEG bytes.
+ * 3x3 guide to help line the puzzle up with the frame. "Scan photo" scans the
+ * original file bytes when the view is untouched (the recognizer decodes JPEG
+ * and applies EXIF itself — see `PhotoProcessor.capture`), and otherwise
+ * renders exactly what the stage shows (see `photo-transform`); either way it
+ * emits the bytes to scan.
  */
 @Component({
   selector: 'app-photo-review',
@@ -57,7 +60,8 @@ export class PhotoReviewComponent implements AfterViewChecked, OnDestroy {
   faMagnifyingGlassPlus = faMagnifyingGlassPlus;
 
   @Input({ required: true }) file!: File;
-  /** The JPEG bytes of what the stage shows, ready for the recognizer. */
+  /** The bytes to scan: the original file when the view is untouched, else
+   *  the rendered crop (see `PhotoProcessor.capture`). */
   @Output() confirmed = new EventEmitter<Uint8Array>();
   @Output() cancelled = new EventEmitter<void>();
 
@@ -157,15 +161,17 @@ export class PhotoReviewComponent implements AfterViewChecked, OnDestroy {
     this.busy = true;
     this.renderError = null;
     try {
-      this.confirmed.emit(await this.processor.render(this.image, this.view, this.stageSize));
+      this.confirmed.emit(
+        await this.processor.capture(this.file, this.image, this.view, this.stageSize),
+      );
     } catch (error) {
-      // the crop could not be rendered: keep the overlay open so the user can
-      // adjust the view and try again
+      // the scan bytes could not be produced: keep the overlay open so the
+      // user can adjust the view and try again
       this.renderError =
         error instanceof ScanFailure ? error.message : 'The photo could not be read.';
     } finally {
       this.busy = false;
-      // the render settles on a macrotask (canvas.toBlob), long after the
+      // the render path settles on a macrotask (canvas.toBlob), long after the
       // click's change detection pass, so push the settled state by hand
       this.cdr.markForCheck();
     }
