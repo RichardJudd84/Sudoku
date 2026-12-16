@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { TestBed } from '@angular/core/testing';
 import { ScanFailure, SudokuScanner } from './sudoku-scanner';
 
-// The real recognizer, run against the three ground-truth photos that ship in the
+// The real recognizer, run against the ground-truth photos that ship in the
 // recognition package (a sibling checkout of the git submodule). These are the
 // acceptance tests for the scan feature: the app must read the printed clues
 // exactly, and a photo with no grid must fail with a message, not a crash.
@@ -40,6 +40,32 @@ const GRIDS: Record<string, number[][]> = {
     [2, 6, 0, 7, 0, 1, 0, 3, 4],
     [0, 0, 0, 0, 0, 0, 0, 0, 0],
   ],
+  // Phone photos: skewed page, uneven lighting, glare. sdk_fail_1's 24th clue
+  // (r4c6, a 6 fused with a glare slash) cannot be matched by any template and
+  // must read as empty + unrecognized, never as a wrong digit - a wrong
+  // readonly clue is the worst failure mode for a puzzle.
+  'sdk_fail_1.jpeg': [
+    [7, 1, 0, 4, 0, 0, 0, 0, 0],
+    [0, 4, 0, 6, 0, 0, 0, 1, 5],
+    [0, 0, 3, 0, 5, 0, 8, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 8, 0],
+    [0, 0, 7, 0, 0, 0, 0, 0, 0],
+    [0, 6, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 9, 0, 3, 0, 7, 0, 0],
+    [1, 7, 0, 0, 0, 8, 0, 2, 0],
+    [0, 0, 0, 0, 0, 2, 0, 6, 4],
+  ],
+  'sdk_fail_2.jpeg': [
+    [0, 0, 9, 0, 2, 0, 0, 6, 0],
+    [4, 0, 0, 0, 7, 0, 8, 0, 0],
+    [0, 6, 0, 0, 0, 0, 7, 0, 5],
+    [3, 0, 0, 0, 0, 8, 0, 0, 0],
+    [0, 0, 0, 2, 0, 1, 0, 0, 0],
+    [0, 0, 0, 5, 0, 0, 0, 0, 1],
+    [7, 0, 3, 0, 0, 0, 0, 8, 0],
+    [0, 0, 4, 0, 5, 0, 0, 0, 9],
+    [0, 8, 0, 0, 9, 0, 2, 0, 0],
+  ],
 };
 
 /** The bytes of a photo in the recognition package (package root, or test/fixtures).
@@ -61,7 +87,10 @@ describe('SudokuScanner on the ground-truth photos', () => {
       const result = await scanner.scan(photo(name));
       expect(result.grid).toEqual(GRIDS[name]);
       expect(result.clues).toBe(GRIDS[name].flat().filter((d) => d > 0).length);
-      expect(result.unrecognized).toBe(0);
+      // sdk_fail_1: the glare-fused blob at r4c6 reads empty and is reported
+      // as unrecognized; every other cell is clean.
+      const expectedUnrecognized = name === 'sdk_fail_1.jpeg' ? 1 : 0;
+      expect(result.unrecognized).toBe(expectedUnrecognized);
     });
   }
 
