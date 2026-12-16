@@ -1,6 +1,5 @@
 import {
-  applyViewTransform,
-  clampOffsets,
+  applyWholePhotoTransform,
   cssTransform,
   fitScale,
   rotatedSize,
@@ -19,20 +18,16 @@ describe('photo-transform', () => {
     expect(fitScale(4000, 3000, 1, 100)).toBeCloseTo(0.025); // rotated box is 3000x4000
   });
 
-  it('describes the view as one CSS transform chain', () => {
-    const t = viewTransform(
-      { width: 100, height: 50 },
-      { zoom: 2, offsetX: 10, offsetY: -5, turn: 1 },
-      200,
-    );
-    // rotated box 50x100 fits a 200 stage at 2, times the zoom of 2 = 4
-    expect(t).toEqual({ k: 4, radians: Math.PI / 2, tx: 110, ty: 95, hw: 50, hh: 25 });
+  it('describes the preview as one CSS transform chain', () => {
+    const t = viewTransform({ width: 100, height: 50 }, 1, 200);
+    // the rotated box is 50x100, fitted to the 200 px stage at 2
+    expect(t).toEqual({ k: 2, radians: Math.PI / 2, tx: 100, ty: 100, hw: 50, hh: 25 });
     expect(cssTransform(t)).toBe(
-      'translate(110px, 95px) rotate(90deg) scale(4) translate(-50px, -25px)',
+      'translate(100px, 100px) rotate(90deg) scale(2) translate(-50px, -25px)',
     );
   });
 
-  it('applies the same chain to a canvas, scaled to the output square', () => {
+  it('draws the whole photo centred and fitted, rotated by the quarter turn', () => {
     const calls: string[] = [];
     const ctx = {
       translate: (x: number, y: number) => calls.push(`translate(${x},${y})`),
@@ -40,41 +35,14 @@ describe('photo-transform', () => {
       rotate: (r: number) => calls.push(`rotate(${r})`),
     } as unknown as CanvasRenderingContext2D;
 
-    applyViewTransform(
-      ctx,
-      viewTransform({ width: 100, height: 100 }, { zoom: 1, offsetX: 0, offsetY: 0, turn: 0 }, 200),
-      200,
-      400,
-    );
+    applyWholePhotoTransform(ctx, { width: 100, height: 50 }, 1, 400);
 
+    // the long side (100) fits the 400 px output square at 4, whatever the turn
     expect(calls).toEqual([
       'translate(200,200)',
-      'scale(2,2)',
-      'translate(-100,-100)',
-      'translate(100,100)',
-      'rotate(0)',
-      'scale(2,2)',
-      'translate(-50,-50)',
+      `rotate(${Math.PI / 2})`,
+      'scale(4,4)',
+      'translate(-50,-25)',
     ]);
-  });
-
-  it('keeps a letterboxed photo centred and clamps a zoomed one to the stage', () => {
-    const image = { width: 100, height: 50 };
-    const fitted = { zoom: 1, offsetX: 30, offsetY: 30, turn: 0 as const };
-    expect(clampOffsets(fitted, image, 200)).toEqual({ ...fitted, offsetX: 0, offsetY: 0 });
-
-    const zoomed = { zoom: 2, offsetX: 0, offsetY: 0, turn: 0 as const };
-    const square = { width: 100, height: 100 };
-    // fit 2 times zoom 2 = 4: the 100px photo covers 400px in a 200 stage
-    expect(clampOffsets({ ...zoomed, offsetX: 999, offsetY: 999 }, square, 200)).toEqual({
-      ...zoomed,
-      offsetX: 100,
-      offsetY: 100,
-    });
-    expect(clampOffsets({ ...zoomed, offsetX: 10, offsetY: -10 }, square, 200)).toEqual({
-      ...zoomed,
-      offsetX: 10,
-      offsetY: -10,
-    });
   });
 });

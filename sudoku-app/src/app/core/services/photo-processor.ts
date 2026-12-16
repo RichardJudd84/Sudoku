@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ScanFailure } from './sudoku-scanner';
-import { ImageView, applyViewTransform, viewTransform } from './photo-transform';
+import { QuarterTurn, applyWholePhotoTransform } from './photo-transform';
 
 /** A photo decoded for review: the `<img>` to show and the object URL behind it. */
 export interface LoadedPhoto {
@@ -8,12 +8,10 @@ export interface LoadedPhoto {
   url: string;
 }
 
-/** The crop is rendered at the photo's own pixel density: at zoom 1 the stage
- *  shows `max(naturalWidth, naturalHeight)` image pixels across, so the output
- *  square matches that count 1:1, and zooming in renders the smaller visible
- *  region at the same 1:1 density. A fixed 1200 px output broke the recogniser
- *  (samples 2/3 misread when downscaled to it), so the output tracks the zoom
- *  instead of a fixed side. */
+/** The scan render outputs a square at the photo's own pixel density: the
+ *  whole photo fitted across `max(naturalWidth, naturalHeight)` image pixels.
+ *  A fixed 1200 px output broke the recogniser (samples 2/3 misread when
+ *  downscaled to it), so the output tracks the photo instead of a fixed side. */
 const SCAN_OUTPUT_MIN = 800;
 /** Canvas-area guard: iOS Safari caps a canvas at 16,777,216 px². 4095² stays
  *  just under it, and — unlike the old 4000 cap — lets a 12 MP phone photo
@@ -29,7 +27,7 @@ const JPEG_QUALITY = 0.95;
 
 /** Pixel ceiling for the scan-the-original-file path: covers phone JPEGs up
  *  to ~50 MP. Bigger photos would need a full-resolution JS decode on top of
- *  the browser's own, risking mobile OOM — there the rendered crop (capped at
+ *  the browser's own, risking mobile OOM — there the rendered photo (capped at
  *  SCAN_OUTPUT_MAX²) is the safe source. */
 const MAX_DIRECT_PIXELS = 50_000_000;
 
@@ -60,30 +58,25 @@ export class PhotoProcessor {
   }
 
   /**
-   * Produces the bytes to scan. When the user left the stage untouched —
-   * fitted, no pan, no rotation — the framed crop *is* the whole photo, so a
-   * JPEG file is passed through as its original bytes: the recognizer decodes
-   * JPEG itself and applies the EXIF orientation tag, and the untouched bytes
-   * skip the canvas resample + JPEG re-encode that cost sdk_fail_2's weakest
-   * digit its margin at q0.9 (and, with Chrome's encoder, pushed a smudge on
-   * sdk_fail_1 past the gate as a false `1`). Anything else — a moved view, or
-   * a format the recognizer cannot decode (PNG, WebP, HEIC) — falls back to
-   * the rendered crop.
+   * Produces the bytes to scan: always the **whole** photo. When the file is a
+   * real JPEG and the view is not rotated, its original bytes are passed
+   * through: the recognizer decodes JPEG itself and applies the EXIF
+   * orientation tag, and the untouched bytes skip the canvas resample + JPEG
+   * re-encode that cost sdk_fail_2's weakest digit its margin at q0.9 (and,
+   * with Chrome's encoder, pushed a smudge on sdk_fail_1 past the gate as a
+   * false `1`). A rotated view (the user correcting an orientation the browser
+   * still gets wrong) or a non-JPEG file (the recognizer only decodes JPEG)
+   * goes through `render()`, which draws the whole photo with the rotation
+   * applied. The scan never crops to a framed region — zoom and pan were
+   * removed from the review UI for exactly that reason.
    */
-  async capture(
-    file: File,
-    image: HTMLImageElement,
-    view: ImageView,
-    stage: number,
-  ): Promise<Uint8Array> {
-    const untouched =
-      view.zoom === 1 && view.offsetX === 0 && view.offsetY === 0 && view.turn === 0;
+  async capture(file: File, image: HTMLImageElement, turn: QuarterTurn): Promise<Uint8Array> {
     const pixels = image.naturalWidth * image.naturalHeight;
-    if (!untouched || pixels > MAX_DIRECT_PIXELS) {
-      return this.render(image, view, stage);
+    if (turn !== 0 || pixels > MAX_DIRECT_PIXELS) {
+      return this.render(image, turn);
     }
     if (!(await isJpegFile(file))) {
-      return this.render(image, view, stage);
+      return this.render(image, turn);
     }
     try {
       return new Uint8Array(await file.arrayBuffer());
@@ -93,20 +86,13 @@ export class PhotoProcessor {
   }
 
   /**
-   * Renders what the stage shows into a square JPEG: the crop the user framed,
-   * with the view's zoom, pan and rotation applied, at the photo's own pixel
-   * density (see SCAN_OUTPUT_MIN/MAX).
+   * Renders the whole photo — rotated by `turn` quarter turns, centred and
+   * fitted to a square at the photo's own pixel density (see
+   * SCAN_OUTPUT_MIN/MAX) — as a JPEG.
    */
-  render(
-    image: HTMLImageElement,
-    view: ImageView,
-    stage: number,
-  ): Promise<Uint8Array> {
+  render(image: HTMLImageElement, turn: QuarterTurn): Promise<Uint8Array> {
     const maxDim = Math.max(image.naturalWidth, image.naturalHeight);
-    const output = Math.min(
-      SCAN_OUTPUT_MAX,
-      Math.max(SCAN_OUTPUT_MIN, Math.round(maxDim / view.zoom)),
-    );
+    const output = Math.min(SCAN_OUTPUT_MAX, Math.max(SCAN_OUTPUT_MIN, maxDim));
     const canvas = document.createElement('canvas');
     canvas.width = output;
     canvas.height = output;
@@ -114,14 +100,19 @@ export class PhotoProcessor {
     if (!ctx) {
       return Promise.reject(new ScanFailure('The photo could not be read.'));
     }
-    // The crop is resampled (upscaled for small photos, downscaled when the
-    // stage is smaller than the output); the default bilinear smoothing blurs
-    // thin grid lines enough to break the recogniser on sample 1.
+    // The photo is drawn at 1:1 density (upscaled only below the
+    // SCAN_OUTPUT_MIN floor); the default bilinear smoothing blurs thin grid
+    // lines enough to break the recogniser on sample 1.
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, output, output);
-    applyViewTransform(ctx, viewTransform(image, view, stage), stage, output);
+    applyWholePhotoTransform(
+      ctx,
+      { width: image.naturalWidth, height: image.naturalHeight },
+      turn,
+      output,
+    );
     ctx.drawImage(image, 0, 0);
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => {

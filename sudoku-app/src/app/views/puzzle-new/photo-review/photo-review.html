@@ -4,15 +4,7 @@
   <p class="review__loading">Opening the photo&hellip;</p>
 } @else {
   <div class="review__viewport">
-    <div
-      class="review__stage"
-      [style.width.px]="stageSize"
-      [style.height.px]="stageSize"
-      (pointerdown)="pointerDown($event)"
-      (pointermove)="pointerMove($event)"
-      (pointerup)="pointerUp($event)"
-      (pointercancel)="pointerUp($event)"
-    >
+    <div class="review__stage" [style.width.px]="stageSize" [style.height.px]="stageSize">
       <img
         class="review__img"
         [src]="imageUrl"
@@ -56,13 +48,6 @@
     <button type="button" (click)="rotate(1)" aria-label="Rotate right">
       <fa-icon [icon]="faRotateRight" />
     </button>
-    <button type="button" (click)="zoomBy(1 / 1.4)" aria-label="Zoom out">
-      <fa-icon [icon]="faMagnifyingGlassMinus" />
-    </button>
-    <button type="button" (click)="zoomBy(1.4)" aria-label="Zoom in">
-      <fa-icon [icon]="faMagnifyingGlassPlus" />
-    </button>
-    <button type="button" (click)="resetView()">Reset</button>
   }
   <button type="button" class="review__scan" [disabled]="busy || !image" (click)="confirm()">
     <fa-icon [icon]="faCamera" />

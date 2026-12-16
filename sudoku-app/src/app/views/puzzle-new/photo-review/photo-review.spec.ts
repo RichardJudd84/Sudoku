@@ -2,12 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PhotoReviewComponent } from './photo-review';
 import { PhotoProcessor } from '../../../core/services/photo-processor';
 import { ScanFailure } from '../../../core/services/sudoku-scanner';
-import { MAX_ZOOM, MIN_ZOOM } from '../../../core/services/photo-transform';
+import { QuarterTurn } from '../../../core/services/photo-transform';
 import { settle } from '../../../testing/settle';
 
 class StubProcessor {
   loaded: File[] = [];
-  captured: number[] = [];
+  captured: QuarterTurn[] = [];
   loadOutcome: () => Promise<{ image: HTMLImageElement; url: string }> = () =>
     Promise.resolve({
       image: { width: 200, height: 100 } as unknown as HTMLImageElement,
@@ -20,13 +20,8 @@ class StubProcessor {
     return this.loadOutcome();
   }
 
-  capture(
-    _file: File,
-    _image: HTMLImageElement,
-    _view: unknown,
-    stage: number,
-  ): Promise<Uint8Array> {
-    this.captured.push(stage);
+  capture(_file: File, _image: HTMLImageElement, turn: QuarterTurn): Promise<Uint8Array> {
+    this.captured.push(turn);
     return this.captureOutcome();
   }
 }
@@ -36,7 +31,7 @@ describe('PhotoReviewComponent', () => {
   let fixture: ComponentFixture<PhotoReviewComponent>;
   let component: PhotoReviewComponent;
 
-  const view = () => (component as unknown as { view: { zoom: number; turn: number } }).view;
+  const turn = () => (component as unknown as { turn: QuarterTurn }).turn;
 
   beforeEach(async () => {
     processor = new StubProcessor();
@@ -79,27 +74,13 @@ describe('PhotoReviewComponent', () => {
 
   it('rotates a quarter turn per press and back again', () => {
     button('[aria-label="Rotate right"]').click();
-    expect(view().turn).toBe(1);
+    expect(turn()).toBe(1);
     button('[aria-label="Rotate right"]').click();
     button('[aria-label="Rotate right"]').click();
     button('[aria-label="Rotate right"]').click();
-    expect(view().turn).toBe(0);
+    expect(turn()).toBe(0);
     button('[aria-label="Rotate left"]').click();
-    expect(view().turn).toBe(3);
-  });
-
-  it('clamps the zoom at both ends', () => {
-    for (let i = 0; i < 30; i++) button('[aria-label="Zoom in"]').click();
-    expect(view().zoom).toBe(MAX_ZOOM);
-    for (let i = 0; i < 60; i++) button('[aria-label="Zoom out"]').click();
-    expect(view().zoom).toBe(MIN_ZOOM);
-  });
-
-  it('reset puts the view back to fitted and upright', () => {
-    button('[aria-label="Zoom in"]').click();
-    button('[aria-label="Rotate right"]').click();
-    button('.review__bar button:nth-child(6)').click(); // Reset
-    expect(view()).toEqual({ zoom: 1, offsetX: 0, offsetY: 0, turn: 0 });
+    expect(turn()).toBe(3);
   });
 
   it('hands the scanned bytes to the view on confirm', async () => {

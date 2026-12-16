@@ -16,12 +16,11 @@
   padding: 12px;
 }
 
-/* the square stage is the crop: what it shows is what gets scanned */
+/* the square stage previews the whole photo; the scan takes the whole photo,
+   not a framed region (see `PhotoProcessor`) */
 .review__stage {
   position: relative;
   overflow: hidden;
-  touch-action: none;
-  cursor: grab;
   border: 2px solid white;
   border-radius: 4px;
   background-color: #2b2b2b;
