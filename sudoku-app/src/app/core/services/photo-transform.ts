@@ -23,12 +23,7 @@ export function rotatedSize(
 }
 
 /** Scale at which the rotated image fits inside the `stage` square. */
-export function fitScale(
-  width: number,
-  height: number,
-  turn: QuarterTurn,
-  stage: number,
-): number {
+export function fitScale(width: number, height: number, turn: QuarterTurn, stage: number): number {
   const box = rotatedSize(width, height, turn);
   return stage / Math.max(box.width, box.height);
 }

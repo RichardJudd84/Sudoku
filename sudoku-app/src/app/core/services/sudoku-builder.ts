@@ -1,9 +1,5 @@
 import { Injectable } from '@angular/core';
-import {
-  SudokuPuzzle,
-  ISudokuCell,
-  CellValue,
-} from '../../sudoku/models/sudoku-models';
+import { SudokuPuzzle, ISudokuCell, CellValue } from '../../sudoku/models/sudoku-models';
 
 @Injectable({
   providedIn: 'root',

@@ -16,15 +16,6 @@
   }
 }
 
-/* its own row: on a narrow phone the wrapped hint used to overflow the fixed
-   controls strip and end up behind the board */
-.scan__hint {
-  flex: none;
-  padding: 2px 10px 6px;
-  font-size: 12px;
-  line-height: 1.35;
-}
-
 .board__container {
   flex: 1 1 auto;
   min-height: 0;

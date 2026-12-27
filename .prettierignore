@@ -1,0 +1,7 @@
+# build and dev-server artifacts — generated, never hand-formatted
+sudoku-app/.angular
+sudoku-app/dist
+
+# the recognizer is a separate repository with its own conventions;
+# the parent's prettier config does not apply to it
+SudokuImageRecognition

@@ -115,16 +115,20 @@ export class PhotoProcessor {
     );
     ctx.drawImage(image, 0, 0);
     return new Promise((resolve, reject) => {
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          reject(new ScanFailure('The photo could not be read.'));
-          return;
-        }
-        blob
-          .arrayBuffer()
-          .then((buffer) => resolve(new Uint8Array(buffer)))
-          .catch(() => reject(new ScanFailure('The photo could not be read.')));
-      }, 'image/jpeg', JPEG_QUALITY);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new ScanFailure('The photo could not be read.'));
+            return;
+          }
+          blob
+            .arrayBuffer()
+            .then((buffer) => resolve(new Uint8Array(buffer)))
+            .catch(() => reject(new ScanFailure('The photo could not be read.')));
+        },
+        'image/jpeg',
+        JPEG_QUALITY,
+      );
     });
   }
 }

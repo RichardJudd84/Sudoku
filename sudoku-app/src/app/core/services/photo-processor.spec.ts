@@ -9,7 +9,9 @@ function photoFile(bytes: Uint8Array<ArrayBuffer>, type = 'image/jpeg'): File {
     Promise.resolve(part.slice().buffer as ArrayBuffer);
   Object.assign(file, {
     arrayBuffer: () => bufferOf(bytes),
-    slice: (start: number, end: number) => ({ arrayBuffer: () => bufferOf(bytes.slice(start, end)) }),
+    slice: (start: number, end: number) => ({
+      arrayBuffer: () => bufferOf(bytes.slice(start, end)),
+    }),
   });
   return file;
 }

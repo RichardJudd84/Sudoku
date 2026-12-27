@@ -112,6 +112,8 @@ describe('SudokuScanner on the ground-truth photos', () => {
     await expect(scanner.scan(photo('test/fixtures/blank.jpg'))).rejects.toThrow(
       'No sudoku grid was found in the photo.',
     );
-    await expect(scanner.scan(photo('test/fixtures/blank.jpg'))).rejects.toBeInstanceOf(ScanFailure);
+    await expect(scanner.scan(photo('test/fixtures/blank.jpg'))).rejects.toBeInstanceOf(
+      ScanFailure,
+    );
   });
 });

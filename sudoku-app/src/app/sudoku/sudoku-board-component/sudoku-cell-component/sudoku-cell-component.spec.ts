@@ -29,7 +29,11 @@ describe('SudokuCellComponent', () => {
 
     // the template reads cell.value / cell.possibleValues on the first render, so
     // the inputs must be set before change detection runs
-    fixture.componentRef.setInput('cell', { value: null, possibleValues: noMarks(), readonly: false });
+    fixture.componentRef.setInput('cell', {
+      value: null,
+      possibleValues: noMarks(),
+      readonly: false,
+    });
     fixture.componentRef.setInput('selectedValue', '1' as CellValue);
     fixture.componentRef.setInput('inputMode', 'VALUE');
     fixture.detectChanges();
