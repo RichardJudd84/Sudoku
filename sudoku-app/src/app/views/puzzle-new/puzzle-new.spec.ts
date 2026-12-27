@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { CellRecognition } from 'sudoku-image-recognition/browser';
 import { PuzzleNewComponent } from './puzzle-new';
 import { ScanFailure, ScanResult, SudokuScanner } from '../../core/services/sudoku-scanner';
 import { PhotoProcessor } from '../../core/services/photo-processor';
@@ -18,10 +19,42 @@ const GRID: number[][] = [
   [0, 0, 0, 0, 0, 0, 0, 0, 0],
 ];
 
+/** Builds the stub's 81 per-cell recognitions (row-major, as the real
+ *  recognizer returns them). Cells read as confident unless listed: `weak`
+ *  entries give the cell's score/margin — a weak read, under the app's
+ *  UNCERTAIN_SCORE / UNCERTAIN_MARGIN thresholds — and `inked` entries are
+ *  empty cells with ink but no confident match. */
+function recognitionsFor(
+  weak: Record<string, { score: number; margin: number }> = {},
+  inked: string[] = [],
+): CellRecognition[] {
+  const cells: CellRecognition[] = [];
+  for (let row = 0; row < 9; row++) {
+    for (let col = 0; col < 9; col++) {
+      const key = `${row},${col}`;
+      const digit = GRID[row][col];
+      const w = weak[key];
+      cells.push({
+        index: row * 9 + col,
+        row,
+        col,
+        digit,
+        score: digit > 0 ? (w?.score ?? 0.9) : 0,
+        margin: digit > 0 ? (w?.margin ?? 0.5) : 0,
+        runnerUp: 0,
+        normalizedWidth: digit > 0 ? 40 : 0,
+        normalizedHeight: digit > 0 ? 40 : 0,
+        componentArea: digit > 0 ? 300 : inked.includes(key) ? 80 : 0,
+      });
+    }
+  }
+  return cells;
+}
+
 class StubScanner {
   scans: Uint8Array[] = [];
   outcome: () => Promise<ScanResult> = () =>
-    Promise.resolve({ grid: GRID, clues: 3, unrecognized: 0 });
+    Promise.resolve({ grid: GRID, clues: 3, unrecognized: 0, recognitions: recognitionsFor() });
 
   scan(bytes: Uint8Array): Promise<ScanResult> {
     this.scans.push(bytes);
@@ -132,14 +165,29 @@ describe('PuzzleNewComponent scan', () => {
     );
   });
 
-  it('names the cells the recognizer left empty so the user checks them', async () => {
-    scanner.outcome = () => Promise.resolve({ grid: GRID, clues: 3, unrecognized: 2 });
+  it('flags weak reads and unreadable cells for the user to check', async () => {
+    scanner.outcome = () =>
+      Promise.resolve({
+        grid: GRID,
+        clues: 3,
+        unrecognized: 1,
+        recognitions: recognitionsFor(
+          { '0,0': { score: 0.5, margin: 0.4 }, '0,4': { score: 0.9, margin: 0.02 } },
+          ['1,3'],
+        ),
+      });
     await openReview(fixture);
     confirmReview(fixture);
     await settle(fixture);
-    expect(fixture.componentInstance.message).toBe(
-      '3 clues read, 2 cell(s) left empty - check them',
-    );
+
+    const puzzle = fixture.componentInstance.puzzle;
+    expect(puzzle[0][0].needsCheck).toBe(true); // weak score: prefilled guess, flagged
+    expect(puzzle[0][4].needsCheck).toBe(true); // narrow margin over the runner-up
+    expect(puzzle[0][8].needsCheck).toBe(false); // confident read: not flagged
+    expect(puzzle[1][3].value).toBeNull(); // ink, no match: left empty ...
+    expect(puzzle[1][3].needsCheck).toBe(true); // ... but flagged
+    expect(puzzle[2][2].needsCheck).toBe(false); // clean empty cell stays clean
+    expect(fixture.componentInstance.message).toBe('3 clues read, 3 cell(s) need checking');
   });
 
   it('shows the busy indicator while the photo is being read', async () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { TestBed } from '@angular/core/testing';
-import { ScanFailure, SudokuScanner } from './sudoku-scanner';
+import { needsUserCheck, ScanFailure, SudokuScanner } from './sudoku-scanner';
 
 // The real recognizer, run against the ground-truth photos that ship in the
 // recognition package (a sibling checkout of the git submodule). These are the
@@ -82,6 +82,22 @@ const GRIDS: Record<string, number[][]> = {
   ],
 };
 
+/** The cells the app's confidence thresholds (UNCERTAIN_SCORE /
+ *  UNCERTAIN_MARGIN, see `needsUserCheck`) flag per photo: weak template
+ *  matches and ink with no confident match. Measured against these fixtures:
+ *  sample-1's lone flag is a genuine 8-vs-6 near-tie (margin 0.011), sample-4
+ *  carries the weak tail of a skewed phone photo plus its glare-fused blob at
+ *  r4c6, sample-5 the weakest reads of the set (its r1c0 `4` at score 0.456),
+ *  and the clean photos (2, 6) flag nothing. */
+const NEEDS_CHECK: Record<string, string[]> = {
+  'sample-1.jpg': ['r3c8'],
+  'sample-2.jpg': [],
+  'sample-3.jpg': ['r1c8'],
+  'sample-4.jpg': ['r0c1', 'r1c3', 'r2c2', 'r4c6'],
+  'sample-5.jpg': ['r1c0', 'r2c1', 'r5c3', 'r7c4', 'r7c8', 'r8c4'],
+  'sample-6.jpg': [],
+};
+
 /** The bytes of a photo in the recognition package's `test/fixtures/`.
  *  The test bundle has no usable `import.meta.url`, so the path is resolved from
  *  the workspace directory vitest runs in (`sudoku-app/`).
@@ -105,6 +121,15 @@ describe('SudokuScanner on the ground-truth photos', () => {
       // as unrecognized; every other cell is clean.
       const expectedUnrecognized = name === 'sample-4.jpg' ? 1 : 0;
       expect(result.unrecognized).toBe(expectedUnrecognized);
+    });
+
+    it(`${name} flags exactly the weak reads for the user to check`, async () => {
+      const result = await scanner.scan(photo(`test/fixtures/${name}`));
+      const flagged = result.recognitions
+        .filter((rc) => needsUserCheck(rc))
+        .map((rc) => `r${rc.row}c${rc.col}`)
+        .sort();
+      expect(flagged).toEqual([...NEEDS_CHECK[name]].sort());
     });
   }
 

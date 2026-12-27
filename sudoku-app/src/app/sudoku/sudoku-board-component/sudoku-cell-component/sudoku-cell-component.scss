@@ -28,6 +28,13 @@
     &.readonly {
       color: var(--puzzleColor);
     }
+    /* A scanned clue the recognizer was not sure of (puzzle entry only): a
+       dashed outline prompts the user to check or correct it. Inset, so it
+       stays inside the cell instead of spilling over the grid lines. */
+    &.needs-check {
+      outline: 2px dashed var(--checkColor);
+      outline-offset: -2px;
+    }
   }
 
   .possible_value__container {

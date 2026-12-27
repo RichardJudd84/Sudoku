@@ -1,6 +1,11 @@
 import { ChangeDetectorRef, Component, ElementRef, inject, ViewChild } from '@angular/core';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
-import { SudokuScanner, ScanFailure, ScanResult } from '../../core/services/sudoku-scanner';
+import {
+  SudokuScanner,
+  ScanFailure,
+  ScanResult,
+  needsUserCheck,
+} from '../../core/services/sudoku-scanner';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
@@ -105,14 +110,29 @@ export class PuzzleNewComponent {
     }
   }
 
-  /** A fresh grid whose recognized clues are readonly givens. */
+  /**
+   * A fresh grid whose recognized clues are readonly givens, with `needsCheck`
+   * on the reads the recognizer was not sure of. Two tiers: a clue that passed
+   * the recognizer's gates but matched weakly (score under UNCERTAIN_SCORE, or
+   * a margin under UNCERTAIN_MARGIN over the runner-up digit) is prefilled
+   * with the guess and flagged; a cell with ink but no confident match (the
+   * `unrecognized` count) is left empty and flagged. The user confirms or
+   * corrects the flagged cells — editing one clears its flag.
+   */
   private buildPuzzle(result: ScanResult): SudokuPuzzle {
     const puzzle = this.builder.getNewPuzzle();
     for (let row = 0; row < 9; row++) {
       for (let col = 0; col < 9; col++) {
         const digit = result.grid[row][col];
+        const recognition = result.recognitions[row * 9 + col];
         if (digit > 0) {
-          puzzle[row][col] = this.builder.getNewCell(digit.toString() as CellValue);
+          const cell = this.builder.getNewCell(digit.toString() as CellValue);
+          cell.needsCheck = needsUserCheck(recognition);
+          puzzle[row][col] = cell;
+        } else if (needsUserCheck(recognition)) {
+          const cell = this.builder.getNewCell();
+          cell.needsCheck = true;
+          puzzle[row][col] = cell;
         }
       }
     }
@@ -121,8 +141,9 @@ export class PuzzleNewComponent {
 
   private summary(result: ScanResult): string {
     const parts = [`${result.clues} clues read`];
-    if (result.unrecognized > 0) {
-      parts.push(`${result.unrecognized} cell(s) left empty - check them`);
+    const toCheck = this.puzzle.flat().filter((cell) => cell.needsCheck).length;
+    if (toCheck > 0) {
+      parts.push(`${toCheck} cell(s) need checking`);
     }
     return parts.join(', ');
   }

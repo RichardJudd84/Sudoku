@@ -9,6 +9,13 @@ export interface ISudokuCell {
   value?: CellValue | null;
   possibleValues: IPossibleValues;
   readonly: boolean;
+  /**
+   * Set by a scan when the recognized clue could not be read with confidence:
+   * the cell shows a marker prompting the user to check it. Optional, so saved
+   * games from before the field existed load unchanged. Cleared when the user
+   * edits the cell (their entry supersedes the guess).
+   */
+  needsCheck?: boolean;
 }
 
 export type SudokuPuzzle = ISudokuCell[][];

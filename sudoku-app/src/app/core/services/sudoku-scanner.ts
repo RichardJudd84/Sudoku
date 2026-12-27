@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import type {
+  CellRecognition,
   SudokuParseErrorCode,
   SudokuPuzzle as RecognizedPuzzle,
 } from 'sudoku-image-recognition/browser';
@@ -10,6 +11,34 @@ import type {
  * digit template — the cells a user should check by eye.
  */
 export type ScanResult = RecognizedPuzzle;
+
+/**
+ * Confidence thresholds for flagging a scanned clue, applied to the
+ * recognizer's per-cell `recognitions` (its gates, minScore 0.40 /
+ * minMargin 0.005, stay untouched — these sit above them). Measured against
+ * the acceptance set (six photos, 176 clue cells): a digit whose template
+ * score is below 0.60 (1.5x the score gate) or whose margin over the
+ * runner-up digit is below 0.05 (10x the margin gate) is a weak read — the
+ * clean photos flag nothing but their genuine near-ties, and the hard phone
+ * photos flag exactly their weak tail. A flag costs the user a glance; a
+ * missed flag is a wrong readonly clue, so the thresholds err toward flagging.
+ */
+export const UNCERTAIN_SCORE = 0.6;
+export const UNCERTAIN_MARGIN = 0.05;
+
+/**
+ * Whether a recognized cell should be flagged for the user to check — the one
+ * place the thresholds above are applied. Two tiers: a digit that passed the
+ * recognizer's gates but matched weakly (score under `UNCERTAIN_SCORE`, or a
+ * margin under `UNCERTAIN_MARGIN` over the runner-up), or ink with no
+ * confident match at all (`digit` 0 with a `componentArea` — the `unrecognized`
+ * count), which reads as empty and is flagged just the same.
+ */
+export function needsUserCheck(recognition: CellRecognition): boolean {
+  return recognition.digit > 0
+    ? recognition.score < UNCERTAIN_SCORE || recognition.margin < UNCERTAIN_MARGIN
+    : recognition.componentArea > 0;
+}
 
 /** A scan that failed, carrying a message to show the user. */
 export class ScanFailure extends Error {
@@ -23,12 +52,14 @@ export class ScanFailure extends Error {
  * User-facing text for each parse failure code. The codes are written as string
  * literals, with the code type imported type-only: the recognizer module is
  * loaded lazily by `scan`, so nothing here may pull it into the initial chunk
- * (see the import in `load()`).
+ * (see the import in `load()`). These are the only two failures the recognizer
+ * has: a scan result is data, not a verdict — unreadable cells come back empty
+ * (counted in `unrecognized`) and weak reads come back with their confidence in
+ * `recognitions`, for the view to flag.
  */
 const failureMessages: Record<SudokuParseErrorCode, string> = {
   IMAGE_DECODE_FAILED: 'The file is not a readable image.',
   GRID_NOT_FOUND: 'No sudoku grid was found in the photo.',
-  INVALID_GRID: 'The grid in the photo is not a valid sudoku.',
 };
 
 @Injectable({

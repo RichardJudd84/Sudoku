@@ -30,20 +30,33 @@ vi.mock('sudoku-image-recognition/browser', () => {
   ];
 
   const calls: number[] = [];
+  // The mock mirrors the browser entry's result shape: the 81 per-cell
+  // recognitions behind the grid, with fabricated confidence fields.
+  const recognitions = grid.flatMap((row, r) =>
+    row.map((digit, c) => ({
+      index: r * 9 + c,
+      row: r,
+      col: c,
+      digit,
+      score: digit > 0 ? 0.8 : 0,
+      margin: digit > 0 ? 0.5 : 0,
+      runnerUp: digit > 0 ? 2 : 0,
+      normalizedWidth: digit > 0 ? 40 : 0,
+      normalizedHeight: digit > 0 ? 40 : 0,
+      componentArea: digit > 0 ? 300 : 0,
+    })),
+  );
   const parseSudokuImage = (bytes: Uint8Array) => {
     calls.push(bytes[0]);
     switch (bytes[0]) {
       case 0: {
-        return { grid, clues: 2, unrecognized: 1 };
+        return { grid, clues: 2, unrecognized: 1, recognitions };
       }
       case 1: {
         throw new MockParseError('IMAGE_DECODE_FAILED', 'jpeg-js failed');
       }
       case 2: {
         throw new MockParseError('GRID_NOT_FOUND', 'no ink square found');
-      }
-      case 3: {
-        throw new MockParseError('INVALID_GRID', 'row 0: duplicate digit 5');
       }
       default: {
         throw new Error('something else went wrong');
@@ -75,7 +88,6 @@ describe('SudokuScanner', () => {
     const messages = new Map<number, string>([
       [1, 'The file is not a readable image.'],
       [2, 'No sudoku grid was found in the photo.'],
-      [3, 'The grid in the photo is not a valid sudoku.'],
       [9, 'The photo could not be read.'],
     ]);
     for (const [marker, message] of messages) {

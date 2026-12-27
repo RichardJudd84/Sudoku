@@ -22,6 +22,7 @@ export class SudokuBuilder {
     return {
       value: cellValue ?? null,
       readonly: !!cellValue,
+      needsCheck: false,
       possibleValues: {
         1: false,
         2: false,

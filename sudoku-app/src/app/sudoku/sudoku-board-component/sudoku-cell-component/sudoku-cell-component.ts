@@ -45,6 +45,8 @@ export class SudokuCellComponent {
       case 'PUZZLE': {
         this.cell.value = this.cell.value === value ? null : value;
         this.cell.readonly = this.cell.value !== null;
+        // The user's entry supersedes the scan's guess, flag or not.
+        this.cell.needsCheck = false;
         break;
       }
     }
