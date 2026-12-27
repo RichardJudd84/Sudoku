@@ -86,10 +86,3 @@
   color: white;
   text-align: center;
 }
-
-/* a render failure keeps the overlay open: compact banner above the bar */
-.review__error--inline {
-  margin: 0;
-  padding: 8px 16px;
-  font-size: 14px;
-}

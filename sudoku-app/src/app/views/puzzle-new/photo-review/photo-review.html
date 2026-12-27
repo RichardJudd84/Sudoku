@@ -36,9 +36,6 @@
     </div>
   </div>
 }
-@if (renderError) {
-  <p class="review__error review__error--inline" role="alert">{{ renderError }}</p>
-}
 <div class="review__bar">
   <button type="button" (click)="cancel()">Cancel</button>
   @if (image) {
@@ -51,6 +48,6 @@
   }
   <button type="button" class="review__scan" [disabled]="busy || !image" (click)="confirm()">
     <fa-icon [icon]="faCamera" />
-    {{ busy ? 'Reading…' : 'Scan photo' }}
+    Scan photo
   </button>
 </div>

@@ -63,8 +63,8 @@ export class PuzzleNewComponent {
     }
   }
 
-  /** Hands the picked file to the review overlay, where it can be zoomed,
-   *  cropped and rotated before it is read. */
+  /** Hands the picked file to the review overlay, where it can be rotated
+   *  before it is read. */
   protected photoChosen(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = ''; // let the same file be picked again
@@ -79,20 +79,22 @@ export class PuzzleNewComponent {
 
   /**
    * Reads the reviewed photo and replaces the board with the recognized givens.
-   * The recognition runs on the main thread in a lazy chunk, so `scanning` drives
-   * the busy overlay and is cleared when the grid arrives (or the failure message
-   * is shown). `markForCheck` is required: the emit arrives in a promise
-   * continuation that this zoneless app does not track, so closing the overlay
-   * and showing the busy state have to be pushed to change detection by hand —
-   * once now and once when the scan settles.
+   * The review emits a promise and closes at once, so `scanning` covers both
+   * producing the scan bytes (canvas render on iPhone photos) and the
+   * recognition itself, which runs on the main thread in a lazy chunk; a
+   * capture failure lands in the same toast as a parse failure. `markForCheck`
+   * is required: the emit arrives in a promise continuation that this zoneless
+   * app does not track, so closing the overlay and showing the busy state have
+   * to be pushed to change detection by hand — once now and once when the scan
+   * settles.
    */
-  protected async reviewed(bytes: Uint8Array) {
+  protected async reviewed(bytes: Promise<Uint8Array>) {
     this.reviewFile = null;
     this.scanning = true;
     this.message = null;
     this.cdr.markForCheck();
     try {
-      const result = await this.scanner.scan(bytes);
+      const result = await this.scanner.scan(await bytes);
       this.puzzle = this.buildPuzzle(result);
       this.message = this.summary(result);
     } catch (error) {

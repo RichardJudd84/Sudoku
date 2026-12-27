@@ -83,8 +83,8 @@ describe('PhotoReviewComponent', () => {
     expect(turn()).toBe(3);
   });
 
-  it('hands the scanned bytes to the view on confirm', async () => {
-    const emitted: Uint8Array[] = [];
+  it('hands the scan-bytes promise to the view on confirm', async () => {
+    const emitted: Promise<Uint8Array>[] = [];
     component.confirmed.subscribe((bytes) => emitted.push(bytes));
 
     button('.review__scan').click();
@@ -92,19 +92,39 @@ describe('PhotoReviewComponent', () => {
 
     expect(processor.captured).toHaveLength(1);
     expect(emitted).toHaveLength(1);
-    expect(emitted[0]).toEqual(Uint8Array.from([9, 8, 7]));
+    expect(await emitted[0]).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
-  it('keeps the overlay open when the scan bytes cannot be produced', async () => {
-    processor.captureOutcome = () => Promise.reject(new ScanFailure('The photo could not be read.'));
+  it('emits before the bytes are ready and keeps the photo URL alive until they are', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let ready: (bytes: Uint8Array) => void = () => {};
+    processor.captureOutcome = () => new Promise((resolve) => (ready = resolve));
+    const emitted: Promise<Uint8Array>[] = [];
+    component.confirmed.subscribe((bytes) => emitted.push(bytes));
+
+    button('.review__scan').click();
+
+    // the click emitted synchronously: the overlay is on its way out while the
+    // bytes are still being produced, and the URL must survive that long
+    expect(emitted).toHaveLength(1);
+    expect(revoke).not.toHaveBeenCalled();
+
+    ready(Uint8Array.from([1]));
+    await settle(fixture);
+    expect(revoke).toHaveBeenCalledWith('blob:stub');
+  });
+
+  it('lets a failed capture surface to the view instead of the overlay', async () => {
+    processor.captureOutcome = () =>
+      Promise.reject(new ScanFailure('The photo could not be read.'));
+    const emitted: Promise<Uint8Array>[] = [];
+    component.confirmed.subscribe((bytes) => emitted.push(bytes));
 
     button('.review__scan').click();
     await settle(fixture);
 
-    expect(fixture.nativeElement.querySelector('.review__error')?.textContent).toContain(
-      'The photo could not be read.',
-    );
-    expect(fixture.nativeElement.querySelector('.review__scan')).not.toBeNull();
+    expect(emitted).toHaveLength(1);
+    await expect(emitted[0]).rejects.toThrow('The photo could not be read.');
   });
 
   it('cancel closes the review without emitting bytes', () => {

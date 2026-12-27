@@ -70,9 +70,7 @@ async function openReview(fixture: ComponentFixture<PuzzleNewComponent>) {
 
 /** Presses the review overlay's "Scan photo" button. */
 function confirmReview(fixture: ComponentFixture<PuzzleNewComponent>) {
-  (
-    fixture.nativeElement.querySelector('.review__scan') as HTMLButtonElement
-  ).click();
+  (fixture.nativeElement.querySelector('.review__scan') as HTMLButtonElement).click();
 }
 
 describe('PuzzleNewComponent scan', () => {
@@ -139,7 +137,9 @@ describe('PuzzleNewComponent scan', () => {
     await openReview(fixture);
     confirmReview(fixture);
     await settle(fixture);
-    expect(fixture.componentInstance.message).toBe('3 clues read, 2 cell(s) left empty - check them');
+    expect(fixture.componentInstance.message).toBe(
+      '3 clues read, 2 cell(s) left empty - check them',
+    );
   });
 
   it('shows the busy indicator while the photo is being read', async () => {
@@ -148,9 +148,26 @@ describe('PuzzleNewComponent scan', () => {
     confirmReview(fixture);
     await settle(fixture);
 
+    // the review is gone the moment "Scan photo" is pressed: the busy overlay
+    // over the board is the only thing on screen until the puzzle arrives
+    expect(fixture.nativeElement.querySelector('app-photo-review')).toBeNull();
     expect(fixture.componentInstance.scanning).toBe(true);
     const overlay = fixture.nativeElement.querySelector('.scan__overlay') as HTMLElement;
     expect(overlay.textContent).toContain('Reading the photo');
+  });
+
+  it('shows the failure when the scan bytes cannot be produced', async () => {
+    processor.outcome = () => Promise.reject(new ScanFailure('The photo could not be read.'));
+    const before = fixture.componentInstance.puzzle;
+
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
+
+    expect(fixture.componentInstance.message).toBe('The photo could not be read.');
+    expect(fixture.componentInstance.puzzle).toBe(before);
+    expect(fixture.componentInstance.scanning).toBe(false);
+    expect(scanner.scans).toHaveLength(0);
   });
 
   it('shows the failure message and leaves the board untouched', async () => {
@@ -174,9 +191,7 @@ describe('PuzzleNewComponent scan', () => {
   it('cancel closes the review without scanning', async () => {
     await openReview(fixture);
 
-    (
-      fixture.nativeElement.querySelector('.review__bar button') as HTMLButtonElement
-    ).click();
+    (fixture.nativeElement.querySelector('.review__bar button') as HTMLButtonElement).click();
     await settle(fixture);
 
     expect(fixture.componentInstance.reviewFile).toBeNull();

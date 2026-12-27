@@ -23,7 +23,9 @@ import { QuarterTurn, cssTransform, viewTransform } from '../../../core/services
  * correct an orientation the browser still gets wrong. There is no zoom or
  * pan: the scan always takes the whole photo (rotation excepted — see
  * `PhotoProcessor.capture`), so a framed crop would only misrepresent it.
- * "Scan photo" emits the bytes to scan and closes the overlay.
+ * "Scan photo" emits the scan-bytes promise and closes the overlay at once:
+ * the parent shows its busy indicator over the board while the bytes are
+ * produced and read, so the review never lingers on a "Reading…" state.
  */
 @Component({
   selector: 'app-photo-review',
@@ -43,19 +45,20 @@ export class PhotoReviewComponent implements AfterViewChecked, OnDestroy {
   faRotateRight = faRotateRight;
 
   @Input({ required: true }) file!: File;
-  /** The bytes to scan: the whole photo — the original file bytes for an
-   *  unrotated JPEG, else the photo re-rendered with the rotation applied
-   *  (see `PhotoProcessor.capture`). */
-  @Output() confirmed = new EventEmitter<Uint8Array>();
+  /** The bytes to scan, as a promise: the whole photo — the original file
+   *  bytes for an unrotated JPEG, else the photo re-rendered with the rotation
+   *  applied (see `PhotoProcessor.capture`). Emitted on confirm, before the
+   *  bytes exist; the overlay is gone by the time they are ready. */
+  @Output() confirmed = new EventEmitter<Promise<Uint8Array>>();
   @Output() cancelled = new EventEmitter<void>();
 
   protected image?: HTMLImageElement;
   protected imageUrl: string | null = null;
   /** The file could not be decoded: the whole overlay is replaced by the error. */
   protected loadError: string | null = null;
-  /** The scan bytes could not be produced: the overlay stays open so the user
-   *  can retry. */
-  protected renderError: string | null = null;
+  /** One scan per review: latched on confirm so a second press cannot re-capture.
+   *  Also marks a capture in flight, which keeps `ngOnDestroy` from revoking the
+   *  object URL out from under the canvas render (see `confirm`). */
   protected busy = false;
   /** The rotation the scan applies — the one view state it honours. */
   protected turn: QuarterTurn = 0;
@@ -88,9 +91,7 @@ export class PhotoReviewComponent implements AfterViewChecked, OnDestroy {
     if (this.stage) {
       return;
     }
-    const stage = this.hostRef.nativeElement.querySelector(
-      '.review__stage',
-    ) as HTMLElement | null;
+    const stage = this.hostRef.nativeElement.querySelector('.review__stage') as HTMLElement | null;
     if (!stage) {
       return;
     }
@@ -106,7 +107,9 @@ export class PhotoReviewComponent implements AfterViewChecked, OnDestroy {
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
-    if (this.imageUrl) {
+    // a capture in flight still needs the decoded photo behind the URL; its own
+    // continuation revokes it once the bytes are ready (see `confirm`)
+    if (!this.busy && this.imageUrl) {
       URL.revokeObjectURL(this.imageUrl);
     }
   }
@@ -127,25 +130,24 @@ export class PhotoReviewComponent implements AfterViewChecked, OnDestroy {
     this.cancelled.emit();
   }
 
-  protected async confirm(): Promise<void> {
+  protected confirm(): void {
     if (!this.image || this.busy) {
       return;
     }
     this.busy = true;
-    this.renderError = null;
-    try {
-      this.confirmed.emit(await this.processor.capture(this.file, this.image, this.turn));
-    } catch (error) {
-      // the scan bytes could not be produced: keep the overlay open so the
-      // user can retry
-      this.renderError =
-        error instanceof ScanFailure ? error.message : 'The photo could not be read.';
-    } finally {
-      this.busy = false;
-      // the render path settles on a macrotask (canvas.toBlob), long after the
-      // click's change detection pass, so push the settled state by hand
-      this.cdr.markForCheck();
-    }
+    const bytes = this.processor.capture(this.file, this.image, this.turn);
+    // Emit before the bytes exist: the parent closes the overlay on this emit,
+    // and the canvas render may still be drawing the decoded photo — so the
+    // object URL survives the component's destruction until the capture
+    // settles. A rejected capture is the parent's to report (its toast).
+    bytes
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.imageUrl) {
+          URL.revokeObjectURL(this.imageUrl);
+        }
+      });
+    this.confirmed.emit(bytes);
   }
 
   private measure(): void {
