@@ -16,10 +16,10 @@ const SCAN_OUTPUT_MIN = 800;
 /** Canvas-area guard: iOS Safari caps a canvas at 16,777,216 px². 4095² stays
  *  just under it, and — unlike the old 4000 cap — lets a 12 MP phone photo
  *  (4032 px long side) render 1:1: the 4032→4000 downscale the cap used to
- *  force destroyed the recogniser's lattice fit on the sdk_fail photos. */
+ *  force destroyed the recogniser's lattice fit on the sample photos. */
 const SCAN_OUTPUT_MAX = 4095;
 
-/** 0.95, not 0.9: the q0.9 re-encode cost sdk_fail_2's r1c0 `4` (template
+/** 0.95, not 0.9: the q0.9 re-encode cost sample-5's r1c0 `4` (template
  *  score 0.456, near the 0.40 gate) its last points of margin; q0.95 keeps
  *  all five acceptance photos exact. The bytes never leave the tab, so the
  *  larger JPEG costs encode time only. */
@@ -62,8 +62,8 @@ export class PhotoProcessor {
    * real JPEG and the view is not rotated, its original bytes are passed
    * through: the recognizer decodes JPEG itself and applies the EXIF
    * orientation tag, and the untouched bytes skip the canvas resample + JPEG
-   * re-encode that cost sdk_fail_2's weakest digit its margin at q0.9 (and,
-   * with Chrome's encoder, pushed a smudge on sdk_fail_1 past the gate as a
+   * re-encode that cost sample-5's weakest digit its margin at q0.9 (and,
+   * with Chrome's encoder, pushed a smudge on sample-4 past the gate as a
    * false `1`). A rotated view (the user correcting an orientation the browser
    * still gets wrong) or a non-JPEG file (the recognizer only decodes JPEG)
    * goes through `render()`, which draws the whole photo with the rotation
