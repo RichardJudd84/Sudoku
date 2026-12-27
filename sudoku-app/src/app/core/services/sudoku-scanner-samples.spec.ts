@@ -66,6 +66,20 @@ const GRIDS: Record<string, number[][]> = {
     [0, 0, 4, 0, 5, 0, 0, 0, 9],
     [0, 8, 0, 0, 9, 0, 2, 0, 0],
   ],
+  // Phone photo with thin printed `1`s (r0c0, r6c4, r8c7 at 57-59 ink px): the
+  // minStrokeWidth floor keeps the glyphs while thin grid-line fragments
+  // (<= 5 px thick) are rejected, so all 36 clues read without spurious picks.
+  'sdk_fail_27-12-2026.jpeg': [
+    [1, 8, 0, 0, 0, 0, 5, 0, 2],
+    [0, 5, 0, 0, 6, 0, 4, 0, 7],
+    [0, 0, 0, 3, 8, 0, 6, 9, 0],
+    [4, 0, 0, 0, 0, 7, 1, 0, 0],
+    [7, 9, 0, 6, 0, 8, 0, 5, 4],
+    [0, 0, 2, 9, 0, 0, 0, 0, 3],
+    [0, 7, 5, 0, 1, 3, 0, 0, 0],
+    [6, 0, 4, 0, 7, 0, 0, 2, 0],
+    [9, 0, 3, 0, 0, 0, 0, 1, 8],
+  ],
 };
 
 /** The bytes of a photo in the recognition package (package root, or test/fixtures).
