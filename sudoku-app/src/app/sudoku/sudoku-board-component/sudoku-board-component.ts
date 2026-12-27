@@ -1,12 +1,10 @@
 import { AfterViewInit, Component, ElementRef, Input, OnDestroy } from '@angular/core';
 import { SudokuCellComponent } from './sudoku-cell-component/sudoku-cell-component';
-import { CellValue, InputMode, SudokuCell, SudokuPuzzle } from '../models/sudoku-models';
+import { CellValue, InputMode, SudokuPuzzle } from '../models/sudoku-models';
 import { cellValues } from '../models/sudoku-constants';
 import { faPenToSquare } from '@fortawesome/free-regular-svg-icons';
 import { faPencil, faPen } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
-import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-sudoku-board',
@@ -29,11 +27,7 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy {
   private resizeObserver?: ResizeObserver;
   private lastBoardSide = -1;
 
-  constructor(
-    private readonly elRef: ElementRef<HTMLElement>,
-    private readonly dataProvider: SudokuDataProvider,
-    private readonly router: Router,
-  ) {
+  constructor(private readonly elRef: ElementRef<HTMLElement>) {
     this.host = elRef.nativeElement;
   }
 
@@ -67,11 +61,6 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy {
         break;
       }
     }
-  }
-
-  protected savePuzzle() {
-    this.dataProvider.savePuzzle(this.cells);
-    this.router.navigate(['/sudoku/play']);
   }
 
   /**

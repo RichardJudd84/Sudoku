@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import {
   SudokuPuzzle,
-  SudokuCell,
   ISudokuCell,
   CellValue,
 } from '../../sudoku/models/sudoku-models';
@@ -13,7 +12,7 @@ export class SudokuBuilder {
   getNewPuzzle() {
     const sudokuPuzzle: SudokuPuzzle = [];
     for (let x = 0; x < 9; x++) {
-      const row: SudokuCell[] = [];
+      const row: ISudokuCell[] = [];
       for (let y = 0; y < 9; y++) {
         row.push(this.getNewCell());
       }
