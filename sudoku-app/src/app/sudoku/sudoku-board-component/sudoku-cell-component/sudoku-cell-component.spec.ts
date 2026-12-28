@@ -103,12 +103,13 @@ describe('SudokuCellComponent', () => {
     expect(button.classList.contains('needs-check')).toBe(false);
   });
 
-  it('clears the needs-check flag when the user edits the clue in puzzle mode', () => {
+  it('opens the check picker on a flagged cell without touching the clue', () => {
     const cell = {
       value: '4' as CellValue,
       possibleValues: noMarks(),
       readonly: true,
       needsCheck: true,
+      checkCandidates: ['4', '7'] as CellValue[],
     };
     fixture.componentRef.setInput('cell', cell);
     fixture.componentRef.setInput('selectedValue', '7' as CellValue);
@@ -116,8 +117,169 @@ describe('SudokuCellComponent', () => {
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // the tap that used to overwrite the guess with the pad's number now only
+    // opens the picker: the clue, the flag and the suggestions are untouched
+    expect(cell.value).toBe('4');
+    expect(cell.readonly).toBe(true);
+    expect(cell.needsCheck).toBe(true);
+
+    const picker = fixture.nativeElement.querySelector('.check_picker') as HTMLElement;
+    expect(picker).not.toBeNull();
+    expect(picker.querySelectorAll('.check_picker__digit')).toHaveLength(9);
+    // the scan's guess is highlighted (tapping it keeps the clue) ...
+    expect(picker.querySelector('.check_picker__digit.current')?.textContent).toContain('4');
+    // ... and the runner-up is marked as a suggestion
+    expect(picker.querySelector('.check_picker__digit.suggested')?.textContent).toContain('7');
+
+    // a second tap on the cell closes the picker again, still without changes
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
+    expect(cell.needsCheck).toBe(true);
+  });
+
+  it('choosing a digit in the picker sets the clue and clears the flag', () => {
+    const cell = {
+      value: '4' as CellValue,
+      possibleValues: noMarks(),
+      readonly: true,
+      needsCheck: true,
+      checkCandidates: ['4', '7'] as CellValue[],
+    };
+    fixture.componentRef.setInput('cell', cell);
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const digits = fixture.nativeElement.querySelectorAll('.check_picker__digit');
+    (digits[6] as HTMLButtonElement).click(); // '7'
+    fixture.detectChanges();
 
     expect(cell.value).toBe('7');
+    expect(cell.readonly).toBe(true);
     expect(cell.needsCheck).toBe(false);
+    expect(cell.checkCandidates).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
+  });
+
+  it('keeping the guess in the picker confirms the clue and clears the flag', () => {
+    const cell = {
+      value: '4' as CellValue,
+      possibleValues: noMarks(),
+      readonly: true,
+      needsCheck: true,
+      checkCandidates: ['4', '7'] as CellValue[],
+    };
+    fixture.componentRef.setInput('cell', cell);
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.check_picker__digit.current') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(cell.value).toBe('4');
+    expect(cell.readonly).toBe(true);
+    expect(cell.needsCheck).toBe(false);
+    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
+  });
+
+  it('declares a flagged cell empty from the picker', () => {
+    const cell = {
+      value: '4' as CellValue,
+      possibleValues: noMarks(),
+      readonly: true,
+      needsCheck: true,
+      checkCandidates: ['4', '7'] as CellValue[],
+    };
+    fixture.componentRef.setInput('cell', cell);
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.check_picker__empty') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(cell.value).toBeNull();
+    expect(cell.readonly).toBe(false);
+    expect(cell.needsCheck).toBe(false);
+    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
+  });
+
+  it('closes the picker on a tap outside without changing the clue', () => {
+    const cell = {
+      value: '4' as CellValue,
+      possibleValues: noMarks(),
+      readonly: true,
+      needsCheck: true,
+      checkCandidates: ['4', '7'] as CellValue[],
+    };
+    fixture.componentRef.setInput('cell', cell);
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.check_picker')).not.toBeNull();
+
+    document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
+    expect(cell.value).toBe('4');
+    expect(cell.needsCheck).toBe(true);
+  });
+
+  it('edits a flagged cell directly when a digit is typed on it', () => {
+    const cell = {
+      value: '4' as CellValue,
+      possibleValues: noMarks(),
+      readonly: true,
+      needsCheck: true,
+      checkCandidates: ['4', '7'] as CellValue[],
+    };
+    fixture.componentRef.setInput('cell', cell);
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: '7' }));
+    fixture.detectChanges();
+
+    // typing is an explicit answer, so it goes straight through — no picker
+    expect(cell.value).toBe('7');
+    expect(cell.readonly).toBe(true);
+    expect(cell.needsCheck).toBe(false);
+    expect(cell.checkCandidates).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
+  });
+
+  it('still offers the full picker for a flagged cell saved without candidates', () => {
+    // saved games from before checkCandidates existed flag cells without
+    // suggestions: the picker must still work, showing the current guess
+    const cell = {
+      value: '4' as CellValue,
+      possibleValues: noMarks(),
+      readonly: true,
+      needsCheck: true,
+    };
+    fixture.componentRef.setInput('cell', cell);
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const picker = fixture.nativeElement.querySelector('.check_picker') as HTMLElement;
+    expect(picker).not.toBeNull();
+    expect(picker.querySelector('.check_picker__digit.current')?.textContent).toContain('4');
+    expect(picker.querySelector('.check_picker__digit.suggested')).toBeNull();
   });
 });

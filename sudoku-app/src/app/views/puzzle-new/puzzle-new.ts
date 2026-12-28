@@ -5,6 +5,7 @@ import {
   ScanFailure,
   ScanResult,
   needsUserCheck,
+  checkCandidatesFor,
 } from '../../core/services/sudoku-scanner';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
@@ -121,12 +122,14 @@ export class PuzzleNewComponent {
 
   /**
    * A fresh grid whose recognized clues are readonly givens, with `needsCheck`
-   * on the reads the recognizer was not sure of. Two tiers: a clue that passed
+   * on the reads the recognizer was not sure of, and the check picker's
+   * suggestions (`checkCandidates`) behind them. Two tiers: a clue that passed
    * the recognizer's gates but matched weakly (score under UNCERTAIN_SCORE, or
    * a margin under UNCERTAIN_MARGIN over the runner-up digit) is prefilled
    * with the guess and flagged; a cell with ink but no confident match (the
    * `unrecognized` count) is left empty and flagged. The user confirms or
-   * corrects the flagged cells — editing one clears its flag.
+   * corrects the flagged cells — an explicit choice in the check picker (or a
+   * typed digit) clears the flag.
    */
   private buildPuzzle(result: ScanResult): SudokuPuzzle {
     const puzzle = this.builder.getNewPuzzle();
@@ -137,10 +140,14 @@ export class PuzzleNewComponent {
         if (digit > 0) {
           const cell = this.builder.getNewCell(digit.toString() as CellValue);
           cell.needsCheck = needsUserCheck(recognition);
+          if (cell.needsCheck) {
+            cell.checkCandidates = checkCandidatesFor(recognition);
+          }
           puzzle[row][col] = cell;
         } else if (needsUserCheck(recognition)) {
           const cell = this.builder.getNewCell();
           cell.needsCheck = true;
+          cell.checkCandidates = checkCandidatesFor(recognition);
           puzzle[row][col] = cell;
         }
       }

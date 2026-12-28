@@ -22,10 +22,11 @@ const GRID: number[][] = [
 /** Builds the stub's 81 per-cell recognitions (row-major, as the real
  *  recognizer returns them). Cells read as confident unless listed: `weak`
  *  entries give the cell's score/margin — a weak read, under the app's
- *  UNCERTAIN_SCORE / UNCERTAIN_MARGIN thresholds — and `inked` entries are
- *  empty cells with ink but no confident match. */
+ *  UNCERTAIN_SCORE / UNCERTAIN_MARGIN thresholds — and its runner-up digit
+ *  (default 0, the recognizer's "no competition"); `inked` entries are empty
+ *  cells with ink but no confident match. */
 function recognitionsFor(
-  weak: Record<string, { score: number; margin: number }> = {},
+  weak: Record<string, { score: number; margin: number; runnerUp?: number }> = {},
   inked: string[] = [],
 ): CellRecognition[] {
   const cells: CellRecognition[] = [];
@@ -41,7 +42,7 @@ function recognitionsFor(
         digit,
         score: digit > 0 ? (w?.score ?? 0.9) : 0,
         margin: digit > 0 ? (w?.margin ?? 0.5) : 0,
-        runnerUp: 0,
+        runnerUp: digit > 0 ? (w?.runnerUp ?? 0) : 0,
         normalizedWidth: digit > 0 ? 40 : 0,
         normalizedHeight: digit > 0 ? 40 : 0,
         componentArea: digit > 0 ? 300 : inked.includes(key) ? 80 : 0,
@@ -172,7 +173,10 @@ describe('PuzzleNewComponent scan', () => {
         clues: 3,
         unrecognized: 1,
         recognitions: recognitionsFor(
-          { '0,0': { score: 0.5, margin: 0.4 }, '0,4': { score: 0.9, margin: 0.02 } },
+          {
+            '0,0': { score: 0.5, margin: 0.4, runnerUp: 6 },
+            '0,4': { score: 0.9, margin: 0.02, runnerUp: 2 },
+          },
           ['1,3'],
         ),
       });
@@ -188,6 +192,34 @@ describe('PuzzleNewComponent scan', () => {
     expect(puzzle[1][3].needsCheck).toBe(true); // ... but flagged
     expect(puzzle[2][2].needsCheck).toBe(false); // clean empty cell stays clean
     expect(fixture.componentInstance.message).toBe('3 clues read, 3 cell(s) need checking');
+  });
+
+  it('stores the check picker suggestions on the flagged cells', async () => {
+    scanner.outcome = () =>
+      Promise.resolve({
+        grid: GRID,
+        clues: 3,
+        unrecognized: 1,
+        recognitions: recognitionsFor(
+          {
+            '0,0': { score: 0.5, margin: 0.4, runnerUp: 6 },
+            '0,4': { score: 0.9, margin: 0.02, runnerUp: 2 },
+          },
+          ['1,3'],
+        ),
+      });
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
+
+    const puzzle = fixture.componentInstance.puzzle;
+    // a weak guess suggests the guess first, then the runner-up ...
+    expect(puzzle[0][0].checkCandidates).toEqual(['1', '6']);
+    expect(puzzle[0][4].checkCandidates).toEqual(['5', '2']);
+    // ... an ink-but-unreadable cell has no guess, only its runner-up (none here)
+    expect(puzzle[1][3].checkCandidates).toEqual([]);
+    // and a confident read carries no suggestions at all
+    expect(puzzle[0][8].checkCandidates).toBeUndefined();
   });
 
   it('shows the busy indicator while the photo is being read', async () => {

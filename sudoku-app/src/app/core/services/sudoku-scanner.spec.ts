@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { ScanFailure, SudokuScanner } from './sudoku-scanner';
+import type { CellRecognition } from 'sudoku-image-recognition/browser';
+import { ScanFailure, SudokuScanner, checkCandidatesFor } from './sudoku-scanner';
 
 // The recognizer is imported dynamically by the service, so the mock provides the
 // same shape as the real browser entry: the parse function and the error class.
@@ -107,5 +108,40 @@ describe('SudokuScanner', () => {
     await scanner.scan(image(0));
     await scanner.scan(image(0));
     expect(parser.calls.length).toBe(2);
+  });
+});
+
+/** A recognition with only the fields `checkCandidatesFor` reads overridden. */
+function recognition(over: Partial<Pick<CellRecognition, 'digit' | 'runnerUp'>>): CellRecognition {
+  return {
+    index: 0,
+    row: 0,
+    col: 0,
+    digit: 0,
+    score: 0,
+    margin: 0,
+    runnerUp: 0,
+    normalizedWidth: 0,
+    normalizedHeight: 0,
+    componentArea: 0,
+    ...over,
+  };
+}
+
+describe('checkCandidatesFor', () => {
+  it('suggests the guess first, then the runner-up', () => {
+    expect(checkCandidatesFor(recognition({ digit: 4, runnerUp: 7 }))).toEqual(['4', '7']);
+  });
+
+  it('suggests just the guess when there was no competition', () => {
+    expect(checkCandidatesFor(recognition({ digit: 4, runnerUp: 0 }))).toEqual(['4']);
+  });
+
+  it('suggests just the runner-up for an ink-but-unreadable cell', () => {
+    expect(checkCandidatesFor(recognition({ digit: 0, runnerUp: 3 }))).toEqual(['3']);
+  });
+
+  it('suggests nothing when there is neither a guess nor a runner-up', () => {
+    expect(checkCandidatesFor(recognition({ digit: 0, runnerUp: 0 }))).toEqual([]);
   });
 });

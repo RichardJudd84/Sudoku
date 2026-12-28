@@ -4,6 +4,7 @@ import type {
   SudokuParseErrorCode,
   SudokuPuzzle as RecognizedPuzzle,
 } from 'sudoku-image-recognition/browser';
+import { CellValue } from '../../sudoku/models/sudoku-models';
 
 /**
  * The outcome of a scan: the 9x9 grid (0 = empty cell) with the number of
@@ -38,6 +39,27 @@ export function needsUserCheck(recognition: CellRecognition): boolean {
   return recognition.digit > 0
     ? recognition.score < UNCERTAIN_SCORE || recognition.margin < UNCERTAIN_MARGIN
     : recognition.componentArea > 0;
+}
+
+/**
+ * The digits the check picker suggests for a flagged cell: the scan's guess
+ * (so keeping it is one tap), then the runner-up the recognizer recorded as
+ * the closest competing digit. Either can be missing — an ink-but-unreadable
+ * cell has no guess, and a clean win has no competition. Suggestions only:
+ * the picker offers every digit regardless.
+ */
+export function checkCandidatesFor(recognition: CellRecognition): CellValue[] {
+  const candidates: CellValue[] = [];
+  if (recognition.digit > 0) {
+    candidates.push(recognition.digit.toString() as CellValue);
+  }
+  if (recognition.runnerUp > 0) {
+    const runnerUp = recognition.runnerUp.toString() as CellValue;
+    if (!candidates.includes(runnerUp)) {
+      candidates.push(runnerUp);
+    }
+  }
+  return candidates;
 }
 
 /** A scan that failed, carrying a message to show the user. */

@@ -16,6 +16,14 @@ export interface ISudokuCell {
    * edits the cell (their entry supersedes the guess).
    */
   needsCheck?: boolean;
+  /**
+   * Digits the check picker suggests for a `needsCheck` cell: the scan's weak
+   * guess first (the cell's own value), then the runner-up the recognizer
+   * recorded as the closest competing digit. Purely suggestive — the picker
+   * offers every digit — and spent (cleared) with the flag when the user makes
+   * an explicit choice. Optional, like `needsCheck`.
+   */
+  checkCandidates?: CellValue[];
 }
 
 export type SudokuPuzzle = ISudokuCell[][];
