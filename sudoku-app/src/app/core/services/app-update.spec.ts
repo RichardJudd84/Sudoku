@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { AppUpdate, ReleaseEntry } from './app-update';
+import { AppUpdate, ReleaseEntry, UPDATE_CHECK_INTERVAL_MS } from './app-update';
 import { fakeSwUpdate, versionReady } from '../../testing/sw-update';
 
 /** Creates the service against a fake `SwUpdate` — the real one needs a live
@@ -13,9 +13,20 @@ function createUpdate(isEnabled = true): {
   return { update: TestBed.inject(AppUpdate), fake };
 }
 
+/** Pins `document.visibilityState` for a visibilitychange dispatch — jsdom's
+ *  own value is not something to rely on. */
+function pinVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state,
+  });
+}
+
 describe('AppUpdate', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+    delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
   });
 
   it('flags an update when the worker reports a ready version', () => {
@@ -56,6 +67,76 @@ describe('AppUpdate', () => {
 
     expect(fake.activateCalls()).toBe(1);
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  describe('proactive checks', () => {
+    it('checks when the page becomes visible again', () => {
+      const { fake } = createUpdate();
+      pinVisibility('visible');
+
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      expect(fake.checkCalls()).toBe(1);
+    });
+
+    it('does not check when the page is hidden', () => {
+      const { fake } = createUpdate();
+      pinVisibility('hidden');
+
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      expect(fake.checkCalls()).toBe(0);
+    });
+
+    it('checks when the connection comes back', () => {
+      const { fake } = createUpdate();
+
+      window.dispatchEvent(new Event('online'));
+
+      expect(fake.checkCalls()).toBe(1);
+    });
+
+    it('checks periodically while the app runs', () => {
+      vi.useFakeTimers();
+      const { fake } = createUpdate();
+
+      vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
+
+      expect(fake.checkCalls()).toBe(1);
+    });
+
+    it('stops checking once an update is already waiting', () => {
+      const { update, fake } = createUpdate();
+      fake.versionUpdates.next(versionReady());
+      pinVisibility('visible');
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+
+      expect(update.updateAvailable()).toBe(true);
+      expect(fake.checkCalls()).toBe(0);
+    });
+
+    it('survives a check the worker cannot complete (offline)', async () => {
+      const { update, fake } = createUpdate();
+      fake.failChecks();
+
+      window.dispatchEvent(new Event('online'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(fake.checkCalls()).toBe(1);
+      expect(update.updateAvailable()).toBe(false);
+    });
+
+    it('stays quiet when the service worker is disabled', () => {
+      const { fake } = createUpdate(false);
+      pinVisibility('visible');
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+
+      expect(fake.checkCalls()).toBe(0);
+    });
   });
 
   describe('loadReleaseNotes', () => {

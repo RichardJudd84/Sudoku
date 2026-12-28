@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-28",
+    "title": "Automatic update checks",
+    "notes": [
+      "Return to the app and the update banner appears within moments — no need to close and reopen it.",
+      "The app also checks on its own while it stays open, and again when your connection comes back."
+    ]
+  },
+  {
+    "date": "2026-12-28",
     "title": "Puzzle checks",
     "notes": [
       "Clues you enter are checked as you go: a digit repeated in the same row, column, or box highlights the conflicting cells in red.",

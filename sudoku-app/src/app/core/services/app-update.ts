@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate } from '@angular/service-worker';
-import { filter } from 'rxjs';
+import { filter, fromEvent, interval, merge } from 'rxjs';
 
 /** One release from the deployed `changelog.json` (the file is newest-first). */
 export interface ReleaseEntry {
@@ -9,6 +9,9 @@ export interface ReleaseEntry {
   date?: string;
   notes: string[];
 }
+
+/** How often a running app re-checks the server for a new version. */
+export const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 /**
  * PWA update handling. ngsw downloads a newly deployed version in the
@@ -22,6 +25,14 @@ export interface ReleaseEntry {
  * changed. `cache: 'no-store'` keeps caches out of the way — ngsw only serves
  * its asset groups (`.json` is in neither), so the request always reaches the
  * network.
+ *
+ * The worker only re-checks the server on a page load, so an app left open —
+ * or resumed from iOS's app-switcher memory, which does not reload — would
+ * never notice a deploy. The constructor nudges it whenever the world
+ * plausibly moved on: the page became visible again, the connection came
+ * back, or half an hour passed. While the app is truly backgrounded nothing
+ * can run (iOS freezes the page), so detection lands on resume, not on
+ * deploy.
  */
 @Injectable({ providedIn: 'root' })
 export class AppUpdate {
@@ -38,7 +49,30 @@ export class AppUpdate {
           takeUntilDestroyed(),
         )
         .subscribe(() => this.updateAvailable.set(true));
+
+      merge(
+        fromEvent(document, 'visibilitychange').pipe(
+          filter(() => document.visibilityState === 'visible'),
+        ),
+        fromEvent(window, 'online'),
+        interval(UPDATE_CHECK_INTERVAL_MS),
+      )
+        .pipe(takeUntilDestroyed())
+        .subscribe(() => this.triggerCheck());
     }
+  }
+
+  /**
+   * One update check, skipped once a version is already waiting (the banner
+   * is up — there is nothing left to discover) and silent on failure: a
+   * rejected check (offline, worker not registered yet) retries on the next
+   * trigger.
+   */
+  private triggerCheck(): void {
+    if (this.updateAvailable()) {
+      return;
+    }
+    this.swUpdate.checkForUpdate().catch(() => undefined);
   }
 
   /**
