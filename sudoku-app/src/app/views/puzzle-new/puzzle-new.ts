@@ -92,12 +92,21 @@ export class PuzzleNewComponent {
    * app does not track, so closing the overlay and showing the busy state have
    * to be pushed to change detection by hand — once now and once when the scan
    * settles.
+   *
+   * The scan waits for the busy overlay to actually **paint** (a synchronous
+   * change-detection pass plus one animation frame pair) before it starts:
+   * recognition hogging the main thread right away can finish the whole scan —
+   * overlay added and removed — between two paints, so the spinner would never
+   * be seen (measured: a fast scan produced zero painted frames while
+   * `scanning` was true). Once painted, the transform-only CSS animation keeps
+   * spinning on the compositor even while the recognizer blocks the thread.
    */
   protected async reviewed(bytes: Promise<Uint8Array>) {
     this.reviewFile = null;
     this.scanning = true;
     this.message = null;
-    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+    await nextPaint();
     try {
       const result = await this.scanner.scan(await bytes);
       this.puzzle = this.buildPuzzle(result);
@@ -147,4 +156,14 @@ export class PuzzleNewComponent {
     }
     return parts.join(', ');
   }
+}
+
+/** Resolves once the browser has painted the current DOM: the first rAF callback
+ *  runs before the frame's paint, the second after it. Used to keep a heavy
+ *  synchronous pipeline (photo recognition) from running — and hiding — the
+ *  busy overlay that precedes it. */
+function nextPaint(): Promise<void> {
+  return new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
+  );
 }

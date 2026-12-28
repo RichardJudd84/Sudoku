@@ -2,7 +2,15 @@
   display: block;
   height: 100%;
   width: 100%;
-  padding: 8px;
+
+  /* A projection point for a consumer's overlay (see <ng-content /> in the
+     template) needs a positioning context of its own. */
+  position: relative;
+
+  /* The padding the board content is inset by, shared with consumers'
+     overlays so they can align to the board square. */
+  --boardPadding: 8px;
+  padding: var(--boardPadding);
 
   /* Clip the board to the host: while a resize is in flight the previous
      --boardSide can still be larger than the new space, and an overflowing

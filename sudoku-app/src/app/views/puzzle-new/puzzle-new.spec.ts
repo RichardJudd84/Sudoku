@@ -204,6 +204,30 @@ describe('PuzzleNewComponent scan', () => {
     expect(overlay.textContent).toContain('Reading the photo');
   });
 
+  it('puts the busy overlay on screen before the scan starts', async () => {
+    // Regression: recognition hogging the main thread right away let a fast
+    // scan finish between two paints, so the overlay — though in the DOM — was
+    // never seen spinning. The scan must wait for the overlay to paint, which
+    // is observable here as the overlay already being in the DOM (a synchronous
+    // change-detection pass ran) when `scan` is called.
+    let overlayAtScanCall: boolean | null = null;
+    scanner.outcome = () => {
+      overlayAtScanCall = fixture.nativeElement.querySelector('.scan__overlay') !== null;
+      return Promise.resolve({
+        grid: GRID,
+        clues: 3,
+        unrecognized: 0,
+        recognitions: recognitionsFor(),
+      });
+    };
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
+
+    expect(scanner.scans).toHaveLength(1);
+    expect(overlayAtScanCall).toBe(true);
+  });
+
   it('shows the failure when the scan bytes cannot be produced', async () => {
     processor.outcome = () => Promise.reject(new ScanFailure('The photo could not be read.'));
     const before = fixture.componentInstance.puzzle;

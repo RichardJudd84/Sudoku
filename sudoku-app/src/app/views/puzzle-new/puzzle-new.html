@@ -6,13 +6,14 @@
   </app-sudoku-contols>
 </div>
 <div class="board__container">
-  <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'" />
-  @if (scanning) {
-    <div class="scan__overlay">
-      <span class="scan__spinner" aria-hidden="true"></span>
-      <span class="scan__busy">Reading the photo&hellip;</span>
-    </div>
-  }
+  <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'">
+    @if (scanning) {
+      <div class="scan__overlay">
+        <span class="scan__spinner" aria-hidden="true"></span>
+        <span class="scan__busy">Reading the photo&hellip;</span>
+      </div>
+    }
+  </app-sudoku-board>
   @if (message) {
     <div class="scan__message" role="status" title="click to dismiss" (click)="message = null">
       {{ message }}

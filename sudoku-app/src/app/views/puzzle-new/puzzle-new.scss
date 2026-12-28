@@ -27,22 +27,30 @@
   display: none;
 }
 
+/* Projected into the board's host (see puzzle-new.html), so this resolves
+   --boardSide by DOM inheritance and sits exactly over the board square:
+   the host's padding offsets it, and .board is border-box, so its square is
+   --boardSide including its border. The spinner is 30% of the board side, so
+   the whole busy state scales with the board. */
 .scan__overlay {
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  left: var(--boardPadding, 8px);
+  top: var(--boardPadding, 8px);
+  width: var(--boardSide);
+  height: var(--boardSide);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: calc(var(--boardSide) * 0.024);
   background-color: rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
 }
 
 .scan__spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid lightyellow;
+  width: calc(var(--boardSide) * 0.3);
+  height: calc(var(--boardSide) * 0.3);
+  border: max(3px, calc(var(--boardSide) * 0.025)) solid lightyellow;
   border-top-color: black;
   border-radius: 50%;
   animation: scan-spin 1s linear infinite;
@@ -55,7 +63,7 @@
 }
 
 .scan__busy {
-  font-size: 14px;
+  font-size: clamp(14px, calc(var(--boardSide) * 0.045), 26px);
 }
 
 .scan__message {
