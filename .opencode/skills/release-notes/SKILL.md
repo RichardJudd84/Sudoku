@@ -32,17 +32,14 @@ submodule bumps with no user-visible effect. When in doubt, ask the user.
    {
      "date": "YYYY-MM-DD",
      "title": "Short human title",
-     "notes": [
-       "One plain-language sentence per change.",
-       "A second note."
-     ]
+     "notes": ["One plain-language sentence per change.", "A second note."]
    }
    ```
 
 5. Validate the file parses as JSON (the app degrades gracefully when it
    doesn't, but the modal then shows only the fallback message).
 6. Include the changelog change in the **same commit** as the code change it
-   describes — the modal is rendered by the *old* bundle, so the deployed
+   describes — the modal is rendered by the _old_ bundle, so the deployed
    file must be current by the time the update activates. Never commit code
    without asking the user first (repo rule).
 

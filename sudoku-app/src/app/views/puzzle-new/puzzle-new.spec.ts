@@ -362,8 +362,8 @@ describe('PuzzleNewComponent play gating', () => {
    *  directly would be invisible to both. */
   function typeDigit(row: number, col: number, digit: string) {
     const button = fixture.debugElement
-      .queryAll(By.directive(SudokuCellComponent))[row * 9 + col]
-      .query(By.css('button')).nativeElement as HTMLButtonElement;
+      .queryAll(By.directive(SudokuCellComponent))
+      [row * 9 + col].query(By.css('button')).nativeElement as HTMLButtonElement;
     button.dispatchEvent(new KeyboardEvent('keydown', { key: digit }));
     fixture.detectChanges();
   }
@@ -418,14 +418,19 @@ describe('PuzzleNewComponent play gating', () => {
     expect(router.navigate).toHaveBeenCalledWith(['play']);
   });
 
-  it('marks a scan\'s conflicting clues as soon as they land on the board', async () => {
+  it("marks a scan's conflicting clues as soon as they land on the board", async () => {
     // a scan that read a 1 twice in row 0 (the worst failure mode: a wrong
     // readonly clue — here the user sees the conflict immediately)
     const grid: number[][] = Array.from({ length: 9 }, () => Array(9).fill(0));
     grid[0][0] = 1;
     grid[0][1] = 1;
     scanner.outcome = () =>
-      Promise.resolve({ grid, clues: 2, unrecognized: 0, recognitions: recognitionsFor({}, [], grid) });
+      Promise.resolve({
+        grid,
+        clues: 2,
+        unrecognized: 0,
+        recognitions: recognitionsFor({}, [], grid),
+      });
 
     await openReview(fixture);
     confirmReview(fixture);

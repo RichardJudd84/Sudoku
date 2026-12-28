@@ -45,8 +45,7 @@ describe('UpdatePromptComponent', () => {
     fixture.detectChanges();
   }
 
-  const banner = (): HTMLElement | null =>
-    fixture.nativeElement.querySelector('.update-banner');
+  const banner = (): HTMLElement | null => fixture.nativeElement.querySelector('.update-banner');
   const modal = (): HTMLElement | null => fixture.nativeElement.querySelector('.update-modal');
   const applyButton = (): HTMLButtonElement =>
     modal()!.querySelector('.update-modal__apply') as HTMLButtonElement;

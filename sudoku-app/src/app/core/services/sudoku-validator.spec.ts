@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { SudokuValidator } from './sudoku-validator';
-import { CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
+import {
+  CellValue,
+  ISudokuCell,
+  IPossibleValues,
+  SudokuPuzzle,
+} from '../../sudoku/models/sudoku-models';
 
 const noMarks = (): IPossibleValues => ({
   1: false,
@@ -45,7 +50,9 @@ describe('SudokuValidator', () => {
     const conflicting = puzzleWith({ '4,4': '2', '4,8': '2' });
     const first = validator.findConflicts(conflicting);
     const second = validator.findConflicts(conflicting);
-    expect([...second.keys()].sort((a, b) => a - b)).toEqual([...first.keys()].sort((a, b) => a - b));
+    expect([...second.keys()].sort((a, b) => a - b)).toEqual(
+      [...first.keys()].sort((a, b) => a - b),
+    );
 
     // the same service instance reports a fixed puzzle as consistent
     conflicting[4][8].value = null;
