@@ -66,27 +66,29 @@
   /* The check picker: a mini number pad anchored next to the tapped cell.
      Fixed (not absolute) so the board host's overflow:hidden cannot clip it;
      left/top are written by the component. It scales with the board through
-     --boardSide, which the board host sets and every descendant inherits. */
+     --boardSide, which the board host sets and every descendant inherits.
+     Generously sized: it is the main way to correct a scan, so fat targets
+     beat a compact pad. */
   .check_picker {
     position: fixed;
     z-index: 30;
     display: grid;
     grid-template-columns: repeat(3, auto);
-    gap: 3px;
-    padding: 5px;
-    font-size: max(15px, calc(var(--boardSide, 300px) * 0.05));
+    gap: 6px;
+    padding: 10px;
+    font-size: max(30px, calc(var(--boardSide, 300px) * 0.1));
     background-color: white;
     border: 2px solid var(--checkColor);
     border-radius: 8px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
 
     .check_picker__digit {
-      width: max(30px, 1.6em);
-      height: max(30px, 1.6em);
+      width: max(60px, 1.6em);
+      height: max(60px, 1.6em);
       padding: 0;
       background: none;
       border: 1px solid darkgray;
-      border-radius: 6px;
+      border-radius: 8px;
       font-family: 'Courier New', Courier, monospace;
       font-size: 1em;
       line-height: 1;
@@ -108,7 +110,7 @@
 
     .check_picker__empty {
       grid-column: 1 / -1;
-      padding: 3px 0 0 0;
+      padding: 6px 0 0 0;
       background: none;
       border: none;
       border-top: 1px solid darkgray;

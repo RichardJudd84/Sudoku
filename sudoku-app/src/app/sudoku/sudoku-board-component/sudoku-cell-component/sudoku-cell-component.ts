@@ -143,8 +143,9 @@ export class SudokuCellComponent implements OnDestroy {
     }
     const rect = button.getBoundingClientRect();
     // jsdom (and a pre-layout frame) measures 0; fall back to a sane size
-    const width = picker.offsetWidth || 130;
-    const height = picker.offsetHeight || 170;
+    // for the picker at its minimum (3 × 60px digits + gaps + padding)
+    const width = picker.offsetWidth || 220;
+    const height = picker.offsetHeight || 290;
     const left = Math.min(
       Math.max(4, rect.left + rect.width / 2 - width / 2),
       window.innerWidth - width - 4,
