@@ -24,7 +24,12 @@ body {
 
   margin: 0px;
   height: 100dvh;
-  width: 100vw;
+  /* 100% (of <html>) rather than 100vw: 100vw includes the width of a classic
+     scrollbar, so whenever one appears (a short viewport hits the 480px
+     min-height above, or a device profile with classic scrollbars) the body
+     would be ~15px wider than the viewport and the whole page would drag
+     sideways. 100% always excludes the scrollbar. */
+  width: 100%;
 
   h1 {
     font-family: 'Courier New', Courier, monospace;
