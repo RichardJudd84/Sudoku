@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-28",
+    "title": "Puzzle checks",
+    "notes": [
+      "Clues you enter are checked as you go: a digit repeated in the same row, column, or box highlights the conflicting cells in red.",
+      "Pressing Play on a puzzle with conflicts tells you how many clues to resolve before you can start solving."
+    ]
+  },
+  {
+    "date": "2026-12-28",
     "title": "Update alerts",
     "notes": [
       "A banner now appears when a new version of the app is ready — tap it to see what's new.",

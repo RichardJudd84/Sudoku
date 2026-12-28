@@ -7,6 +7,7 @@ import {
   needsUserCheck,
   checkCandidatesFor,
 } from '../../core/services/sudoku-scanner';
+import { SudokuValidator } from '../../core/services/sudoku-validator';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
@@ -48,6 +49,7 @@ export class PuzzleNewComponent {
     private readonly dataProvider: SudokuDataProvider,
     private readonly builder: SudokuBuilder,
     private readonly scanner: SudokuScanner,
+    private readonly validator: SudokuValidator,
     private readonly router: Router,
   ) {
     this.puzzle = this.builder.getNewPuzzle();
@@ -57,7 +59,17 @@ export class PuzzleNewComponent {
     this.puzzle = this.builder.getNewPuzzle();
   }
 
+  /** Saves and moves to the solve view — but only for a consistent puzzle:
+   *  conflicting clues (a digit repeated in a row, column, or box) block the
+   *  way, and the message points at the highlighted cells. The board already
+   *  marks them live (`validate` is on for this view), so the toast is the
+   *  explanation, not the first notice. */
   protected play() {
+    const conflicts = this.validator.findConflicts(this.puzzle);
+    if (conflicts.size > 0) {
+      this.message = `${conflicts.size} conflicting clue(s) — resolve the highlighted cells to play.`;
+      return;
+    }
     this.dataProvider.savePuzzle(this.puzzle);
     this.router.navigate(['play']);
   }

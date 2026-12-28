@@ -24,7 +24,14 @@ export class SudokuCellComponent implements OnDestroy {
   @Input({ required: true }) cell!: ISudokuCell;
   @Input({ required: true }) selectedValue!: CellValue;
   @Input({ required: true }) inputMode!: InputMode;
+  /** True while the cell's digit repeats another cell's in its row, column, or
+   *  box (set by the board's validation, new-puzzle entry only). */
+  @Input() conflicting = false;
   @Output() selectedValueChange = new EventEmitter<CellValue>();
+  /** Emitted after a placed value changes (tap, key, or the check picker) so
+   *  the board can revalidate. Pencil-mark toggles do not emit: candidates
+   *  are suggestions, not claims, and are never validated. */
+  @Output() edited = new EventEmitter<void>();
 
   protected readonly cellValues = cellValues;
   /** True while the check picker of a flagged cell is open. */
@@ -126,6 +133,8 @@ export class SudokuCellComponent implements OnDestroy {
     this.cell.needsCheck = false;
     this.cell.checkCandidates = undefined;
     this.closeCheckPicker();
+    // both picker paths change the placed value: tell the board to revalidate
+    this.edited.emit();
   }
 
   /**
@@ -162,6 +171,7 @@ export class SudokuCellComponent implements OnDestroy {
       case 'VALUE': {
         if (!this.cell.readonly) {
           this.cell.value = this.cell.value === value ? null : value;
+          this.edited.emit();
         }
         break;
       }
@@ -177,6 +187,7 @@ export class SudokuCellComponent implements OnDestroy {
         // The user's entry supersedes the scan's guess, flag or not.
         this.cell.needsCheck = false;
         this.cell.checkCandidates = undefined;
+        this.edited.emit();
         break;
       }
     }

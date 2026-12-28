@@ -35,6 +35,15 @@
       outline: 2px dashed var(--checkColor);
       outline-offset: -2px;
     }
+    /* A digit that repeats another in its row, column, or box (new-puzzle
+       entry only): a red tint marks EVERY cell of the conflict, so the user
+       sees the whole pair instead of being told which one is wrong. A
+       different channel from the amber dashed needs-check outline — a cell
+       can be both scan-uncertain and conflicting at once. */
+    &.conflicting {
+      background-color: rgba(220, 20, 60, 0.22);
+      color: var(--conflictColor);
+    }
     /* The flagged cell whose check picker is open: tinted so the picker and
        the cell it belongs to read as one. */
     &.checking {

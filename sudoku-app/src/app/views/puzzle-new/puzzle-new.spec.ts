@@ -1,9 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import type { CellRecognition } from 'sudoku-image-recognition/browser';
 import { PuzzleNewComponent } from './puzzle-new';
 import { ScanFailure, ScanResult, SudokuScanner } from '../../core/services/sudoku-scanner';
 import { PhotoProcessor } from '../../core/services/photo-processor';
+import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
+import { SudokuCellComponent } from '../../sudoku/sudoku-board-component/sudoku-cell-component/sudoku-cell-component';
 import { settle } from '../../testing/settle';
 
 /** The grid the stub scanner answers with: three givens, everything else empty. */
@@ -20,20 +23,21 @@ const GRID: number[][] = [
 ];
 
 /** Builds the stub's 81 per-cell recognitions (row-major, as the real
- *  recognizer returns them). Cells read as confident unless listed: `weak`
- *  entries give the cell's score/margin — a weak read, under the app's
+ *  recognizer returns them) for `grid`. Cells read as confident unless listed:
+ *  `weak` entries give the cell's score/margin — a weak read, under the app's
  *  UNCERTAIN_SCORE / UNCERTAIN_MARGIN thresholds — and its runner-up digit
  *  (default 0, the recognizer's "no competition"); `inked` entries are empty
  *  cells with ink but no confident match. */
 function recognitionsFor(
   weak: Record<string, { score: number; margin: number; runnerUp?: number }> = {},
   inked: string[] = [],
+  grid: number[][] = GRID,
 ): CellRecognition[] {
   const cells: CellRecognition[] = [];
   for (let row = 0; row < 9; row++) {
     for (let col = 0; col < 9; col++) {
       const key = `${row},${col}`;
-      const digit = GRID[row][col];
+      const digit = grid[row][col];
       const w = weak[key];
       cells.push({
         index: row * 9 + col,
@@ -313,5 +317,131 @@ describe('PuzzleNewComponent scan', () => {
     fixture.componentInstance.scanning = true;
     (fixture.nativeElement.querySelector('app-scan-control button') as HTMLButtonElement).click();
     expect(opened).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PuzzleNewComponent play gating', () => {
+  let scanner: StubScanner;
+  let processor: StubProcessor;
+  let fixture: ComponentFixture<PuzzleNewComponent>;
+  let router: Router;
+  let savePuzzle: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    scanner = new StubScanner();
+    processor = new StubProcessor();
+    savePuzzle = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [PuzzleNewComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SudokuScanner, useValue: scanner },
+        { provide: PhotoProcessor, useValue: processor },
+        { provide: SudokuDataProvider, useValue: { savePuzzle } },
+      ],
+    }).compileComponents();
+
+    router = TestBed.inject(Router);
+    // a spy calls through by default: stub navigation so the test never
+    // actually routes (empty routes would fail the navigation)
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture = TestBed.createComponent(PuzzleNewComponent);
+    fixture.detectChanges();
+  });
+
+  /** Presses the view's Play control. */
+  function pressPlay() {
+    (fixture.nativeElement.querySelector('app-play-control button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  /** Types a digit onto a cell through its keyboard path — the production
+   *  input path: the event marks the view dirty (the app is zoneless) and the
+   *  cell emits its edit so the board revalidates. Mutating the cell object
+   *  directly would be invisible to both. */
+  function typeDigit(row: number, col: number, digit: string) {
+    const button = fixture.debugElement
+      .queryAll(By.directive(SudokuCellComponent))[row * 9 + col]
+      .query(By.css('button')).nativeElement as HTMLButtonElement;
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: digit }));
+    fixture.detectChanges();
+  }
+
+  it('plays a consistent puzzle', () => {
+    const puzzle = fixture.componentInstance.puzzle;
+    typeDigit(0, 0, '5');
+    typeDigit(0, 4, '3');
+
+    pressPlay();
+
+    expect(savePuzzle).toHaveBeenCalledWith(puzzle);
+    expect(router.navigate).toHaveBeenCalledWith(['play']);
+    expect(fixture.componentInstance.message).toBeNull();
+  });
+
+  it('blocks play while entered clues conflict, and lets the resolved puzzle through', () => {
+    const puzzle = fixture.componentInstance.puzzle;
+    // two 5s side by side in row 0: the board marks the pair live
+    typeDigit(0, 0, '5');
+    typeDigit(0, 1, '5');
+
+    expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(2);
+
+    pressPlay();
+
+    // blocked: nothing saved, no navigation, and the message points at the
+    // highlighted cells
+    expect(savePuzzle).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.message).toBe(
+      '2 conflicting clue(s) — resolve the highlighted cells to play.',
+    );
+    expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain(
+      'conflicting',
+    );
+
+    // the user clears the second clue by pressing its own digit (a PUZZLE-mode
+    // toggle): the cell emits its edit, the board revalidates, the marks clear
+    const secondCell = fixture.debugElement
+      .queryAll(By.directive(SudokuCellComponent))[1]
+      .query(By.css('button')).nativeElement as HTMLButtonElement;
+    secondCell.dispatchEvent(new KeyboardEvent('keydown', { key: '5' }));
+    fixture.detectChanges();
+
+    expect(puzzle[0][1].value).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(0);
+
+    pressPlay();
+
+    expect(savePuzzle).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith(['play']);
+  });
+
+  it('marks a scan\'s conflicting clues as soon as they land on the board', async () => {
+    // a scan that read a 1 twice in row 0 (the worst failure mode: a wrong
+    // readonly clue — here the user sees the conflict immediately)
+    const grid: number[][] = Array.from({ length: 9 }, () => Array(9).fill(0));
+    grid[0][0] = 1;
+    grid[0][1] = 1;
+    scanner.outcome = () =>
+      Promise.resolve({ grid, clues: 2, unrecognized: 0, recognitions: recognitionsFor({}, [], grid) });
+
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
+
+    expect(fixture.componentInstance.puzzle[0][0].value).toBe('1');
+    expect(fixture.componentInstance.puzzle[0][1].value).toBe('1');
+    expect(fixture.componentInstance.message).toBe('2 clues read');
+    expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(2);
+
+    pressPlay();
+
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(savePuzzle).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.message).toBe(
+      '2 conflicting clue(s) — resolve the highlighted cells to play.',
+    );
   });
 });

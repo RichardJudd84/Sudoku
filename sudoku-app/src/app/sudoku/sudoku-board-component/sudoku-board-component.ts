@@ -1,10 +1,21 @@
-import { AfterViewInit, Component, ElementRef, Input, OnDestroy } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  Input,
+  OnChanges,
+  OnDestroy,
+  inject,
+  signal,
+} from '@angular/core';
 import { SudokuCellComponent } from './sudoku-cell-component/sudoku-cell-component';
-import { CellValue, InputMode, SudokuPuzzle } from '../models/sudoku-models';
+import { CellValue, ISudokuCell, InputMode, SudokuPuzzle } from '../models/sudoku-models';
 import { cellValues } from '../models/sudoku-constants';
 import { faPenToSquare } from '@fortawesome/free-regular-svg-icons';
 import { faPencil, faPen } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { SudokuValidator } from '../../core/services/sudoku-validator';
+import { CellConflicts } from '../domain/validation';
 
 @Component({
   selector: 'app-sudoku-board',
@@ -12,7 +23,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
   templateUrl: './sudoku-board-component.html',
   styleUrl: './sudoku-board-component.scss',
 })
-export class SudokuBoardComponent implements AfterViewInit, OnDestroy {
+export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges {
   faPenToSquare = faPenToSquare;
   faPencil = faPencil;
   faPen = faPen;
@@ -20,15 +31,31 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy {
   protected readonly cellValues = cellValues;
   @Input({ required: true }) cells!: SudokuPuzzle;
   @Input() inputMode: InputMode = 'VALUE';
+  /** Validates the board live and marks conflicting cells (a placed digit
+   *  repeated in a row, column, or box). Off by default: the solve view stays
+   *  paper-like; the new-puzzle view turns it on. */
+  @Input() validate = false;
 
   protected selectedValue: CellValue = '1';
 
+  /** The conflicting cells and the units they violate. Cells mutate in place,
+   *  so edits arrive through the cell's `edited` event rather than input
+   *  changes; the whole board is recomputed each time (~240 reads — far too
+   *  cheap to cache incrementally). */
+  protected readonly conflicts = signal<ReadonlyMap<ISudokuCell, CellConflicts>>(new Map());
+
   private readonly host: HTMLElement;
+  private readonly validator = inject(SudokuValidator);
   private resizeObserver?: ResizeObserver;
   private lastBoardSide = -1;
 
   constructor(private readonly elRef: ElementRef<HTMLElement>) {
     this.host = elRef.nativeElement;
+  }
+
+  ngOnChanges(): void {
+    // the cells input may be replaced wholesale (a scan, a reset): revalidate
+    this.revalidate();
   }
 
   ngAfterViewInit(): void {
@@ -61,6 +88,24 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy {
         break;
       }
     }
+  }
+
+  /** A cell's placed value changed (tap, key, or the check picker): revalidate
+   *  the whole board. */
+  protected cellEdited(): void {
+    this.revalidate();
+  }
+
+  private revalidate(): void {
+    if (!this.validate || this.cells.length === 0) {
+      this.conflicts.set(new Map());
+      return;
+    }
+    const byCell = new Map<ISudokuCell, CellConflicts>();
+    for (const [index, units] of this.validator.findConflicts(this.cells)) {
+      byCell.set(this.cells[Math.floor(index / 9)][index % 9], units);
+    }
+    this.conflicts.set(byCell);
   }
 
   /**

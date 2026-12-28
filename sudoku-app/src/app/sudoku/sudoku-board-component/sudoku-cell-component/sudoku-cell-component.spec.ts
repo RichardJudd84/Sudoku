@@ -282,4 +282,118 @@ describe('SudokuCellComponent', () => {
     expect(picker.querySelector('.check_picker__digit.current')?.textContent).toContain('4');
     expect(picker.querySelector('.check_picker__digit.suggested')).toBeNull();
   });
+
+  describe('validation wiring', () => {
+    /** The board revalidates on `edited`; every path that changes a placed
+     *  value must announce it, and pencil marks must not. */
+    let edited: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      edited = vi.fn();
+      component.edited.subscribe(edited);
+    });
+
+    function clickCell() {
+      (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    }
+
+    it('announces a value change in play mode, set and clear alike', () => {
+      // the default fixture cell is empty, editable, with '1' selected
+      clickCell();
+      expect(component.cell.value).toBe('1');
+      expect(edited).toHaveBeenCalledTimes(1);
+
+      // pressing the same digit clears it — also an edit the board must see
+      clickCell();
+      expect(component.cell.value).toBeNull();
+      expect(edited).toHaveBeenCalledTimes(2);
+    });
+
+    it('stays silent on a readonly cell in play mode', () => {
+      fixture.componentRef.setInput('cell', {
+        value: '5' as CellValue,
+        possibleValues: noMarks(),
+        readonly: true,
+      });
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.value).toBe('5');
+      expect(edited).not.toHaveBeenCalled();
+    });
+
+    it('stays silent while toggling pencil marks', () => {
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      fixture.detectChanges();
+
+      clickCell();
+
+      // a candidate is a suggestion, not a claim: never validated, never
+      // announced
+      expect(component.cell.possibleValues['1']).toBe(true);
+      expect(edited).not.toHaveBeenCalled();
+    });
+
+    it('announces clue edits in puzzle mode', () => {
+      fixture.componentRef.setInput('inputMode', 'PUZZLE');
+      fixture.componentRef.setInput('selectedValue', '3' as CellValue);
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.value).toBe('3');
+      expect(edited).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces a typed digit', () => {
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
+
+      expect(component.cell.value).toBe('6');
+      expect(edited).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces a check-picker choice, digit or empty', () => {
+      // a fresh flagged cell per choice: the picker spends the flag on the
+      // cell in place, so the second half needs a new object to be flagged
+      const flaggedCell = () => ({
+        value: '4' as CellValue,
+        possibleValues: noMarks(),
+        readonly: true,
+        needsCheck: true,
+        checkCandidates: ['4', '7'] as CellValue[],
+      });
+      fixture.componentRef.setInput('cell', flaggedCell());
+      fixture.componentRef.setInput('inputMode', 'PUZZLE');
+      fixture.detectChanges();
+
+      // choosing a digit in the picker edits the clue
+      clickCell();
+      fixture.detectChanges();
+      (
+        fixture.nativeElement.querySelector('.check_picker__digit.suggested') as HTMLButtonElement
+      ).click();
+      expect(component.cell.value).toBe('7');
+      expect(edited).toHaveBeenCalledTimes(1);
+
+      // declaring a flagged cell empty does too
+      fixture.componentRef.setInput('cell', flaggedCell());
+      fixture.detectChanges();
+      clickCell();
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('.check_picker__empty') as HTMLButtonElement).click();
+      expect(component.cell.value).toBeNull();
+      expect(edited).toHaveBeenCalledTimes(2);
+    });
+
+    it('marks a conflicting cell', () => {
+      fixture.componentRef.setInput('inputMode', 'PUZZLE');
+      fixture.componentRef.setInput('conflicting', true);
+      fixture.detectChanges();
+
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      expect(button.classList.contains('conflicting')).toBe(true);
+    });
+  });
 });

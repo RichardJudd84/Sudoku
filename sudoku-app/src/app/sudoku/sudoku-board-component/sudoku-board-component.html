@@ -9,6 +9,8 @@
               [cell]="cell"
               [(selectedValue)]="selectedValue"
               [inputMode]="inputMode"
+              [conflicting]="conflicts().has(cell)"
+              (edited)="cellEdited()"
             />
           }
         </div>

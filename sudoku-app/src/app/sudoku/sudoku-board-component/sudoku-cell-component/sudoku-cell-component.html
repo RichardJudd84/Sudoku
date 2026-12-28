@@ -16,6 +16,7 @@
   [class.selected]="selectedValue === cell.value"
   [class.readonly]="cell.readonly"
   [class.needs-check]="cell.needsCheck && inputMode === 'PUZZLE'"
+  [class.conflicting]="conflicting"
   [class.checking]="checking"
   (click)="cellClicked()"
   (keydown)="onKeyDown($event)"

@@ -6,7 +6,7 @@
   </app-sudoku-contols>
 </div>
 <div class="board__container">
-  <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'">
+  <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'" [validate]="true">
     @if (scanning) {
       <div class="scan__overlay">
         <span class="scan__spinner" aria-hidden="true"></span>
