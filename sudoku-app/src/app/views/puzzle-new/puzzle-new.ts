@@ -8,7 +8,9 @@ import {
   checkCandidatesFor,
 } from '../../core/services/sudoku-scanner';
 import { SudokuValidator } from '../../core/services/sudoku-validator';
+import { rateTier } from '../../core/services/sudoku-difficulty';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
+import { StrategyTier } from '../../sudoku/models/strategy';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
 import { SudokuBuilder } from '../../core/services/sudoku-builder';
@@ -35,6 +37,12 @@ export class PuzzleNewComponent {
   puzzle: SudokuPuzzle;
   scanning = false;
   message: string | null = null;
+  /** The puzzle's difficulty tier, rated live from the clue set: the tier of the
+   *  hardest technique the technique-set solver needs. `null` — nothing shown —
+   *  while the board conflicts or the technique set cannot finish it (a stuck
+   *  rating would be a misleading lower bound). Recomputed on every placed-value
+   *  edit, scan, and reset; stored on the puzzle when Play is pressed. */
+  tier: StrategyTier | null = null;
   /** The picked photo waiting in the review overlay, if any. */
   reviewFile: File | null = null;
 
@@ -57,6 +65,17 @@ export class PuzzleNewComponent {
 
   protected clearPuzzle() {
     this.puzzle = this.builder.getNewPuzzle();
+    this.updateDifficulty();
+  }
+
+  /** Re-rates the board's difficulty after a change: a conflicting board is not
+   *  rated (the same gate Play uses), and so is only a board the technique set
+   *  can finish (`rateTier` returns null for a stuck or already-solved board).
+   *  Cheap enough to run on every placed-value edit (measured: ~21ms worst case,
+   *  typically well under 1ms) that no debounce or button is needed. */
+  protected updateDifficulty() {
+    const conflicting = this.validator.findConflicts(this.puzzle).size > 0;
+    this.tier = conflicting ? null : rateTier(this.puzzle);
   }
 
   /** Saves and moves to the solve view — but only for a consistent puzzle:
@@ -70,7 +89,7 @@ export class PuzzleNewComponent {
       this.message = `${conflicts.size} conflicting clue(s) — resolve the highlighted cells to play.`;
       return;
     }
-    this.dataProvider.savePuzzle(this.puzzle);
+    this.dataProvider.savePuzzle(this.puzzle, this.tier ?? undefined);
     this.router.navigate(['play']);
   }
 
@@ -118,6 +137,7 @@ export class PuzzleNewComponent {
     this.reviewFile = null;
     this.scanning = true;
     this.message = null;
+    this.tier = null; // the board is about to be replaced: blank the rating
     this.cdr.detectChanges();
     await nextPaint();
     try {
@@ -128,6 +148,9 @@ export class PuzzleNewComponent {
       this.message = error instanceof ScanFailure ? error.message : 'The photo could not be read.';
     } finally {
       this.scanning = false;
+      // rate whichever board is now on screen: the scan's clues on success, the
+      // untouched board on failure (its previous tier comes back)
+      this.updateDifficulty();
       this.cdr.markForCheck();
     }
   }

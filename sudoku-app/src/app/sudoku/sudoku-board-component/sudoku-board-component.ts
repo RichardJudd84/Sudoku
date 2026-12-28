@@ -2,9 +2,11 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  EventEmitter,
   Input,
   OnChanges,
   OnDestroy,
+  Output,
   inject,
   signal,
 } from '@angular/core';
@@ -35,6 +37,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  repeated in a row, column, or box). Off by default: the solve view stays
    *  paper-like; the new-puzzle view turns it on. */
   @Input() validate = false;
+
+  /** Re-emits the cells' placed-value edits (tap, key, or check-picker choice —
+   *  never pencil-mark toggles, which emit nothing) so a consumer can react to
+   *  board changes. The new-puzzle view uses this to re-rate the puzzle's
+   *  difficulty live. Wholesale replacements (a scan, a reset) change the `cells`
+   *  input instead and do not fire this — those consumers drive their own
+   *  recompute. */
+  @Output() edited = new EventEmitter<void>();
 
   protected selectedValue: CellValue = '1';
 
@@ -91,9 +101,10 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
   }
 
   /** A cell's placed value changed (tap, key, or the check picker): revalidate
-   *  the whole board. */
+   *  the whole board and let consumers know (see `edited`). */
   protected cellEdited(): void {
     this.revalidate();
+    this.edited.emit();
   }
 
   private revalidate(): void {

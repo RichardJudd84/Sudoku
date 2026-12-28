@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { rateTier } from './sudoku-difficulty';
+import { solve } from '../../sudoku/domain/solver/solve';
+import { SudokuPuzzle, ISudokuCell, CellValue } from '../../sudoku/models/sudoku-models';
+import { cellValues } from '../../sudoku/models/sudoku-constants';
+
+/**
+ * `rateTier` is the bridge the views use: the technique-set driver's trace →
+ * the qualitative tier from `strategies.json`. The pinned acceptance ratings
+ * (solve.spec.ts) land in three different bands, so the mapping is exercised
+ * across the scale; the null cases are the honesty contract — a puzzle the
+ * technique set cannot finish, or one with no work to do, shows nothing rather
+ * than a misleading number.
+ */
+
+const SAMPLE_1: number[][] = [
+  [1, 8, 0, 0, 6, 2, 0, 0, 7],
+  [0, 0, 2, 0, 0, 0, 0, 0, 3],
+  [4, 5, 6, 0, 9, 0, 8, 0, 0],
+  [0, 7, 0, 6, 0, 0, 1, 0, 8],
+  [5, 0, 1, 0, 4, 0, 0, 0, 0],
+  [0, 0, 0, 3, 0, 0, 5, 0, 0],
+  [8, 0, 0, 0, 3, 0, 0, 0, 4],
+  [2, 0, 0, 0, 0, 4, 0, 0, 5],
+  [0, 3, 0, 0, 0, 7, 6, 0, 0],
+];
+
+// Rated 3.9 by the acceptance contract (solve.spec.ts): the Intermediate band.
+const SAMPLE_5: number[][] = [
+  [0, 0, 9, 0, 2, 0, 0, 6, 0],
+  [4, 0, 0, 0, 7, 0, 8, 0, 0],
+  [0, 6, 0, 0, 0, 0, 7, 0, 5],
+  [3, 0, 0, 0, 0, 8, 0, 0, 0],
+  [0, 0, 0, 2, 0, 1, 0, 0, 0],
+  [0, 0, 0, 5, 0, 0, 0, 0, 1],
+  [7, 0, 3, 0, 0, 0, 0, 8, 0],
+  [0, 0, 4, 0, 5, 0, 0, 0, 9],
+  [0, 8, 0, 0, 9, 0, 2, 0, 0],
+];
+
+// Rated 7.3: the Expert band (the hardest acceptance photo — nishio + ALS/X-Wing).
+const SAMPLE_4: number[][] = [
+  [7, 1, 0, 4, 0, 0, 0, 0, 0],
+  [0, 4, 0, 6, 0, 0, 0, 1, 5],
+  [0, 0, 3, 0, 5, 0, 8, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 8, 0],
+  [0, 0, 7, 0, 0, 0, 0, 0, 0],
+  [0, 6, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 9, 0, 3, 0, 7, 0, 0],
+  [1, 7, 0, 0, 0, 8, 0, 2, 0],
+  [0, 0, 0, 0, 0, 2, 0, 6, 4],
+];
+
+function emptyPossibleValues() {
+  const values = {} as Record<CellValue, boolean>;
+  for (const v of cellValues) values[v] = false;
+  return values;
+}
+
+function toPuzzle(grid: number[][]): SudokuPuzzle {
+  return grid.map((row) =>
+    row.map((d): ISudokuCell => ({
+      value: d === 0 ? null : (String(d) as CellValue),
+      possibleValues: emptyPossibleValues(),
+      readonly: d !== 0,
+    })),
+  );
+}
+
+describe('rateTier', () => {
+  it("maps the solve trace's hardest technique to its tier", () => {
+    // the pinned acceptance ratings (1.2 / 3.9 / 7.3) land in three bands
+    expect(rateTier(toPuzzle(SAMPLE_1))).toBe('Beginner');
+    expect(rateTier(toPuzzle(SAMPLE_5))).toBe('Intermediate');
+    expect(rateTier(toPuzzle(SAMPLE_4))).toBe('Expert');
+  });
+
+  it('returns null for a board the technique set cannot finish', () => {
+    // a stuck rating would be a misleading lower bound ("how far the technique
+    // set got"), not the difficulty — the views show nothing instead
+    const blank = toPuzzle(Array.from({ length: 9 }, () => Array(9).fill(0)));
+    expect(rateTier(blank)).toBeNull();
+  });
+
+  it('returns null for an already-solved board (no work to rate)', () => {
+    // the driver solves it with an empty trace; rating 0 falls in no band
+    const solution = solve(toPuzzle(SAMPLE_1)).grid;
+    const solvedGrid: number[][] = [];
+    for (let r = 0; r < 9; r++) {
+      solvedGrid.push(Array.from({ length: 9 }, (_, c) => solution[r * 9 + c]));
+    }
+    expect(rateTier(toPuzzle(solvedGrid))).toBeNull();
+  });
+});

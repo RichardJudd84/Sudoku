@@ -22,6 +22,21 @@ const GRID: number[][] = [
   [0, 0, 0, 0, 0, 0, 0, 0, 0],
 ];
 
+/** Sample-1's ground-truth grid (the acceptance photo the recognizer and the
+ *  solver specs pin too): a real puzzle the technique set solves — rated 1.2,
+ *  the Beginner band — so scanning or typing it earns a visible tier. */
+const SAMPLE_1: number[][] = [
+  [1, 8, 0, 0, 6, 2, 0, 0, 7],
+  [0, 0, 2, 0, 0, 0, 0, 0, 3],
+  [4, 5, 6, 0, 9, 0, 8, 0, 0],
+  [0, 7, 0, 6, 0, 0, 1, 0, 8],
+  [5, 0, 1, 0, 4, 0, 0, 0, 0],
+  [0, 0, 0, 3, 0, 0, 5, 0, 0],
+  [8, 0, 0, 0, 3, 0, 0, 0, 4],
+  [2, 0, 0, 0, 0, 4, 0, 0, 5],
+  [0, 3, 0, 0, 0, 7, 6, 0, 0],
+];
+
 /** Builds the stub's 81 per-cell recognitions (row-major, as the real
  *  recognizer returns them) for `grid`. Cells read as confident unless listed:
  *  `weak` entries give the cell's score/margin — a weak read, under the app's
@@ -375,7 +390,9 @@ describe('PuzzleNewComponent play gating', () => {
 
     pressPlay();
 
-    expect(savePuzzle).toHaveBeenCalledWith(puzzle);
+    // the tier rides along: two stray clues are a stuck board, so nothing is
+    // rated and `undefined` is saved (the envelope drops it)
+    expect(savePuzzle).toHaveBeenCalledWith(puzzle, undefined);
     expect(router.navigate).toHaveBeenCalledWith(['play']);
     expect(fixture.componentInstance.message).toBeNull();
   });
@@ -440,6 +457,8 @@ describe('PuzzleNewComponent play gating', () => {
     expect(fixture.componentInstance.puzzle[0][1].value).toBe('1');
     expect(fixture.componentInstance.message).toBe('2 clues read');
     expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(2);
+    // a conflicting board is not rated (the same gate Play uses)
+    expect(fixture.componentInstance.tier).toBeNull();
 
     pressPlay();
 
@@ -448,5 +467,135 @@ describe('PuzzleNewComponent play gating', () => {
     expect(fixture.componentInstance.message).toBe(
       '2 conflicting clue(s) — resolve the highlighted cells to play.',
     );
+  });
+});
+
+describe('PuzzleNewComponent difficulty', () => {
+  let scanner: StubScanner;
+  let processor: StubProcessor;
+  let fixture: ComponentFixture<PuzzleNewComponent>;
+  let savePuzzle: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    scanner = new StubScanner();
+    processor = new StubProcessor();
+    savePuzzle = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [PuzzleNewComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SudokuScanner, useValue: scanner },
+        { provide: PhotoProcessor, useValue: processor },
+        { provide: SudokuDataProvider, useValue: { savePuzzle } },
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture = TestBed.createComponent(PuzzleNewComponent);
+    fixture.detectChanges();
+  });
+
+  /** Types a digit onto a cell through its keyboard path — the production
+   *  input path (see the play-gating block's note on why cell objects are
+   *  never mutated directly). */
+  function typeDigit(row: number, col: number, digit: string) {
+    const button = fixture.debugElement
+      .queryAll(By.directive(SudokuCellComponent))
+      [row * 9 + col].query(By.css('button')).nativeElement as HTMLButtonElement;
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: digit }));
+    fixture.detectChanges();
+  }
+
+  /** Scans `grid` through the stub and waits for the board to land. */
+  async function scan(grid: number[][]) {
+    scanner.outcome = () =>
+      Promise.resolve({
+        grid,
+        clues: grid.flat().filter((d) => d > 0).length,
+        unrecognized: 0,
+        recognitions: recognitionsFor({}, [], grid),
+      });
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
+  }
+
+  function chip(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.difficulty-chip');
+  }
+
+  it('shows no tier for the blank board — there is nothing to rate yet', () => {
+    expect(fixture.componentInstance.tier).toBeNull();
+    expect(chip()).toBeNull();
+    // the row itself is always there: the board never resizes when a rating
+    // appears or disappears
+    expect(fixture.nativeElement.querySelector('.difficulty__container')).not.toBeNull();
+  });
+
+  it('rates a scanned puzzle and shows its tier above the board', async () => {
+    await scan(SAMPLE_1);
+
+    expect(fixture.componentInstance.tier).toBe('Beginner');
+    expect(chip()?.textContent).toBe('Beginner');
+    expect(chip()?.getAttribute('data-tier')).toBe('Beginner');
+    expect(fixture.nativeElement.querySelector('.difficulty__label')?.textContent).toContain(
+      'Difficulty',
+    );
+  });
+
+  it('re-rates on every placed-value edit, so a typed puzzle earns its tier', () => {
+    // typing sample-1's clues one by one: each keystroke re-rates the board
+    // (the cell's edit reaches the view through the board's `edited` output),
+    // and the finished puzzle — solvable, rated 1.2 — shows its tier
+    for (let row = 0; row < 9; row++) {
+      for (let col = 0; col < 9; col++) {
+        const digit = SAMPLE_1[row][col];
+        if (digit > 0) typeDigit(row, col, String(digit));
+      }
+    }
+
+    expect(fixture.componentInstance.tier).toBe('Beginner');
+    expect(chip()?.textContent).toBe('Beginner');
+  });
+
+  it('shows no tier while entered clues conflict', () => {
+    typeDigit(0, 0, '5');
+    typeDigit(0, 1, '5');
+
+    // the conflict gate (the same one Play uses) outranks the rating: a
+    // conflicting board is never rated, however solvable it might become
+    expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(2);
+    expect(fixture.componentInstance.tier).toBeNull();
+    expect(chip()).toBeNull();
+  });
+
+  it('shows no tier for a board the technique set cannot finish', () => {
+    // one clue: consistent, but stuck — a stuck rating would be a misleading
+    // lower bound, so nothing is shown rather than a number that under-sells
+    typeDigit(0, 0, '5');
+
+    expect(fixture.componentInstance.tier).toBeNull();
+    expect(chip()).toBeNull();
+  });
+
+  it('saves the rated tier with the puzzle', async () => {
+    await scan(SAMPLE_1);
+
+    (fixture.nativeElement.querySelector('app-play-control button') as HTMLButtonElement).click();
+
+    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Beginner');
+  });
+
+  it('reset clears the rating with the board', async () => {
+    await scan(SAMPLE_1);
+    expect(fixture.componentInstance.tier).toBe('Beginner');
+
+    (fixture.nativeElement.querySelector('app-reset-control button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.tier).toBeNull();
+    expect(chip()).toBeNull();
   });
 });

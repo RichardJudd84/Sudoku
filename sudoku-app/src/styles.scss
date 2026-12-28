@@ -16,6 +16,7 @@ body {
 body {
   --headerHeight: 60px;
   --controlsHeight: 60px;
+  --difficultyHeight: 36px;
 
   --puzzleColor: brown;
   --solutionColor: darkmagenta;
@@ -36,4 +37,36 @@ body {
     font-family: 'Courier New', Courier, monospace;
     font-size: 30px;
   }
+}
+
+/* Difficulty chip: the strategy guide's tier colours, shared by the new-puzzle
+   and solve views' "Difficulty" row above the board. Pastel background with dark
+   text keeps every tier readable at the small chip size; the tier arrives as
+   data-tier. (Mirrors `.technique__tier` in strategy-guide.scss — kept separate
+   because the guide's chip is scoped to its own template.) */
+.difficulty-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.difficulty-chip[data-tier='Beginner'] {
+  background-color: #e4f2e4;
+  color: #14532d;
+}
+
+.difficulty-chip[data-tier='Intermediate'] {
+  background-color: #fbf0cf;
+  color: #713f12;
+}
+
+.difficulty-chip[data-tier='Advanced'] {
+  background-color: #ffe3cc;
+  color: #7c2d12;
+}
+
+.difficulty-chip[data-tier='Expert'] {
+  background-color: #fbdce4;
+  color: #881337;
 }

@@ -1,7 +1,36 @@
+/* Flex column, mirroring the new-puzzle view: the controls and the difficulty
+   row are fixed-height, the board takes the rest. (The board host is
+   `height: 100%`, so it needs a definitively-sized flex item to fill.) */
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .controls__container {
+  flex: none;
   height: var(--controlsHeight);
 }
 
+/* The difficulty row: a fixed-height slot above the board (so the board never
+   resizes when the rating is present or not), left-aligned with the board
+   square. The chip itself is the global `.difficulty-chip` (see styles.scss). */
+.difficulty__container {
+  flex: none;
+  height: var(--difficultyHeight);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.difficulty__label {
+  font-size: 13px;
+  color: #444444;
+}
+
 .board__container {
-  height: calc(100% - var(--controlsHeight));
+  flex: 1 1 auto;
+  min-height: 0;
 }

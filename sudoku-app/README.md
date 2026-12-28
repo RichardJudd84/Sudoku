@@ -1,45 +1,60 @@
 # SudokuApp
 
 The Angular app in this repository (Angular 21, standalone components, SCSS, PWA).
-It is one workspace of the repo root — see [the repo README](../README.md) and
-[AGENTS.md](../AGENTS.md) for the workspace layout, the `SudokuImageRecognition`
-submodule, and the root-level commands.
+It is one workspace of the repo root — see [AGENTS.md](../AGENTS.md) for the
+workspace layout, the `SudokuImageRecognition` submodule, and the root-level
+commands.
 
 ## What the app does
 
 - **`/new` — enter a puzzle.** Type the given clues by pressing a number and clicking a
   cell (each clue becomes a readonly given), **or press the camera button and take a
-  photo** (or pick one from the gallery): a review view lets you zoom, crop and rotate
-  the photo, then the recognizer reads the givens and fills the board (readonly),
-  reporting how many clues it read and how many cells it left empty.
-  Press **Play** to save the puzzle and start solving.
+  photo** (or pick one from the gallery): a review view lets you rotate the photo,
+  then the recognizer reads the givens and fills the board (readonly), reporting how
+  many clues it read and how many cells need checking. Every placed-value conflict
+  (a digit repeated in a row, column, or box) is marked live in red, and a
+  **difficulty tier** (Beginner → Expert, the hardest technique the technique-set
+  solver needs) appears above the board as the clues land. Press **Play** to save the
+  puzzle and start solving — conflicting clues block the way until they're resolved.
 - **`/play` — solve the puzzle.** Fill cells with the selected number, toggle pencil
   marks (possible values) with the board's mode button, and press **Reset** to clear
-  every non-given cell. Progress is auto-saved to `localStorage` (one saved game) and
-  restored when you return.
+  every non-given cell. The puzzle's difficulty tier is shown above the board.
+  Progress is auto-saved to `localStorage` (one saved game) and restored when you
+  return.
+- **`/strategies` — the solving-strategy guide.** Every technique the solver knows,
+  grouped by family with difficulty chips and citations, opened from the header's
+  book icon.
 
-There is **no puzzle generator, no solver, no validation and no win detection** — the
-app stores what you enter, and you check your own solution.
+There is **no puzzle generator and no win detection** — the app rates the puzzle's
+difficulty and flags conflicts as you enter clues, but you still check your own
+solution.
 
 ## Scanning a photo
 
 - The camera button opens the file picker (`accept="image/*"` — camera **or gallery**;
   on a phone the picker offers both). Supported shots: printed digits, **grid lines
   visible**, one puzzle per image.
-- After picking, a **review view** opens: drag to pan, scroll/pinch or use the ± buttons
-  to zoom (1–8×), rotate in quarter turns, and **Reset** the view. The photo is decoded
-  through the browser's image pipeline, so **EXIF orientation is applied** — a
-  landscape-shot phone photo arrives upright — and PNG/WebP/HEIC work too.
-  **Scan photo** reads exactly the framed crop; **Cancel** closes without scanning.
+- After picking, a **review view** opens: rotate the photo in quarter turns (the one
+  view state the scan honours — it corrects an orientation the browser still gets
+  wrong) and **Scan photo** or **Cancel**. There is **no zoom or pan by design**: the
+  scan always takes the **whole photo**, because a framed crop breaks the grid fit.
+  The photo is decoded through the browser's image pipeline, so **EXIF orientation is
+  applied** — a landscape-shot phone photo arrives upright — and PNG/WebP/HEIC work
+  too.
 - Recognition runs **in the browser tab** (no server, no Web Worker, no WASM) from a
-  **lazy chunk** that is fetched only when you confirm a scan, so the initial app load is
-  unchanged. The crop is rendered at the photo's own pixel density; a scan of a typical
+  **lazy chunk** that is fetched only when you confirm a scan, so the initial app load
+  is unchanged. The scan source is the file's own JPEG bytes when unrotated, else the
+  whole photo re-rendered at the photo's **own pixel density**; a scan of a typical
   phone photo takes ~1 second on a desktop.
-- A scan **replaces the whole board**. A failure (unreadable image, no grid found,
-  contradictory grid) shows a message and leaves the board as it was; cells the
-  recognizer could not read are left empty and named in the summary, so check them.
-- A scanned given can be **corrected** on `/new`: press a different number and click the
-  cell. Pressing the cell's own number again clears it.
+- A scan **replaces the whole board**. A failure (unreadable image, no grid found)
+  shows a message and leaves the board as it was. Weak reads are not rejected: cells
+  the recognizer is unsure about get a **dashed amber outline** and are collected in
+  the summary — tap one to open a check picker (the scan's guess highlighted, its
+  runner-up suggested, or ✕ empty), and an explicit choice edits the cell and clears
+  the flag.
+- A scanned given can be **corrected** on `/new`: make an explicit choice in its check
+  picker, or press a different number and click the cell. Pressing the cell's own
+  number again clears it.
 - The lazy chunk is precached by the service worker, so scanning works offline.
 
 ## Development server
@@ -64,18 +79,24 @@ recognition package first). The production build goes to
 package's suite first). Runner: Vitest, jsdom environment.
 
 On Windows the Vitest runner uses the WebAssembly rollup build (the native rollup
-binary is blocked by Smart App Control on this machine); see `overrides` in
-`package.json`.
+binary is blocked by Smart App Control on this machine); `rollup` is aliased to
+`npm:@rollup/wasm-node` in this package's `devDependencies`.
 
 ## Running end-to-end tests
 
 `ng e2e` — Angular CLI has no e2e framework by default; pick one that suits.
 
-## Serving the built PWA (service worker needs HTTPS)
+## Serving the built PWA (service worker needs a secure context)
+
+`ng serve` runs in development mode, where the service worker is disabled — to try the
+PWA, build first and serve `dist/angular-basic/browser` with any static file server:
 
 ```bash
 npm run build -- --configuration production
-python server.py --dir dist/angular-basic/browser --port 8080 --ssl
+npx http-server dist/angular-basic/browser --port 8080
 ```
 
-Then open `localhost:8080` (or the network address, e.g. `192.168.1.24:8080`).
+Service workers require a secure context: `http://localhost` counts, so the server on
+the machine running the build is enough. To try the app **on a phone**, serve over real
+HTTPS (any static server with TLS, e.g. `mkcert` + `http-server --ssl`) and open the
+machine's network address.

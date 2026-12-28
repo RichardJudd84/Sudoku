@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-29",
+    "title": "Puzzle difficulty",
+    "notes": [
+      "Every puzzle now shows its difficulty — from Beginner to Expert — above the board, whether you typed the clues or scanned them.",
+      "The rating updates as you enter clues, and it's saved with your game so it's there when you come back."
+    ]
+  },
+  {
     "date": "2026-12-28",
     "title": "Strategy guide",
     "notes": [

@@ -5,8 +5,19 @@
     <app-play-control (click)="play()" />
   </app-sudoku-contols>
 </div>
+<div class="difficulty__container" aria-live="polite">
+  @if (tier) {
+    <span class="difficulty__label">Difficulty</span>
+    <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
+  }
+</div>
 <div class="board__container">
-  <app-sudoku-board [cells]="puzzle" [inputMode]="'PUZZLE'" [validate]="true">
+  <app-sudoku-board
+    [cells]="puzzle"
+    [inputMode]="'PUZZLE'"
+    [validate]="true"
+    (edited)="updateDifficulty()"
+  >
     @if (scanning) {
       <div class="scan__overlay">
         <span class="scan__spinner" aria-hidden="true"></span>

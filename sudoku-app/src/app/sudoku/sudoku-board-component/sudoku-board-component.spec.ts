@@ -114,3 +114,53 @@ describe('SudokuBoardComponent validation', () => {
     expect(conflictingCells()).toHaveLength(2);
   });
 });
+
+describe('SudokuBoardComponent edit events', () => {
+  let fixture: ComponentFixture<SudokuBoardComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SudokuBoardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SudokuBoardComponent);
+  });
+
+  it('re-emits a cell edit to the consumer', () => {
+    // the new-puzzle view re-rates the puzzle's difficulty on every placed
+    // value change, so the board must pass cell edits through — not just
+    // consume them for its own revalidation
+    fixture.componentRef.setInput('cells', puzzleWith({ '0,0': '5' }));
+    fixture.componentRef.setInput('inputMode', 'PUZZLE');
+    fixture.detectChanges();
+
+    const emitted = vi.fn();
+    fixture.componentInstance.edited.subscribe(emitted);
+
+    cellComponents()[1].edited.emit();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not re-emit when the cells input is replaced wholesale', () => {
+    // a scan or a reset changes the `cells` input instead: consumers drive
+    // their own recompute from that, and a stray emit would double-fire it
+    fixture.componentRef.setInput('cells', puzzleWith({ '0,0': '5' }));
+    fixture.detectChanges();
+
+    const emitted = vi.fn();
+    fixture.componentInstance.edited.subscribe(emitted);
+
+    fixture.componentRef.setInput('cells', puzzleWith({ '1,1': '7' }));
+    fixture.detectChanges();
+
+    expect(emitted).not.toHaveBeenCalled();
+  });
+
+  /** The 81 cell components in DOM order (row-major). */
+  function cellComponents(): SudokuCellComponent[] {
+    return fixture.debugElement
+      .queryAll(By.directive(SudokuCellComponent))
+      .map((element) => element.componentInstance as SudokuCellComponent);
+  }
+});

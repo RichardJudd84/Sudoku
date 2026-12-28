@@ -4,4 +4,10 @@
     <app-new-control (click)="newGame()" />
   </app-sudoku-contols>
 </div>
+<div class="difficulty__container">
+  @if (tier) {
+    <span class="difficulty__label">Difficulty</span>
+    <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
+  }
+</div>
 <div class="board__container"><app-sudoku-board [cells]="puzzle" /></div>

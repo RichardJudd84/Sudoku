@@ -16,6 +16,24 @@
   }
 }
 
+/* The difficulty row: a fixed-height slot above the board (so the board never
+   resizes when the rating appears or disappears), left-aligned with the board
+   square. The chip itself is the global `.difficulty-chip` (see styles.scss). */
+.difficulty__container {
+  flex: none;
+  height: var(--difficultyHeight);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.difficulty__label {
+  font-size: 13px;
+  color: #444444;
+}
+
 .board__container {
   flex: 1 1 auto;
   min-height: 0;

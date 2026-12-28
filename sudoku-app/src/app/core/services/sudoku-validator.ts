@@ -9,8 +9,11 @@ import { CellConflicts, findConflicts } from '../../sudoku/domain/validation';
  * so saved games need no migration.
  *
  * Only conflict detection lives here (a placed digit repeated in a row,
- * column, or box). Solvability/uniqueness is deliberately out of scope — the
- * app has no solver.
+ * column, or box). Solvability/uniqueness is out of scope: the technique-set
+ * solver in `sudoku/domain/solver` rates a puzzle's difficulty (via
+ * `core/services/sudoku-difficulty`), but it makes no solvability claim —
+ * "stuck" means the technique set is exhausted, not that the puzzle has no
+ * solution.
  */
 @Injectable({
   providedIn: 'root',
