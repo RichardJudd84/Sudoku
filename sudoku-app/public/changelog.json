@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-28",
+    "title": "Strategy guide",
+    "notes": [
+      "A new book button in the header opens the strategy guide: 26 solving techniques, from the simplest Naked Single up to ALS-XZ.",
+      "Each technique has a difficulty rating and a plain-language explanation, grouped by type and ordered from easiest to hardest."
+    ]
+  },
+  {
+    "date": "2026-12-28",
     "title": "Automatic update checks",
     "notes": [
       "Return to the app and the update banner appears within moments — no need to close and reopen it.",

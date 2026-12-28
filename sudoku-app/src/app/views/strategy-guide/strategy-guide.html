@@ -1,0 +1,57 @@
+<div class="guide">
+  <div class="guide__bar">
+    <button type="button" class="guide__back" (click)="goBack()" aria-label="Go back">
+      <fa-icon [icon]="faArrowLeft" />
+    </button>
+    <h2 class="guide__heading">Solving strategies</h2>
+  </div>
+
+  <p class="guide__intro">{{ scaleDescription }}</p>
+
+  @for (section of sections; track section.familyId) {
+    <section class="family">
+      <h3 class="family__label">{{ section.label }}</h3>
+      <p class="family__blurb">{{ section.blurb }}</p>
+
+      @for (technique of section.techniques; track technique.id) {
+        <article class="technique">
+          <div class="technique__head">
+            <h4 class="technique__name">{{ technique.name }}</h4>
+            <span class="technique__tier" [attr.data-tier]="technique.difficulty.tier">
+              {{ technique.difficulty.tier }} &middot;
+              {{ technique.difficulty.rating.toFixed(1) }}
+            </span>
+          </div>
+          <p class="technique__description">{{ technique.description }}</p>
+          <p class="technique__sources">
+            Sources:
+            @for (refId of technique.references; track refId) {
+              <a [href]="referenceById[refId].url" target="_blank" rel="noopener noreferrer">{{
+                referenceById[refId].shortCitation
+              }}</a>
+            }
+          </p>
+        </article>
+      }
+    </section>
+  }
+
+  <section class="sources">
+    <h3 class="sources__label">Sources &amp; references</h3>
+    @for (source of sources; track source.shortCitation) {
+      <div class="sources__entry">
+        <p class="sources__citation">
+          <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>
+          &mdash; {{ source.authors }} ({{ source.year }}){{
+            source.venue ? '. ' + source.venue : ''
+          }}
+        </p>
+        <p class="sources__license">{{ source.license }}</p>
+      </div>
+    }
+    <details class="sources__about">
+      <summary>About this guide</summary>
+      <p>{{ about }}</p>
+    </details>
+  </section>
+</div>

@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 import { fakeSwUpdate } from './testing/sw-update';
+import { settle } from './testing/settle';
 
 describe('App', () => {
   beforeEach(() => {
@@ -30,5 +31,19 @@ describe('App', () => {
     expect(compiled.querySelector('header-component h1')?.textContent).toContain(
       'Sudoku: Enter puzzle',
     );
+  });
+
+  it('navigates to the strategies guide from the header link', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'header-component a[routerLink]',
+    );
+    expect(link?.getAttribute('aria-label')).toBe('Solving strategies');
+
+    link?.click();
+    await settle(fixture);
+
+    expect(TestBed.inject(Router).url).toBe('/strategies');
   });
 });

@@ -1,0 +1,177 @@
+:host {
+  display: block;
+}
+
+/* The page is long content: `main` scrolls it, so the guide just lays out in
+   a comfortable reading column. */
+.guide {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.guide__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guide__back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: black;
+  background: white;
+  border: 1px solid black;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.guide__back:hover {
+  background-color: #eeeeee;
+}
+
+.guide__heading {
+  margin: 0;
+  font-size: 24px;
+}
+
+.guide__intro {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #444444;
+}
+
+.family {
+  margin-top: 28px;
+}
+
+.family__label {
+  margin: 0;
+  padding-bottom: 4px;
+  font-size: 20px;
+  border-bottom: 2px solid black;
+}
+
+.family__blurb {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: #444444;
+}
+
+.technique {
+  padding: 12px;
+  margin-bottom: 12px;
+  background-color: #fcfcfc;
+  border: 1px solid #bbbbbb;
+  border-radius: 8px;
+}
+
+.technique__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.technique__name {
+  margin: 0;
+  font-size: 17px;
+}
+
+/* Difficulty chip: pastel background with dark text, so every tier stays
+   readable at the small chip size. The tier comes through as data-tier. */
+.technique__tier {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.technique__tier[data-tier='Beginner'] {
+  background-color: #e4f2e4;
+  color: #14532d;
+}
+
+.technique__tier[data-tier='Intermediate'] {
+  background-color: #fbf0cf;
+  color: #713f12;
+}
+
+.technique__tier[data-tier='Advanced'] {
+  background-color: #ffe3cc;
+  color: #7c2d12;
+}
+
+.technique__tier[data-tier='Expert'] {
+  background-color: #fbdce4;
+  color: #881337;
+}
+
+.technique__description {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.technique__sources {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #555555;
+}
+
+.technique__sources a + a::before {
+  content: '\00b7';
+  margin: 0 4px;
+}
+
+.sources {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 2px solid black;
+}
+
+.sources__label {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.sources__entry {
+  margin-bottom: 12px;
+}
+
+.sources__citation {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sources__license {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #555555;
+}
+
+.sources__about {
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.sources__about summary {
+  cursor: pointer;
+}
+
+.sources__about p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  color: #555555;
+}
