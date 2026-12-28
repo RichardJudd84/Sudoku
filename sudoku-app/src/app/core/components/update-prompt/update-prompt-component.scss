@@ -1,0 +1,104 @@
+/* the banner is a pill floating over whatever view is active; the modal sits
+   above everything (the photo review overlay is z-index 40) */
+.update-banner {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  font-size: 14px;
+  color: black;
+  background-color: lightyellow;
+  border: 1px solid black;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.update-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(18, 18, 18, 0.94);
+}
+
+.update-modal__card {
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px;
+  color: black;
+  background-color: lightyellow;
+  border: 2px solid black;
+  border-radius: 8px;
+}
+
+.update-modal__title {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+
+.update-modal__heading {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.update-modal__date {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #555;
+}
+
+.update-modal__status {
+  margin: 0 0 12px;
+}
+
+.update-modal__notes {
+  margin: 0 0 16px;
+  padding-left: 20px;
+
+  li {
+    margin-bottom: 6px;
+  }
+}
+
+.update-modal__error {
+  margin: 0 0 12px;
+  color: darkred;
+}
+
+.update-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    padding: 8px 12px;
+    font-size: 15px;
+    font-family: 'Courier New', Courier, monospace;
+    color: black;
+    background-color: lightyellow;
+    border: 1px solid black;
+    border-radius: 6px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+}
+
+.update-modal__apply {
+  font-weight: 700;
+}

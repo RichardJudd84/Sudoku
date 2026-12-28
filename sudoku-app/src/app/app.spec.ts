@@ -2,12 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { fakeSwUpdate } from './testing/sw-update';
 
 describe('App', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      // the shell renders the update prompt, which injects SwUpdate
+      providers: [provideRouter(routes), fakeSwUpdate().provider],
     });
   });
 

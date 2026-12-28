@@ -1,0 +1,51 @@
+@if (appUpdate.updateAvailable()) {
+  <button type="button" class="update-banner" (click)="open()">
+    <fa-icon [icon]="faCloudArrowDown" />
+    <span>New version available — see what's new</span>
+  </button>
+}
+
+@if (modalOpen()) {
+  <div
+    class="update-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="What's new in this update"
+    (click)="close()"
+  >
+    <div class="update-modal__card" (click)="$event.stopPropagation()">
+      <h2 class="update-modal__title">What's new</h2>
+
+      @if (notes() === undefined) {
+        <p class="update-modal__status">Loading release notes&hellip;</p>
+      } @else if (notes() === null) {
+        <p class="update-modal__status">
+          A new version is ready, but its release notes could not be loaded.
+        </p>
+      } @else {
+        @if (notes()?.title) {
+          <h3 class="update-modal__heading">{{ notes()?.title }}</h3>
+        }
+        @if (notes()?.date) {
+          <p class="update-modal__date">{{ notes()?.date }}</p>
+        }
+        <ul class="update-modal__notes">
+          @for (note of notes()?.notes ?? []; track note) {
+            <li>{{ note }}</li>
+          }
+        </ul>
+      }
+
+      @if (updateError()) {
+        <p class="update-modal__error" role="alert">{{ updateError() }}</p>
+      }
+
+      <div class="update-modal__actions">
+        <button type="button" (click)="close()" [disabled]="updating()">Later</button>
+        <button type="button" class="update-modal__apply" (click)="apply()" [disabled]="updating()">
+          {{ updating() ? 'Updating&hellip;' : 'Update now' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

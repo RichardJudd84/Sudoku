@@ -1,0 +1,10 @@
+[
+  {
+    "date": "2026-12-28",
+    "title": "Update alerts",
+    "notes": [
+      "A banner now appears when a new version of the app is ready — tap it to see what's new.",
+      "Updating is always safe: your game is saved automatically and waiting for you after the reload."
+    ]
+  }
+]
