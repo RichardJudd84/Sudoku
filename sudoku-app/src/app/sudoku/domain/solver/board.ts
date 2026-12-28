@@ -1,0 +1,263 @@
+import { SudokuPuzzle } from '../../models/sudoku-models';
+
+/**
+ * The solver's board model — pure data, no Angular.
+ *
+ * A `SolveState` is a flat 9×9 grid (row-major, `0` = empty, `1`..`9` placed)
+ * plus a candidate bitmask per cell. Bitmask convention: digit `d` (1..9) is
+ * bit `d - 1`, so digit 1 is `0b1` and digit 9 is `0b100000000`. A filled cell
+ * has an empty mask (`0`).
+ *
+ * Everything here is side-effect free: operations return new states rather than
+ * mutating, so a technique (or a trial placement) can be applied and discarded
+ * without undo bookkeeping.
+ */
+
+// ---------------------------------------------------------------------------
+// Bitmask helpers
+// ---------------------------------------------------------------------------
+
+/** The bit representing digit `d` (1..9). */
+export const bitOf = (digit: number): number => 1 << (digit - 1);
+
+/** Mask with bits 1..9 set — every digit is a candidate. */
+export const ALL_DIGITS = 0x1ff;
+
+/** Number of candidate digits in a mask. */
+export function popcount(mask: number): number {
+  let count = 0;
+  while (mask) {
+    mask &= mask - 1;
+    count++;
+  }
+  return count;
+}
+
+/** The digits (1..9) present in a mask, ascending. */
+export function digitsOf(mask: number): number[] {
+  const digits: number[] = [];
+  for (let d = 1; d <= 9; d++) {
+    if (mask & bitOf(d)) digits.push(d);
+  }
+  return digits;
+}
+
+/** The mask for a list of digits. */
+export function maskOf(digits: readonly number[]): number {
+  let mask = 0;
+  for (const d of digits) mask |= bitOf(d);
+  return mask;
+}
+
+// ---------------------------------------------------------------------------
+// Index helpers (row-major, `index = row * 9 + col`)
+// ---------------------------------------------------------------------------
+
+export const rowOf = (index: number): number => (index / 9) | 0;
+export const colOf = (index: number): number => index % 9;
+export const boxOf = (index: number): number =>
+  ((rowOf(index) / 3) | 0) * 3 + ((colOf(index) / 3) | 0);
+export const idxOf = (row: number, col: number): number => row * 9 + col;
+
+// ---------------------------------------------------------------------------
+// Units and peers (precomputed once)
+// ---------------------------------------------------------------------------
+
+/** The nine rows, each a list of cell indices in reading order. */
+export const ROWS: number[][] = Array.from({ length: 9 }, (_, r) =>
+  Array.from({ length: 9 }, (_, c) => idxOf(r, c)),
+);
+
+/** The nine columns. */
+export const COLS: number[][] = Array.from({ length: 9 }, (_, c) =>
+  Array.from({ length: 9 }, (_, r) => idxOf(r, c)),
+);
+
+/** The nine 3×3 boxes. */
+export const BOXES: number[][] = Array.from({ length: 9 }, (_, b) => {
+  const boxRow = (b / 3) | 0;
+  const boxCol = b % 3;
+  const cells: number[] = [];
+  for (let r = boxRow * 3; r < boxRow * 3 + 3; r++) {
+    for (let c = boxCol * 3; c < boxCol * 3 + 3; c++) {
+      cells.push(idxOf(r, c));
+    }
+  }
+  return cells;
+});
+
+/** All 27 units (rows, then columns, then boxes). */
+export const UNITS: number[][] = [...ROWS, ...COLS, ...BOXES];
+
+/** The 20 cells that share a row, column, or box with each cell. */
+export const PEERS: number[][] = Array.from({ length: 81 }, (_, i) => {
+  const peers = new Set<number>();
+  for (const unit of UNITS) {
+    if (unit.includes(i)) {
+      for (const other of unit) {
+        if (other !== i) peers.add(other);
+      }
+    }
+  }
+  return [...peers];
+});
+
+const PEER_SETS: Set<number>[] = PEERS.map((peers) => new Set(peers));
+
+/** True when cells `a` and `b` share a row, column, or box. */
+export const sees = (a: number, b: number): boolean => PEER_SETS[a].has(b);
+
+// ---------------------------------------------------------------------------
+// Solve state
+// ---------------------------------------------------------------------------
+
+export interface SolveState {
+  /** 81 values, row-major; `0` = empty, `1`..`9` = placed. */
+  grid: number[];
+  /** 81 candidate bitmasks; a filled cell has mask `0`. */
+  candidates: number[];
+}
+
+/** Candidate masks for a grid: every digit not already placed among a cell's peers. */
+export function candidatesFromGrid(grid: readonly number[]): number[] {
+  const candidates = new Array<number>(81).fill(0);
+  for (let i = 0; i < 81; i++) {
+    if (grid[i] !== 0) {
+      candidates[i] = 0;
+      continue;
+    }
+    let used = 0;
+    for (const peer of PEERS[i]) {
+      if (grid[peer] !== 0) used |= bitOf(grid[peer]);
+    }
+    candidates[i] = ALL_DIGITS & ~used;
+  }
+  return candidates;
+}
+
+/** A solve state from a raw 81-value grid (`0` = empty). */
+export function createStateFromGrid(grid: readonly number[]): SolveState {
+  const copy = grid.slice();
+  return { grid: copy, candidates: candidatesFromGrid(copy) };
+}
+
+/**
+ * A solve state from the app's puzzle model. A clue is a cell carrying a value;
+ * the solver treats every placed value as fixed and deduces the rest. Pencil
+ * marks, `needsCheck`, and readonly-ness are ignored — the solver works purely
+ * from placed digits.
+ */
+export function createSolveState(puzzle: SudokuPuzzle): SolveState {
+  const grid = new Array<number>(81).fill(0);
+  for (let row = 0; row < 9; row++) {
+    for (let col = 0; col < 9; col++) {
+      const value = puzzle[row]?.[col]?.value;
+      grid[idxOf(row, col)] = value ? parseInt(value, 10) : 0;
+    }
+  }
+  return createStateFromGrid(grid);
+}
+
+/** True when the board has no empty cell left. */
+export function isSolved(state: SolveState): boolean {
+  return state.grid.every((value) => value !== 0);
+}
+
+/** True when no cell is filled and no candidate remains anywhere. */
+export function isEmptyState(state: SolveState): boolean {
+  return state.grid.every((value) => value === 0);
+}
+
+// ---------------------------------------------------------------------------
+// Applying a technique's step
+// ---------------------------------------------------------------------------
+
+/**
+ * What a technique concludes: place digits in (currently empty) cells and/or
+ * remove candidate digits from cells. `strategyId` names the technique from
+ * `strategies.json` so the driver can trace and rate it.
+ */
+export interface TechniqueStep {
+  strategyId: string;
+  placements?: Array<{ index: number; digit: number }>;
+  eliminations?: Array<{ index: number; digits: number[] }>;
+}
+
+/** A solving technique: inspects a state and returns its first conclusion, or `null`. */
+export interface Technique {
+  strategyId: string;
+  find: (state: SolveState) => TechniqueStep | null;
+}
+
+/**
+ * Applies a technique step to a state, returning the new state or `null` when
+ * the step is illegal (placing on a filled cell, placing a digit that is not a
+ * candidate, eliminating from a filled cell, or emptying an empty cell's last
+ * candidate). Eliminating a digit that is not currently a candidate is a no-op,
+ * not an error.
+ */
+export function applyStep(state: SolveState, step: TechniqueStep): SolveState | null {
+  const grid = state.grid.slice();
+  const candidates = state.candidates.slice();
+
+  for (const placement of step.placements ?? []) {
+    const { index, digit } = placement;
+    if (grid[index] !== 0) return null;
+    if (!(candidates[index] & bitOf(digit))) return null;
+    grid[index] = digit;
+    candidates[index] = 0;
+    for (const peer of PEERS[index]) {
+      candidates[peer] &= ~bitOf(digit);
+    }
+  }
+
+  for (const elimination of step.eliminations ?? []) {
+    const { index, digits } = elimination;
+    if (grid[index] !== 0) return null;
+    let mask = candidates[index];
+    for (const digit of digits) {
+      mask &= ~bitOf(digit);
+    }
+    if (mask === 0) return null;
+    candidates[index] = mask;
+  }
+
+  const next: SolveState = { grid, candidates };
+  for (let i = 0; i < 81; i++) {
+    if (grid[i] === 0 && candidates[i] === 0) return null;
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Combination helper (for subsets and fish)
+// ---------------------------------------------------------------------------
+
+/**
+ * Every size-`k` combination of `n` items, as index lists into `0..n-1`, in
+ * ascending lexicographic order. Used to enumerate candidate subsets (cells or
+ * digits) without hand-rolling combination logic.
+ *
+ * NOTE: direct enumeration, not a bitmask scan — a `1 << n` mask loop would be
+ * wrong for `n >= 31` (JavaScript shifts are modulo 32, so `1 << 81` is
+ * `1 << 17` and cells 17..80 would never be picked).
+ */
+export function combinations(n: number, k: number): number[][] {
+  const result: number[][] = [];
+  if (k < 0 || k > n) return result;
+  const chosen: number[] = [];
+  const recurse = (start: number): void => {
+    if (chosen.length === k) {
+      result.push(chosen.slice());
+      return;
+    }
+    // Leave room for the picks still to come.
+    for (let i = start; i <= n - (k - chosen.length); i++) {
+      chosen.push(i);
+      recurse(i + 1);
+      chosen.pop();
+    }
+  };
+  recurse(0);
+  return result;
+}

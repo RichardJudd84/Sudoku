@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { solve, ratePuzzle } from './solve';
+import { TECHNIQUES } from './techniques/registry';
+import { SudokuPuzzle, ISudokuCell, CellValue, IPossibleValues } from '../../models/sudoku-models';
+import { cellValues } from '../../models/sudoku-constants';
+import strategiesData from '../../data/strategies.json';
+import { StrategiesData } from '../../models/strategy';
+
+/**
+ * The six acceptance photos' ground-truth grids (the same grids
+ * `sudoku-scanner-samples.spec.ts` pins for the recognizer) plus the ratings
+ * the technique-set driver must assign them. The ratings are the acceptance
+ * contract for `ratePuzzle`: the hardest technique in the solve trace.
+ */
+const GRIDS: Record<string, number[][]> = {
+  'sample-1': [
+    [1, 8, 0, 0, 6, 2, 0, 0, 7],
+    [0, 0, 2, 0, 0, 0, 0, 0, 3],
+    [4, 5, 6, 0, 9, 0, 8, 0, 0],
+    [0, 7, 0, 6, 0, 0, 1, 0, 8],
+    [5, 0, 1, 0, 4, 0, 0, 0, 0],
+    [0, 0, 0, 3, 0, 0, 5, 0, 0],
+    [8, 0, 0, 0, 3, 0, 0, 0, 4],
+    [2, 0, 0, 0, 0, 4, 0, 0, 5],
+    [0, 3, 0, 0, 0, 7, 6, 0, 0],
+  ],
+  'sample-2': [
+    [2, 0, 0, 6, 0, 7, 0, 0, 4],
+    [0, 9, 6, 0, 0, 0, 2, 3, 0],
+    [0, 0, 0, 0, 9, 0, 0, 0, 0],
+    [0, 4, 5, 0, 0, 0, 7, 8, 0],
+    [0, 3, 0, 0, 8, 0, 0, 4, 0],
+    [9, 0, 0, 2, 0, 4, 0, 0, 5],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [7, 0, 9, 0, 0, 0, 4, 0, 3],
+    [0, 0, 0, 4, 0, 1, 0, 0, 0],
+  ],
+  'sample-3': [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [9, 8, 0, 2, 0, 7, 0, 4, 5],
+    [0, 2, 0, 8, 6, 3, 0, 7, 0],
+    [0, 5, 2, 1, 0, 6, 3, 9, 0],
+    [0, 0, 6, 0, 0, 0, 4, 0, 0],
+    [0, 9, 8, 4, 0, 2, 7, 6, 0],
+    [0, 4, 0, 6, 3, 8, 0, 2, 0],
+    [2, 6, 0, 7, 0, 1, 0, 3, 4],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  ],
+  'sample-4': [
+    [7, 1, 0, 4, 0, 0, 0, 0, 0],
+    [0, 4, 0, 6, 0, 0, 0, 1, 5],
+    [0, 0, 3, 0, 5, 0, 8, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 8, 0],
+    [0, 0, 7, 0, 0, 0, 0, 0, 0],
+    [0, 6, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 9, 0, 3, 0, 7, 0, 0],
+    [1, 7, 0, 0, 0, 8, 0, 2, 0],
+    [0, 0, 0, 0, 0, 2, 0, 6, 4],
+  ],
+  'sample-5': [
+    [0, 0, 9, 0, 2, 0, 0, 6, 0],
+    [4, 0, 0, 0, 7, 0, 8, 0, 0],
+    [0, 6, 0, 0, 0, 0, 7, 0, 5],
+    [3, 0, 0, 0, 0, 8, 0, 0, 0],
+    [0, 0, 0, 2, 0, 1, 0, 0, 0],
+    [0, 0, 0, 5, 0, 0, 0, 0, 1],
+    [7, 0, 3, 0, 0, 0, 0, 8, 0],
+    [0, 0, 4, 0, 5, 0, 0, 0, 9],
+    [0, 8, 0, 0, 9, 0, 2, 0, 0],
+  ],
+  'sample-6': [
+    [1, 8, 0, 0, 0, 0, 5, 0, 2],
+    [0, 5, 0, 0, 6, 0, 4, 0, 7],
+    [0, 0, 0, 3, 8, 0, 6, 9, 0],
+    [4, 0, 0, 0, 0, 7, 1, 0, 0],
+    [7, 9, 0, 6, 0, 8, 0, 5, 4],
+    [0, 0, 2, 9, 0, 0, 0, 0, 3],
+    [0, 7, 5, 0, 1, 3, 0, 0, 0],
+    [6, 0, 4, 0, 7, 0, 0, 2, 0],
+    [9, 0, 3, 0, 0, 0, 0, 1, 8],
+  ],
+};
+
+const EXPECTED_RATINGS: Record<string, number> = {
+  'sample-1': 1.2,
+  'sample-2': 2.6,
+  'sample-3': 1.2,
+  'sample-4': 7.3,
+  'sample-5': 3.9,
+  'sample-6': 1.2,
+};
+
+function emptyPossibleValues(): IPossibleValues {
+  const values = {} as IPossibleValues;
+  for (const v of cellValues) values[v] = false;
+  return values;
+}
+
+function toPuzzle(grid: number[][]): SudokuPuzzle {
+  return grid.map((row) =>
+    row.map((d): ISudokuCell => ({
+      value: d === 0 ? null : (String(d) as CellValue),
+      possibleValues: emptyPossibleValues(),
+      readonly: d !== 0,
+    })),
+  );
+}
+
+const RATINGS: Record<string, number> = {};
+for (const t of (strategiesData as StrategiesData).techniques) {
+  RATINGS[t.id] = t.difficulty.rating;
+}
+
+/** A valid completed grid (the cyclic pattern), for the "nothing to solve" case. */
+function fullGrid(): number[][] {
+  const grid: number[][] = [];
+  for (let r = 0; r < 9; r++) {
+    const row: number[] = [];
+    for (let c = 0; c < 9; c++) {
+      row.push(((3 * (r % 3) + Math.floor(r / 3) + c) % 9) + 1);
+    }
+    grid.push(row);
+  }
+  return grid;
+}
+
+/**
+ * Asserts `solution` is a valid completion of `puzzle`: every cell filled,
+ * each row, column, and box a permutation of 1–9, and every clue kept. The
+ * honest contract for the driver — the acceptance puzzles pin their clue
+ * grids (as the scanner samples spec does), and a valid completion that keeps
+ * them is what a correct solve must produce.
+ */
+function expectValidCompletion(puzzle: number[][], solution: number[], name: string): void {
+  const clues = puzzle.flat();
+  expect(solution, name).toHaveLength(81);
+  expect(
+    solution.every((d) => Number.isInteger(d) && d >= 1 && d <= 9),
+    `${name}: filled`,
+  ).toBe(true);
+  for (let i = 0; i < 81; i++) {
+    if (clues[i] !== 0) {
+      expect(solution[i], `${name}: clue at ${i}`).toBe(clues[i]);
+    }
+  }
+  const full = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  for (let r = 0; r < 9; r++) {
+    const row = solution.slice(r * 9, r * 9 + 9).sort((a, b) => a - b);
+    expect(row, `${name}: row ${r}`).toEqual(full);
+  }
+  for (let c = 0; c < 9; c++) {
+    const col = Array.from({ length: 9 }, (_, r) => solution[r * 9 + c]).sort((a, b) => a - b);
+    expect(col, `${name}: column ${c}`).toEqual(full);
+  }
+  for (let br = 0; br < 3; br++) {
+    for (let bc = 0; bc < 3; bc++) {
+      const box: number[] = [];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          box.push(solution[(br * 3 + r) * 9 + bc * 3 + c]);
+        }
+      }
+      expect(
+        box.sort((a, b) => a - b),
+        `${name}: box ${br}${bc}`,
+      ).toEqual(full);
+    }
+  }
+}
+
+describe('solve', () => {
+  it('solves all six acceptance samples to valid completions of their clues', () => {
+    for (const [name, grid] of Object.entries(GRIDS)) {
+      const result = solve(toPuzzle(grid));
+      expect(result.solved, name).toBe(true);
+      expect(result.stopped, name).toBe('solved');
+      expectValidCompletion(grid, result.grid, name);
+    }
+  });
+
+  it('rates each sample by the hardest technique in its trace', () => {
+    const registryIds = new Set(TECHNIQUES.map((t) => t.strategyId));
+    for (const [name, grid] of Object.entries(GRIDS)) {
+      const puzzle = toPuzzle(grid);
+      const result = solve(puzzle);
+      const rating = ratePuzzle(puzzle, RATINGS);
+      expect(rating, name).toBe(EXPECTED_RATINGS[name]);
+      for (const entry of result.trace) {
+        expect(registryIds.has(entry.strategyId), name).toBe(true);
+      }
+      // The rating is attained by a technique that actually fired.
+      const hardest = result.trace.filter((t) => RATINGS[t.strategyId] === rating);
+      expect(hardest.length, name).toBeGreaterThan(0);
+    }
+  });
+
+  it('does not mutate the input puzzle', () => {
+    const puzzle = toPuzzle(GRIDS['sample-4']);
+    const before = JSON.stringify(puzzle);
+    solve(puzzle);
+    expect(JSON.stringify(puzzle)).toBe(before);
+  });
+
+  it('returns an empty trace and rating 0 for a puzzle that is already solved', () => {
+    const grid = fullGrid();
+    const puzzle = toPuzzle(grid);
+    const result = solve(puzzle);
+    expect(result.solved).toBe(true);
+    expect(result.stopped).toBe('solved');
+    expect(result.trace).toEqual([]);
+    expect(result.grid).toEqual(grid.flat());
+    expect(ratePuzzle(puzzle, RATINGS)).toBe(0);
+  });
+
+  it('reports stuck — not unsolvable — when the technique set has nothing to do', () => {
+    // An empty board: every cell keeps all nine candidates, no technique
+    // fires, and every nishio trial stalemates without a contradiction.
+    // "Stuck" means the technique set is exhausted, not that the puzzle has
+    // no solution — the driver makes no solvability claim.
+    const puzzle = toPuzzle(Array.from({ length: 9 }, () => Array(9).fill(0)));
+    const result = solve(puzzle);
+    expect(result.solved).toBe(false);
+    expect(result.stopped).toBe('stuck');
+    expect(result.trace).toEqual([]);
+    expect(ratePuzzle(puzzle, RATINGS)).toBe(0);
+  });
+});
