@@ -845,14 +845,14 @@ describe('PuzzleNewComponent generate', () => {
     await openModal();
 
     expect(modal()).not.toBeNull();
-    // the four generatable tiers, in the guide's own scale order — 'Beyond
-    // Expert' is a verdict about the technique set, not a target
+    // the five generatable tiers, in the guide's own scale order — 'Beyond
+    // Expert' last: served from the curated pattern library, not dug
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll(
         '.generate-modal__option',
       ) as NodeListOf<HTMLButtonElement>,
     ).map((option) => option.textContent?.trim());
-    expect(labels).toEqual(['Beginner', 'Intermediate', 'Advanced', 'Expert']);
+    expect(labels).toEqual(['Beginner', 'Intermediate', 'Advanced', 'Expert', 'Beyond Expert']);
     // every option wears its tier's colours (the shared chip class)
     expect(tierOption('Expert')!.getAttribute('data-tier')).toBe('Expert');
     // the difficulty row underneath keeps its own content — the modal floats
@@ -905,6 +905,22 @@ describe('PuzzleNewComponent generate', () => {
     expect(fixture.componentInstance.tier).toBe('Beginner');
     expect(fixture.nativeElement.querySelector('.difficulty-chip')?.textContent).toBe('Beginner');
     expect(fixture.componentInstance.message).toBeNull();
+  });
+
+  it('generates Beyond Expert through the picker — the pattern path, no toast', async () => {
+    // the fifth option asks the generator for the pattern-served tier; a
+    // served variant rates Beyond Expert, so no closest-tier toast fires
+    generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Beyond Expert', exact: true });
+
+    await openModal();
+    expect(tierOption('Beyond Expert')!.getAttribute('data-tier')).toBe('Beyond Expert');
+    await pickTier('Beyond Expert');
+
+    expect(generatePuzzle).toHaveBeenCalledWith({ tier: 'Beyond Expert' });
+    expect(modal()).toBeNull();
+    expect(fixture.componentInstance.message).toBeNull();
+    // the grid landed as readonly givens, like every other tier
+    expect(fixture.componentInstance.puzzle.flat().some((cell) => cell.readonly)).toBe(true);
   });
 
   it('puts the busy overlay on screen before the generation starts', async () => {

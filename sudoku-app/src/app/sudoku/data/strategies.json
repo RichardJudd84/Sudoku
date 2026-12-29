@@ -1,5 +1,5 @@
 {
-  "about": "Sudoku solving strategies with original descriptions, difficulty ratings, and references. Technique names and concepts are common-knowledge facts of the game; every description here is written originally (no text is copied from any source) and every difficulty rating is our own estimate. References are cited, not reproduced — see each entry's license note.",
+  "about": "Sudoku solving strategies with original descriptions, difficulty ratings, and references. Technique names and concepts are common-knowledge facts of the game; every description here is written originally (no text is copied from any source) and every difficulty rating is our own estimate. References are cited, not reproduced — see each entry's license note. The Beyond Expert puzzles this app generates use published hard grids as patterns (cited in the sources below): each is reshuffled into a fresh variant before it reaches the board, so no grid is ever served as published.",
   "references": {
     "nishikawa-toda-2020": {
       "title": "Exact Method for Generating Strategy-Solvable Sudoku Clues",
@@ -36,6 +36,51 @@
       "shortCitation": "Wikipedia (Glossary of sudoku)",
       "url": "https://en.wikipedia.org/wiki/Glossary_of_sudoku",
       "license": "CC BY-SA 4.0 — used only as a cross-check for technique coverage; no text reproduced"
+    },
+    "ai-escargot": {
+      "title": "AI Escargot",
+      "authors": "Arto Inkala",
+      "year": 2006,
+      "venue": "Published 23-clue grid — the most-cited 'hardest sudoku ever'",
+      "url": "https://www.precision-sudoku.com/guides/hardest-sudoku-ever",
+      "license": "Grid transcribed for use as a Beyond Expert generation pattern — a grid is a factual mathematical object; no descriptive text reproduced",
+      "shortCitation": "AI Escargot (Inkala, 2006)"
+    },
+    "everest": {
+      "title": "Everest",
+      "authors": "Arto Inkala",
+      "year": 2012,
+      "venue": "21-clue grid printed by the Daily Telegraph, 28 June 2012",
+      "url": "https://www.telegraph.co.uk/news/science/science-news/9359579/Worlds-hardest-sudoku-can-you-crack-it.html",
+      "license": "Grid transcribed for use as a Beyond Expert generation pattern — a grid is a factual mathematical object; no descriptive text reproduced",
+      "shortCitation": "Everest (Inkala, 2012)"
+    },
+    "golden-nugget": {
+      "title": "Golden Nugget",
+      "authors": "Tarek (enjoysudoku.com forum member)",
+      "year": 2007,
+      "venue": "21-clue grid posted to the enjoysudoku.com forum, January 2007",
+      "url": "https://www.precision-sudoku.com/guides/hardest-sudoku-ever",
+      "license": "Grid transcribed for use as a Beyond Expert generation pattern — a grid is a factual mathematical object; no descriptive text reproduced",
+      "shortCitation": "Golden Nugget (tarek, 2007)"
+    },
+    "easter-monster": {
+      "title": "Easter Monster",
+      "authors": "JPF (enjoysudoku.com forum member)",
+      "year": 2007,
+      "venue": "21-clue grid posted to the enjoysudoku.com forum, April 2007",
+      "url": "https://www.precision-sudoku.com/guides/hardest-sudoku-ever",
+      "license": "Grid transcribed for use as a Beyond Expert generation pattern — a grid is a factual mathematical object; no descriptive text reproduced",
+      "shortCitation": "Easter Monster (JPF, 2007)"
+    },
+    "platinum-blonde": {
+      "title": "Platinum Blonde",
+      "authors": "Coloin (enjoysudoku.com forum member)",
+      "year": 2012,
+      "venue": "21-clue grid studied in Ercsey-Ravasz & Toroczkai, 'The Chaos Within Sudoku' (arXiv:1208.0370)",
+      "url": "https://arxiv.org/abs/1208.0370",
+      "license": "Grid transcribed for use as a Beyond Expert generation pattern — a grid is a factual mathematical object; no descriptive text reproduced",
+      "shortCitation": "Platinum Blonde (coloin, 2012)"
     }
   },
   "difficultyScale": {
@@ -50,7 +95,7 @@
   },
   "beyondExpert": {
     "label": "Beyond Expert",
-    "blurb": "A valid puzzle — exactly one solution — does not have to fall to the 26 techniques in this guide. A puzzle the technique set cannot finish rates Beyond Expert: harder than the hardest technique here. There is no card for it below — that is exactly what makes it hard."
+    "blurb": "A valid puzzle — exactly one solution — does not have to fall to the 26 techniques in this guide. A puzzle the technique set cannot finish rates Beyond Expert: harder than the hardest technique here. There is no card for it below — that is exactly what makes it hard. The puzzles generated at this tier are not dug from scratch: digging cannot reach the tier, so each is a published hard grid (cited in the sources below) reshuffled into a fresh variant — every puzzle looks different while keeping its rating."
   },
   "families": [
     {

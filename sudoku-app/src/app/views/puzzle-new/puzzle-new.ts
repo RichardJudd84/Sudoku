@@ -23,7 +23,7 @@ import {
   generatePuzzle,
 } from '../../core/services/sudoku-generator';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { BoardTier, StrategyTier } from '../../sudoku/models/strategy';
+import { BoardTier } from '../../sudoku/models/strategy';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
 import { SudokuBuilder } from '../../core/services/sudoku-builder';
@@ -85,7 +85,8 @@ export class PuzzleNewComponent {
   /** True while a puzzle is being generated: the busy overlay covers the
    *  board (the generation blocks the main thread — see `generate`). */
   generating = false;
-  /** The tiers the picker offers — the guide's own scale order. */
+  /** The tiers the picker offers — the guide's own scale order, with 'Beyond
+   *  Expert' last (served from the curated pattern library, not dug). */
   readonly generatableTiers = GENERATABLE_TIERS;
 
   // the scan resolves on a promise chain that is not tracked by the zone (the
@@ -140,7 +141,9 @@ export class PuzzleNewComponent {
    *  by construction, so the tier chip speaks and Play saves it with its
    *  rating). When the generator could not reach the exact tier within its
    *  attempt budget, the closest puzzle still lands on the board and the toast
-   *  says what happened.
+   *  says what happened. The 'Beyond Expert' tier is the exception to digging:
+   *  it is served from a curated library of published hard grids, reshuffled
+   *  and verified before it lands (see the generator).
    *
    * The busy overlay paints **before** the generation starts: digging runs
    * the solution counter up to ~120 times on the main thread, and a run that
@@ -148,7 +151,7 @@ export class PuzzleNewComponent {
    * the scan hits, and the same fix (gotcha 9). `markForCheck` in the finally
    * is required for the same zoneless reason as in `reviewed`.
    */
-  protected async generate(tier: StrategyTier) {
+  protected async generate(tier: BoardTier) {
     if (this.scanning || this.generating) return;
     this.generateModalOpen = false;
     this.generating = true;

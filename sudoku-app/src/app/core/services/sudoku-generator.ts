@@ -1,5 +1,5 @@
 import strategiesJson from '../../sudoku/data/strategies.json';
-import { BoardTier, StrategiesData, StrategyTier } from '../../sudoku/models/strategy';
+import { BoardTier, StrategiesData } from '../../sudoku/models/strategy';
 import {
   CellValue,
   IPossibleValues,
@@ -9,6 +9,7 @@ import {
 import { cellValues } from '../../sudoku/models/sudoku-constants';
 import { countSolutions } from '../../sudoku/domain/solver/solutions';
 import { rateTier } from './sudoku-difficulty';
+import { BEYOND_EXPERT_PATTERNS } from './beyond-expert-patterns';
 
 /**
  * The puzzle generator: builds a fresh unique puzzle aimed at a chosen
@@ -37,6 +38,17 @@ import { rateTier } from './sudoku-difficulty';
  * Intermediate and Advanced ~6% each — so the default budget misses a rare
  * tier with probability ≈ 0.94^120 ≈ 0.06%, at ~8 ms per attempt (worst case
  * around a second — which is why the view paints its busy overlay first).
+ *
+ * `'Beyond Expert'` never digs: measured, zero of 120 random digs rated
+ * Beyond Expert — a random minimal puzzle is too kind to the technique set.
+ * The tier is served instead from a library of published hard grids
+ * (`beyond-expert-patterns.ts`), each shuffled into a fresh variant by
+ * Sudoku isomorphisms — a random orientation, a digit relabel, band/stack
+ * permutations — which preserve uniqueness exactly. The technique-set
+ * solver's trace is order-dependent, though, so a rare orientation of a
+ * pattern can fall to a technique path its canonical one misses: each
+ * variant is verified (`rateTier` still says Beyond Expert) before it is
+ * served, and reshuffled on a miss — see {@link PATTERN_ATTEMPTS}.
  */
 
 // The JSON module import widens literal types, so the data is cast to its
@@ -44,34 +56,50 @@ import { rateTier } from './sudoku-difficulty';
 // pinned at runtime by strategy-guide.spec.ts.
 const data = strategiesJson as unknown as StrategiesData;
 
-/** The tiers a puzzle can be generated for, easiest first — the guide's own
- *  scale order. `'Beyond Expert'` is not generatable: it is the verdict for a
- *  puzzle harder than anything the scale names. */
-export const GENERATABLE_TIERS: StrategyTier[] = data.difficultyScale.tiers.map(
-  (band) => band.tier,
-);
+/** The tiers the picker offers, easiest first — the guide's own scale order,
+ *  with `'Beyond Expert'` last. The four guide tiers are dug (above); the
+ *  fifth is served from the curated pattern library, because a dig cannot
+ *  reach it (measured: zero Beyond Expert ratings across 120 random digs —
+ *  a random minimal puzzle is too kind to the technique set). */
+export const GENERATABLE_TIERS: BoardTier[] = [
+  ...data.difficultyScale.tiers.map((band) => band.tier),
+  'Beyond Expert',
+];
 
 /** Tier → its rank on the scale; the distance between two tiers is the
  *  difference of their ranks, which is how the closest puzzle is picked when
  *  the exact tier cannot be reached within the attempt budget. */
-const TIER_RANK = new Map<BoardTier, number>([
-  ...GENERATABLE_TIERS.map((tier, rank) => [tier, rank] as [BoardTier, number]),
-  ['Beyond Expert', GENERATABLE_TIERS.length],
-]);
+const TIER_RANK = new Map<BoardTier, number>(
+  GENERATABLE_TIERS.map((tier, rank) => [tier, rank] as [BoardTier, number]),
+);
 
 /** The default attempt budget — see the module doc for the measurement
  *  behind it (rare tiers hit ~6% of digs; 120 attempts miss with probability
  *  ~0.06%, at ~8 ms per attempt). */
 const DEFAULT_ATTEMPTS = 120;
 
+/** How many reshuffles to spend before serving an unverified Beyond Expert
+ *  variant. The pattern's rating is pinned for its canonical orientation, but
+ *  the technique-set solver's trace is order-dependent — a rare orientation of
+ *  a pattern can fall to a technique path the canonical one misses (measured:
+ *  32/500 raw variants rate below Beyond Expert, every one an AI Escargot
+ *  orientation; 0/400 for the other four patterns). The loop absorbs those
+ *  misses: at AI Escargot's measured ~32% miss rate, exhausting 16 attempts
+ *  is ≈ 1e-8 likely — and if it ever happened, the last variant would be
+ *  served with its true rating and `exact: false`, the view's closest-tier
+ *  toast explaining, exactly as for a dig miss. */
+const PATTERN_ATTEMPTS = 16;
+
 export interface GenerateOptions {
-  /** The tier to aim for. */
-  tier: StrategyTier;
+  /** The tier to aim for — any board tier, the picker's own list. */
+  tier: BoardTier;
   /** The randomness source (default `Math.random`); seed it for
    *  reproducible puzzles — see {@link mulberry32}. */
   random?: () => number;
   /** How many dig-and-rate attempts to spend before settling for the closest
-   *  tier (default: {@link DEFAULT_ATTEMPTS}). */
+   *  tier (default: {@link DEFAULT_ATTEMPTS}). Ignored for `'Beyond Expert'`,
+   *  which is served from the pattern library behind its own verify-and-
+   *  reshuffle loop (see {@link PATTERN_ATTEMPTS}). */
   attempts?: number;
 }
 
@@ -98,20 +126,64 @@ export function mulberry32(seed: number): () => number {
 }
 
 /**
- * Generates a unique puzzle aimed at `options.tier`: dig-and-rate attempts
- * until one rates exactly the tier (returned with `exact: true`), otherwise
- * the closest-rated one seen within the attempt budget (`exact: false`).
+ * Generates a unique puzzle aimed at `options.tier`.
+ *
+ * `'Beyond Expert'` is served from the curated pattern library: a random
+ * pattern shuffled into a fresh variant by Sudoku isomorphisms (uniqueness
+ * preserved exactly), then verified — the technique-set solver's trace is
+ * order-dependent, so a rare orientation can fall to a technique path the
+ * canonical one misses, and the variant is reshuffled until `rateTier` still
+ * says Beyond Expert (the odds of exhausting the reshuffle budget are ≈ 1e-8;
+ * see {@link PATTERN_ATTEMPTS}). No digging, no attempt budget: the loop
+ * either serves an exact variant or, at those odds, the last one with its
+ * true rating and `exact: false`.
+ *
+ * Every other tier digs: dig-and-rate attempts until one rates exactly the
+ * tier (returned with `exact: true`), otherwise the closest-rated one seen
+ * within the attempt budget (`exact: false`).
  *
  * Every returned puzzle is uniquely solvable by construction — a clue is only
- * ever removed while `countSolutions` still says one — so it passes the
- * new-puzzle view's validity gate and Play saves it with its rating.
+ * ever removed while `countSolutions` still says one, and a pattern variant
+ * is an isomorphism of a pattern the library spec pins as unique — so it
+ * passes the new-puzzle view's validity gate and Play saves it with its
+ * rating.
  *
  * Returns `null` when no candidate was rated within the budget: only
- * reachable with a non-positive `attempts` (every dug puzzle rates), but the
- * contract is total, so the caller toasts and the user can try again.
+ * reachable with a non-positive `attempts` on a dug tier (every dug puzzle
+ * rates), or — at ≈ 1e-8 odds — by a Beyond Expert whose every reshuffle
+ * missed its verification. The contract is total, so the caller toasts and
+ * the user can try again.
  */
 export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle | null {
   const random = options.random ?? Math.random;
+
+  if (options.tier === 'Beyond Expert') {
+    // The pattern's rating is pinned for its canonical orientation, but the
+    // technique-set solver's trace is order-dependent: a rare orientation of
+    // a pattern can fall to a technique path the canonical one misses
+    // (measured: every raw miss is an AI Escargot orientation). Each variant
+    // is therefore verified before it is served — reshuffle until `rateTier`
+    // still says Beyond Expert. The odds of exhausting the budget are ≈ 1e-8
+    // (see {@link PATTERN_ATTEMPTS}); should they ever happen, the last
+    // variant is served with its true rating and `exact: false` — the view's
+    // closest-tier toast explains, exactly as for a dig miss.
+    let last: GeneratedPuzzle | null = null;
+    for (let attempt = 0; attempt < PATTERN_ATTEMPTS; attempt++) {
+      const grid = patternVariant(random);
+      const tier = rateTier(toPuzzle(grid));
+      if (tier === 'Beyond Expert') {
+        return { grid, tier, exact: true };
+      }
+      // a variant the technique set can finish still rates honestly — keep
+      // it as the fallback (a null rating is impossible for a 21–23-clue
+      // pattern, but the contract is total: skip rather than guess)
+      if (tier !== null) {
+        last = { grid, tier, exact: false };
+      }
+    }
+    return last;
+  }
+
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS;
   const targetRank = TIER_RANK.get(options.tier)!;
 
@@ -195,6 +267,57 @@ function bandOrder(random: () => number): number[] {
     }
   }
   return order;
+}
+
+/**
+ * A fresh variant of a random pattern from the Beyond Expert library: the
+ * pattern is picked at random, then shuffled by Sudoku isomorphisms — a random
+ * orientation (the dihedral group's eight rotations and reflections), a digit
+ * relabel, and band/stack permutations. Each step maps solutions to solutions,
+ * so the variant keeps the pattern's uniqueness exactly — which is why the
+ * library spec pins the base grids, not the variants. The technique-set
+ * solver's trace is order-dependent, though (a rare orientation can fall to a
+ * technique path its canonical one misses), so the caller verifies each
+ * variant's rating before serving it — see {@link PATTERN_ATTEMPTS}.
+ */
+function patternVariant(random: () => number): number[][] {
+  const pattern = BEYOND_EXPERT_PATTERNS[Math.floor(random() * BEYOND_EXPERT_PATTERNS.length)];
+
+  // orientation: 0–3 quarter turns, then a coin-flip mirror — the 8 D4 elements
+  let grid = pattern.grid.map((row) => [...row]);
+  const turns = Math.floor(random() * 4);
+  for (let t = 0; t < turns; t++) {
+    grid = rotate90(grid);
+  }
+  if (random() < 0.5) {
+    grid = grid.map((row) => [...row].reverse());
+  }
+
+  // digit relabel: a shuffled 1–9
+  const digits = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], random);
+  grid = grid.map((row) => row.map((digit) => (digit === 0 ? 0 : digits[digit - 1])));
+
+  // band permutations: rows and columns keep their 3-row/3-column bands
+  const rowOrder = bandOrder(random);
+  const colOrder = bandOrder(random);
+  const out = emptyGrid();
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      out[r][c] = grid[rowOrder[r]][colOrder[c]];
+    }
+  }
+  return out;
+}
+
+/** Rotates a grid 90° clockwise: the cell at (r, c) lands at (c, 8 − r). */
+function rotate90(grid: number[][]): number[][] {
+  const out = emptyGrid();
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      out[c][8 - r] = grid[r][c];
+    }
+  }
+  return out;
 }
 
 /**
