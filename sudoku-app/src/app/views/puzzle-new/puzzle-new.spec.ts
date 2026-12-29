@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import type { CellRecognition } from 'sudoku-image-recognition/browser';
-import { PuzzleNewComponent } from './puzzle-new';
+import { PuzzleNewComponent, PUZZLE_GENERATOR } from './puzzle-new';
 import { ScanFailure, ScanResult, SudokuScanner } from '../../core/services/sudoku-scanner';
 import { PhotoProcessor } from '../../core/services/photo-processor';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
@@ -246,8 +246,8 @@ describe('PuzzleNewComponent scan', () => {
     expect(fixture.componentInstance.message).toBe('3 clues read');
     expect(fixture.componentInstance.scanning).toBe(false);
     expect(fixture.componentInstance.reviewFile).toBeNull();
-    expect(fixture.nativeElement.querySelector('.scan__overlay')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.busy__overlay')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.busy__message')?.textContent).toContain(
       '3 clues read',
     );
   });
@@ -318,7 +318,7 @@ describe('PuzzleNewComponent scan', () => {
     // over the board is the only thing on screen until the puzzle arrives
     expect(fixture.nativeElement.querySelector('app-photo-review')).toBeNull();
     expect(fixture.componentInstance.scanning).toBe(true);
-    const overlay = fixture.nativeElement.querySelector('.scan__overlay') as HTMLElement;
+    const overlay = fixture.nativeElement.querySelector('.busy__overlay') as HTMLElement;
     expect(overlay.textContent).toContain('Reading the photo');
   });
 
@@ -330,7 +330,7 @@ describe('PuzzleNewComponent scan', () => {
     // change-detection pass ran) when `scan` is called.
     let overlayAtScanCall: boolean | null = null;
     scanner.outcome = () => {
-      overlayAtScanCall = fixture.nativeElement.querySelector('.scan__overlay') !== null;
+      overlayAtScanCall = fixture.nativeElement.querySelector('.busy__overlay') !== null;
       return Promise.resolve({
         grid: GRID,
         clues: 3,
@@ -372,8 +372,8 @@ describe('PuzzleNewComponent scan', () => {
     expect(fixture.componentInstance.message).toBe('No sudoku grid was found in the photo.');
     expect(fixture.componentInstance.puzzle).toBe(before);
     expect(fixture.componentInstance.scanning).toBe(false);
-    expect(fixture.nativeElement.querySelector('.scan__overlay')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.busy__overlay')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.busy__message')?.textContent).toContain(
       'No sudoku grid was found in the photo.',
     );
   });
@@ -492,7 +492,7 @@ describe('PuzzleNewComponent play gating', () => {
     expect(fixture.componentInstance.message).toBe(
       '2 conflicting clue(s) — resolve the highlighted cells to play.',
     );
-    expect(fixture.nativeElement.querySelector('.scan__message')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.busy__message')?.textContent).toContain(
       'conflicting',
     );
 
@@ -777,5 +777,161 @@ describe('PuzzleNewComponent difficulty', () => {
     expect(chip()).toBeNull();
     // the blank board is a too-few board: the note takes the row
     expect(note()?.textContent).toBe('A valid puzzle needs at least 17 clues — 0 placed.');
+  });
+});
+
+describe('PuzzleNewComponent generate', () => {
+  let scanner: StubScanner;
+  let processor: StubProcessor;
+  let fixture: ComponentFixture<PuzzleNewComponent>;
+  // The generator is a pure module with its own spec (sudoku-generator.spec.ts);
+  // here its dig-and-rate loop is stubbed through the PUZZLE_GENERATOR token so
+  // the view specs steer the outcome deterministically (the test bundle inlines
+  // source modules, so `vi.mock` cannot reach them — a provided token can).
+  let generatePuzzle: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    scanner = new StubScanner();
+    processor = new StubProcessor();
+    generatePuzzle = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [PuzzleNewComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SudokuScanner, useValue: scanner },
+        { provide: PhotoProcessor, useValue: processor },
+        { provide: PUZZLE_GENERATOR, useValue: generatePuzzle },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PuzzleNewComponent);
+    fixture.detectChanges();
+  });
+
+  function wandButton(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('app-generate-control button') as HTMLButtonElement;
+  }
+
+  /** Presses the wand and waits for the difficulty row to swap in the picker. */
+  async function openPicker() {
+    wandButton().click();
+    await settle(fixture);
+  }
+
+  function picker(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.generate-picker');
+  }
+
+  /** The picker's tier button wearing `label`, or undefined. */
+  function tierOption(label: string): HTMLButtonElement | undefined {
+    const options = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.generate-picker__option',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    return options.find((option) => option.textContent?.trim() === label);
+  }
+
+  /** Presses a tier option and waits for the generation to land. */
+  async function pickTier(label: string) {
+    tierOption(label)!.click();
+    await settle(fixture);
+    await settle(fixture);
+  }
+
+  it('the wand opens the tier picker in the difficulty row', async () => {
+    expect(picker()).toBeNull();
+
+    await openPicker();
+
+    // the four generatable tiers, in the guide's own scale order — 'Beyond
+    // Expert' is a verdict about the technique set, not a target
+    const labels = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.generate-picker__option',
+      ) as NodeListOf<HTMLButtonElement>,
+    ).map((option) => option.textContent?.trim());
+    expect(labels).toEqual(['Beginner', 'Intermediate', 'Advanced', 'Expert']);
+    // every option wears its tier's colours (the shared chip class)
+    expect(tierOption('Expert')!.getAttribute('data-tier')).toBe('Expert');
+  });
+
+  it('pressing the wand again closes the picker', async () => {
+    await openPicker();
+    expect(picker()).not.toBeNull();
+
+    wandButton().click();
+    await settle(fixture);
+
+    expect(picker()).toBeNull();
+  });
+
+  it('generates: replaces the board with the clues as readonly givens and rates it', async () => {
+    generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Beginner', exact: true });
+
+    await openPicker();
+    await pickTier('Beginner');
+
+    expect(generatePuzzle).toHaveBeenCalledWith({ tier: 'Beginner' });
+    // the picker closes and the busy overlay is gone
+    expect(picker()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.busy__overlay')).toBeNull();
+    // the grid landed as readonly givens — the same shape a scan's clues get
+    const clues = SAMPLE_1.flat().filter((digit) => digit > 0).length;
+    expect(fixture.componentInstance.puzzle.flat().filter((cell) => cell.readonly)).toHaveLength(
+      clues,
+    );
+    // the assessment ran on the new board: sample-1 rates Beginner, and a
+    // unique puzzle leaves the note slot silent
+    expect(fixture.componentInstance.tier).toBe('Beginner');
+    expect(fixture.nativeElement.querySelector('.difficulty-chip')?.textContent).toBe('Beginner');
+    expect(fixture.componentInstance.message).toBeNull();
+  });
+
+  it('puts the busy overlay on screen before the generation starts', async () => {
+    // gotcha 9 again: digging blocks the main thread, so the overlay must be
+    // painted *before* `generatePuzzle` runs — the mock checks the DOM at that
+    // exact moment, and the spinner says what the board is doing
+    let overlayAtGenerate: boolean | null = null;
+    let overlayText: string | null = null;
+    generatePuzzle.mockImplementation(() => {
+      overlayAtGenerate = fixture.nativeElement.querySelector('.busy__overlay') !== null;
+      overlayText = fixture.nativeElement.querySelector('.busy__text')?.textContent ?? null;
+      return { grid: SAMPLE_1, tier: 'Beginner', exact: true };
+    });
+
+    await openPicker();
+    await pickTier('Beginner');
+
+    expect(overlayAtGenerate).toBe(true);
+    expect(overlayText).toContain('Generating');
+  });
+
+  it('toasts the closest tier when the exact one was out of reach', async () => {
+    generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Advanced', exact: false });
+
+    await openPicker();
+    await pickTier('Expert');
+
+    // the closest puzzle still lands on the board — the toast explains the miss
+    expect(fixture.componentInstance.message).toBe(
+      'No exact Expert puzzle found — the closest was Advanced.',
+    );
+    expect(fixture.componentInstance.puzzle.flat().some((cell) => cell.readonly)).toBe(true);
+  });
+
+  it('toasts and keeps the board when the generator gives up', async () => {
+    generatePuzzle.mockReturnValue(null);
+
+    await openPicker();
+    await pickTier('Expert');
+
+    expect(fixture.componentInstance.message).toBe(
+      'Could not generate a puzzle — please try again.',
+    );
+    // the untouched board keeps its row: a blank board is a too-few board
+    expect(fixture.nativeElement.querySelector('.difficulty__note')?.textContent).toBe(
+      'A valid puzzle needs at least 17 clues — 0 placed.',
+    );
   });
 });

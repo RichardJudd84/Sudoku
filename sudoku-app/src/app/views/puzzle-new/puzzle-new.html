@@ -1,12 +1,27 @@
 <div class="controls__container">
   <app-sudoku-contols>
     <app-scan-control (click)="pickPhoto()" />
+    <app-generate-control (click)="toggleGeneratePicker()" />
     <app-reset-control (click)="clearPuzzle()" />
     <app-play-control (click)="play()" />
   </app-sudoku-contols>
 </div>
 <div class="difficulty__container" aria-live="polite">
-  @if (tier) {
+  @if (generatePickerOpen) {
+    <span class="difficulty__label">Difficulty</span>
+    <div class="generate-picker" role="group" aria-label="Difficulty to generate">
+      @for (tier of generatableTiers; track tier) {
+        <button
+          type="button"
+          class="difficulty-chip generate-picker__option"
+          [attr.data-tier]="tier"
+          (click)="generate(tier)"
+        >
+          {{ tier }}
+        </button>
+      }
+    </div>
+  } @else if (tier) {
     <span class="difficulty__label">Difficulty</span>
     <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
   } @else if (note) {
@@ -20,15 +35,15 @@
     [validate]="true"
     (edited)="updateAssessment()"
   >
-    @if (scanning) {
-      <div class="scan__overlay">
-        <span class="scan__spinner" aria-hidden="true"></span>
-        <span class="scan__busy">Reading the photo&hellip;</span>
+    @if (scanning || generating) {
+      <div class="busy__overlay">
+        <span class="busy__spinner" aria-hidden="true"></span>
+        <span class="busy__text">{{ scanning ? 'Reading the photo…' : 'Generating…' }}</span>
       </div>
     }
   </app-sudoku-board>
   @if (message) {
-    <div class="scan__message" role="status" title="click to dismiss" (click)="message = null">
+    <div class="busy__message" role="status" title="click to dismiss" (click)="message = null">
       {{ message }}
     </div>
   }

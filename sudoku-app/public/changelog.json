@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-29",
+    "title": "Puzzle generator",
+    "notes": [
+      "A new wand button on the new-puzzle screen builds a fresh puzzle at the difficulty you pick — Beginner through Expert.",
+      "Generated puzzles always have exactly one solution; if the exact difficulty can't be reached, you get the closest one and a note saying so."
+    ]
+  },
+  {
+    "date": "2026-12-29",
     "title": "Beyond Expert",
     "notes": [
       "Valid puzzles that can't be finished with the techniques in the strategy guide now rate as Beyond Expert — harder than Expert.",

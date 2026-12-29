@@ -1,4 +1,11 @@
-import { ChangeDetectorRef, Component, ElementRef, inject, ViewChild } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  inject,
+  InjectionToken,
+  ViewChild,
+} from '@angular/core';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
 import {
   SudokuScanner,
@@ -8,16 +15,31 @@ import {
   checkCandidatesFor,
 } from '../../core/services/sudoku-scanner';
 import { assessPuzzle, MIN_CLUES, PuzzleAssessment } from '../../core/services/sudoku-validity';
+import {
+  GenerateOptions,
+  GENERATABLE_TIERS,
+  GeneratedPuzzle,
+  generatePuzzle,
+} from '../../core/services/sudoku-generator';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { BoardTier } from '../../sudoku/models/strategy';
+import { BoardTier, StrategyTier } from '../../sudoku/models/strategy';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
 import { SudokuBuilder } from '../../core/services/sudoku-builder';
 import { PlayControlComponent } from '../../sudoku/sudoku-contols-component/controls/play-control';
 import { ResetControlComponent } from '../../sudoku/sudoku-contols-component/controls/reset-control';
 import { ScanControlComponent } from '../../sudoku/sudoku-contols-component/controls/scan-control';
+import { GenerateControlComponent } from '../../sudoku/sudoku-contols-component/controls/generate-control';
 import { PhotoReviewComponent } from './photo-review/photo-review';
 import { Router } from '@angular/router';
+
+/** The generator the view calls — a seam for the specs, which stub the dig
+ *  loop (the real one runs the solution counter up to ~120 times, and the
+ *  test bundle inlines source modules, so `vi.mock` cannot reach them; a
+ *  provided token can). The default is the pure {@link generatePuzzle}. */
+export const PUZZLE_GENERATOR = new InjectionToken<
+  (options: GenerateOptions) => GeneratedPuzzle | null
+>('PUZZLE_GENERATOR', { factory: () => generatePuzzle });
 
 @Component({
   selector: 'app-puzzle-load',
@@ -27,6 +49,7 @@ import { Router } from '@angular/router';
     ResetControlComponent,
     PlayControlComponent,
     ScanControlComponent,
+    GenerateControlComponent,
     PhotoReviewComponent,
   ],
   templateUrl: './puzzle-new.html',
@@ -52,11 +75,25 @@ export class PuzzleNewComponent {
   note: { text: string; problem: boolean } | null = null;
   /** The picked photo waiting in the review overlay, if any. */
   reviewFile: File | null = null;
+  /** The Generate control's tier picker: when open, the difficulty row offers
+   *  the four generatable tiers as chip-shaped buttons instead of the rating
+   *  or the validity note (the row keeps its height, so the board never
+   *  resizes). */
+  generatePickerOpen = false;
+  /** True while a puzzle is being generated: the busy overlay covers the
+   *  board (the generation blocks the main thread — see `generate`). */
+  generating = false;
+  /** The tiers the picker offers — the guide's own scale order. */
+  readonly generatableTiers = GENERATABLE_TIERS;
 
   // the scan resolves on a promise chain that is not tracked by the zone (the
   // lazy `import()` of the recognizer is not zone-patched), so the busy overlay
   // and the summary are pushed to change detection by hand.
   private readonly cdr = inject(ChangeDetectorRef);
+
+  // the generator function, behind a token so the specs can stub the dig loop
+  // (see PUZZLE_GENERATOR); defaults to the pure `generatePuzzle`
+  private readonly generator = inject(PUZZLE_GENERATOR);
 
   @ViewChild('photo') private readonly photoInput!: ElementRef<HTMLInputElement>;
 
@@ -73,6 +110,71 @@ export class PuzzleNewComponent {
   protected clearPuzzle() {
     this.puzzle = this.builder.getNewPuzzle();
     this.updateAssessment();
+  }
+
+  /** Opens or closes the tier picker in the difficulty row. Neither the scan
+   *  nor a generation in flight may open it — the row belongs to the busy
+   *  state until it settles. */
+  protected toggleGeneratePicker() {
+    if (this.scanning || this.generating) return;
+    this.generatePickerOpen = !this.generatePickerOpen;
+  }
+
+  /** Generates a unique puzzle for `tier` and replaces the board with it as
+   *  readonly givens — the same landing a scan's clues get, and the same
+   *  downstream: the assessment re-runs on the new board (the puzzle is unique
+   *  by construction, so the tier chip speaks and Play saves it with its
+   *  rating). When the generator could not reach the exact tier within its
+   *  attempt budget, the closest puzzle still lands on the board and the toast
+   *  says what happened.
+   *
+   * The busy overlay paints **before** the generation starts: digging runs
+   * the solution counter up to ~120 times on the main thread, and a run that
+   * finishes between two paints would never show its spinner — the same trap
+   * the scan hits, and the same fix (gotcha 9). `markForCheck` in the finally
+   * is required for the same zoneless reason as in `reviewed`.
+   */
+  protected async generate(tier: StrategyTier) {
+    if (this.scanning || this.generating) return;
+    this.generatePickerOpen = false;
+    this.generating = true;
+    this.message = null;
+    this.tier = null; // the board is about to be replaced: blank the row
+    this.note = null;
+    this.cdr.detectChanges();
+    await nextPaint();
+    try {
+      const result = this.generator({ tier });
+      if (result === null) {
+        this.message = 'Could not generate a puzzle — please try again.';
+      } else {
+        this.puzzle = this.buildGeneratedPuzzle(result.grid);
+        if (!result.exact) {
+          this.message = `No exact ${tier} puzzle found — the closest was ${result.tier}.`;
+        }
+      }
+    } finally {
+      this.generating = false;
+      // assess whichever board is now on screen: the generated puzzle rates
+      // (unique by construction), or the untouched board keeps its row
+      this.updateAssessment();
+      this.cdr.markForCheck();
+    }
+  }
+
+  /** A fresh grid whose generated clues are readonly givens. No flags: the
+   *  generator proves uniqueness, so there is nothing for the user to check. */
+  private buildGeneratedPuzzle(grid: number[][]): SudokuPuzzle {
+    const puzzle = this.builder.getNewPuzzle();
+    for (let row = 0; row < 9; row++) {
+      for (let col = 0; col < 9; col++) {
+        const digit = grid[row][col];
+        if (digit > 0) {
+          puzzle[row][col] = this.builder.getNewCell(String(digit) as CellValue);
+        }
+      }
+    }
+    return puzzle;
   }
 
   /** Re-assesses the board after a change: validity first (conflicts, the
