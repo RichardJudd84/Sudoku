@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Location } from '@angular/common';
+import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
+import { faXmark } from '@fortawesome/free-solid-svg-icons';
+import { StrategiesOverlay } from '../../core/services/strategies-overlay';
 import { Strategy, StrategiesData } from '../../sudoku/models/strategy';
 import strategiesJson from '../../sudoku/data/strategies.json';
 
@@ -19,6 +19,12 @@ interface FamilySection {
  * description, and the cited references. Content comes from
  * `sudoku/data/strategies.json`; the sources section at the bottom carries the
  * full citations and license notes.
+ *
+ * Not a route: the app shell renders it as a full-screen overlay while
+ * `StrategiesOverlay.visible` (same pattern as the photo-review overlay), so
+ * opening it never navigates away from — and never destroys — the view
+ * underneath. The overlay host scrolls; the guide itself lays out in a
+ * comfortable reading column.
  */
 @Component({
   selector: 'app-strategy-guide',
@@ -53,13 +59,17 @@ export class StrategyGuideComponent {
   /** About-this-guide blurb (the data file's own note on sourcing). */
   readonly about = this.data.about;
 
-  faArrowLeft = faArrowLeft;
+  faXmark = faXmark;
 
-  private readonly location = inject(Location);
+  private readonly strategies = inject(StrategiesOverlay);
 
-  /** Returns through browser history; a deep link into the guide has no
-   *  in-app history to return through, so the button does nothing there. */
-  goBack(): void {
-    this.location.back();
+  @HostListener('document:keydown.escape')
+  protected escapePressed(): void {
+    this.close();
+  }
+
+  /** Closes the overlay (Escape does the same). */
+  close(): void {
+    this.strategies.close();
   }
 }

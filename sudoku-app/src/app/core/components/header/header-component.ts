@@ -1,23 +1,20 @@
-import { Component, OnInit } from '@angular/core';
-import {
-  ActivatedRoute,
-  Router,
-  NavigationEnd,
-  RouterLink,
-  RouterLinkActive,
-} from '@angular/router';
+import { Component, OnInit, inject } from '@angular/core';
+import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faBookOpen } from '@fortawesome/free-solid-svg-icons';
+import { StrategiesOverlay } from '../../services/strategies-overlay';
 
 @Component({
   selector: 'header-component',
-  imports: [RouterLink, RouterLinkActive, FontAwesomeModule],
+  imports: [FontAwesomeModule],
   templateUrl: './header-component.html',
   styleUrl: './header-component.scss',
 })
 export class HeaderComponent implements OnInit {
   faBookOpen = faBookOpen;
+
+  protected readonly strategies = inject(StrategiesOverlay);
 
   protected title = '';
 

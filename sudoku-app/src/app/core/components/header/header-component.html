@@ -1,10 +1,11 @@
 <H1 class="title">{{ title }}</H1>
-<a
+<button
+  type="button"
   class="strategies-link"
-  routerLink="/strategies"
-  routerLinkActive="strategies-link--active"
+  [class.strategies-link--active]="strategies.visible()"
+  (click)="strategies.toggle()"
   aria-label="Solving strategies"
   title="Solving strategies"
 >
   <fa-icon [icon]="faBookOpen" />
-</a>
+</button>

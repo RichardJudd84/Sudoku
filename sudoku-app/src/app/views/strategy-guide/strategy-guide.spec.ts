@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { Location } from '@angular/common';
 
 import { StrategyGuideComponent } from './strategy-guide';
+import { StrategiesOverlay } from '../../core/services/strategies-overlay';
 import { StrategiesData } from '../../sudoku/models/strategy';
 import strategiesJson from '../../sudoku/data/strategies.json';
 
@@ -87,16 +87,20 @@ describe('StrategyGuideComponent', () => {
     });
   });
 
-  it('returns through browser history from the back button', () => {
+  it('closes the overlay from the close button and on Escape', () => {
+    const overlay = TestBed.inject(StrategiesOverlay);
     const fixture = TestBed.createComponent(StrategyGuideComponent);
     fixture.detectChanges();
-    const back = vi.spyOn(TestBed.inject(Location), 'back');
 
+    overlay.open();
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.guide__back')
+      .querySelector<HTMLButtonElement>('.guide__close')
       ?.click();
+    expect(overlay.visible()).toBe(false);
 
-    expect(back).toHaveBeenCalled();
+    overlay.open();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(overlay.visible()).toBe(false);
   });
 
   it('pins the shape of the strategies data file', () => {

@@ -4,4 +4,7 @@
 <main>
   <router-outlet />
 </main>
+@if (strategies.visible()) {
+  <app-strategy-guide />
+}
 <app-update-prompt />

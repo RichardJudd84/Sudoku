@@ -33,17 +33,23 @@ describe('App', () => {
     );
   });
 
-  it('navigates to the strategies guide from the header link', async () => {
+  it('opens and closes the strategies overlay from the header button', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'header-component a[routerLink]',
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'header-component button.strategies-link',
     );
-    expect(link?.getAttribute('aria-label')).toBe('Solving strategies');
+    expect(button?.getAttribute('aria-label')).toBe('Solving strategies');
 
-    link?.click();
+    button?.click();
     await settle(fixture);
 
-    expect(TestBed.inject(Router).url).toBe('/strategies');
+    expect(fixture.nativeElement.querySelector('app-strategy-guide')).toBeTruthy();
+    expect(button?.className).toContain('strategies-link--active');
+
+    button?.click();
+    await settle(fixture);
+
+    expect(fixture.nativeElement.querySelector('app-strategy-guide')).toBeNull();
   });
 });

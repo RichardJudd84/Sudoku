@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-29",
+    "title": "Strategies without losing your place",
+    "notes": [
+      "The strategies guide now opens as an overlay on top of whatever you're doing, instead of a separate page.",
+      "That means opening it no longer clears a puzzle you're partway through entering — your board is right there when you close the guide."
+    ]
+  },
+  {
+    "date": "2026-12-29",
     "title": "Puzzle difficulty",
     "notes": [
       "Every puzzle now shows its difficulty — from Beginner to Expert — above the board, whether you typed the clues or scanned them.",

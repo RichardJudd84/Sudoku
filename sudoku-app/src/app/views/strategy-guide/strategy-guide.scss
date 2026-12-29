@@ -1,9 +1,16 @@
 :host {
-  display: block;
+  /* The full-screen overlay: fixed over the whole viewport, scrolling itself
+     (the guide is long content), opaque so the view underneath never shows
+     through. Sits above the page and the photo-review overlay (z-index 40)
+     but below the update modal (z-index 50). */
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  background-color: white;
 }
 
-/* The page is long content: `main` scrolls it, so the guide just lays out in
-   a comfortable reading column. */
+/* A comfortable reading column, centred in the overlay. */
 .guide {
   max-width: 760px;
   margin: 0 auto;
@@ -16,7 +23,7 @@
   gap: 8px;
 }
 
-.guide__back {
+.guide__close {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -32,7 +39,7 @@
   cursor: pointer;
 }
 
-.guide__back:hover {
+.guide__close:hover {
   background-color: #eeeeee;
 }
 
