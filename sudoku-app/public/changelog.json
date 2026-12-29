@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-29",
+    "title": "Valid puzzles only",
+    "notes": [
+      "Puzzles you build are now checked as you enter clues: a valid puzzle needs at least 17 clues and exactly one solution.",
+      "The row above the board tells you where your puzzle stands, and Play waits until it's a real puzzle — one solution, no contradictions."
+    ]
+  },
+  {
+    "date": "2026-12-29",
     "title": "Strategies without losing your place",
     "notes": [
       "The strategies guide now opens as an overlay on top of whatever you're doing, instead of a separate page.",

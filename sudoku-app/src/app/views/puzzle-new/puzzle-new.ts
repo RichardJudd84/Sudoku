@@ -7,8 +7,7 @@ import {
   needsUserCheck,
   checkCandidatesFor,
 } from '../../core/services/sudoku-scanner';
-import { SudokuValidator } from '../../core/services/sudoku-validator';
-import { rateTier } from '../../core/services/sudoku-difficulty';
+import { assessPuzzle, MIN_CLUES, PuzzleAssessment } from '../../core/services/sudoku-validity';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { StrategyTier } from '../../sudoku/models/strategy';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
@@ -39,10 +38,19 @@ export class PuzzleNewComponent {
   message: string | null = null;
   /** The puzzle's difficulty tier, rated live from the clue set: the tier of the
    *  hardest technique the technique-set solver needs. `null` — nothing shown —
-   *  while the board conflicts or the technique set cannot finish it (a stuck
-   *  rating would be a misleading lower bound). Recomputed on every placed-value
-   *  edit, scan, and reset; stored on the puzzle when Play is pressed. */
+   *  unless the board is a uniquely-solvable puzzle the technique set can
+   *  finish (a stuck or ambiguous rating would be a misleading lower bound).
+   *  Recomputed on every placed-value edit, scan, and reset; stored on the
+   *  puzzle when Play is pressed. */
   tier: StrategyTier | null = null;
+  /** The validity note shown in the difficulty row when the board is not (yet)
+   *  a valid puzzle: why it can't be played, and what to do about it. `null`
+   *  when the row has nothing to say — a conflicting board (the cells are
+   *  marked live on the board itself), or a unique puzzle (the tier chip
+   *  speaks, or the row stays blank when there is no tier to rate). `problem`
+   *  marks the notes that describe a defective board (more than one solution,
+   *  no solution) rather than a work-in-progress one (too few clues). */
+  note: { text: string; problem: boolean } | null = null;
   /** The picked photo waiting in the review overlay, if any. */
   reviewFile: File | null = null;
 
@@ -57,39 +65,75 @@ export class PuzzleNewComponent {
     private readonly dataProvider: SudokuDataProvider,
     private readonly builder: SudokuBuilder,
     private readonly scanner: SudokuScanner,
-    private readonly validator: SudokuValidator,
     private readonly router: Router,
   ) {
     this.puzzle = this.builder.getNewPuzzle();
+    this.updateAssessment();
   }
 
   protected clearPuzzle() {
     this.puzzle = this.builder.getNewPuzzle();
-    this.updateDifficulty();
+    this.updateAssessment();
   }
 
-  /** Re-rates the board's difficulty after a change: a conflicting board is not
-   *  rated (the same gate Play uses), and so is only a board the technique set
-   *  can finish (`rateTier` returns null for a stuck or already-solved board).
-   *  Cheap enough to run on every placed-value edit (measured: ~21ms worst case,
-   *  typically well under 1ms) that no debounce or button is needed. */
-  protected updateDifficulty() {
-    const conflicting = this.validator.findConflicts(this.puzzle).size > 0;
-    this.tier = conflicting ? null : rateTier(this.puzzle);
+  /** Re-assesses the board after a change: validity first (conflicts, the
+   *  17-clue minimum, the solution count), then the difficulty tier — which is
+   *  only rated for a uniquely-solvable board the technique set can finish
+   *  (`assessPuzzle` returns `null` otherwise). Both feed the row above the
+   *  board: the tier chip when there is a tier, the validity note when the
+   *  board is not (yet) a valid puzzle. Cheap enough to run on every
+   *  placed-value edit — the bounded solution count (it stops at two) and the
+   *  technique solver (~21ms worst case, typically well under 1ms) are the
+   *  same cost class — so no debounce or button is needed. */
+  protected updateAssessment() {
+    const assessment = assessPuzzle(this.puzzle);
+    this.tier = assessment.tier;
+    this.note = this.noteFor(assessment);
   }
 
-  /** Saves and moves to the solve view — but only for a consistent puzzle:
-   *  conflicting clues (a digit repeated in a row, column, or box) block the
-   *  way, and the message points at the highlighted cells. The board already
-   *  marks them live (`validate` is on for this view), so the toast is the
+  /** The row's note for a board that is not (yet) a valid puzzle, or `null`
+   *  when the row has nothing to say (see {@link note}). Shared with `play()`,
+   *  so the toast that blocks a press says exactly what the row already shows. */
+  private noteFor(assessment: PuzzleAssessment): { text: string; problem: boolean } | null {
+    switch (assessment.status) {
+      case 'conflicting':
+        // the board marks the cells live; the row stays out of the way
+        return null;
+      case 'too-few':
+        return {
+          text: `A valid puzzle needs at least ${MIN_CLUES} clues — ${assessment.clues} placed.`,
+          problem: false,
+        };
+      case 'ambiguous':
+        return {
+          text: 'More than one solution — the clues do not pin the puzzle down.',
+          problem: true,
+        };
+      case 'no-solution':
+        return { text: 'No solution exists for these clues.', problem: true };
+      case 'unique':
+        return null; // the tier chip speaks, or the row stays blank when unrated
+    }
+  }
+
+  /** Saves and moves to the solve view — but only for a valid puzzle: a board
+   *  that conflicts, has too few clues, more than one solution, or no solution
+   *  at all blocks the way, with the row's note as the message (the conflicting
+   *  case keeps its own, pointing at the highlighted cells). The board already
+   *  marks conflicts live (`validate` is on for this view), so the toast is the
    *  explanation, not the first notice. */
   protected play() {
-    const conflicts = this.validator.findConflicts(this.puzzle);
-    if (conflicts.size > 0) {
-      this.message = `${conflicts.size} conflicting clue(s) — resolve the highlighted cells to play.`;
+    const assessment = assessPuzzle(this.puzzle);
+    if (assessment.status === 'conflicting') {
+      this.message = `${assessment.conflicts} conflicting clue(s) — resolve the highlighted cells to play.`;
       return;
     }
-    this.dataProvider.savePuzzle(this.puzzle, this.tier ?? undefined);
+    const note = this.noteFor(assessment);
+    if (note) {
+      this.message = note.text;
+      return;
+    }
+    this.dataProvider.savePuzzle(this.puzzle, assessment.tier ?? undefined);
     this.router.navigate(['play']);
   }
 
@@ -137,7 +181,8 @@ export class PuzzleNewComponent {
     this.reviewFile = null;
     this.scanning = true;
     this.message = null;
-    this.tier = null; // the board is about to be replaced: blank the rating
+    this.tier = null; // the board is about to be replaced: blank the row
+    this.note = null;
     this.cdr.detectChanges();
     await nextPaint();
     try {
@@ -148,9 +193,9 @@ export class PuzzleNewComponent {
       this.message = error instanceof ScanFailure ? error.message : 'The photo could not be read.';
     } finally {
       this.scanning = false;
-      // rate whichever board is now on screen: the scan's clues on success, the
-      // untouched board on failure (its previous tier comes back)
-      this.updateDifficulty();
+      // assess whichever board is now on screen: the scan's clues on success,
+      // the untouched board on failure (its previous tier comes back)
+      this.updateAssessment();
       this.cdr.markForCheck();
     }
   }

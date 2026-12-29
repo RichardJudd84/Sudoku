@@ -37,6 +37,57 @@ const SAMPLE_1: number[][] = [
   [0, 3, 0, 0, 0, 7, 6, 0, 0],
 ];
 
+/** A valid completed grid (the cyclic pattern), for the unique-but-unrated
+ *  case — the same fixture the solver specs use. */
+function fullGrid(): number[][] {
+  const grid: number[][] = [];
+  for (let r = 0; r < 9; r++) {
+    const row: number[] = [];
+    for (let c = 0; c < 9; c++) {
+      row.push(((3 * (r % 3) + Math.floor(r / 3) + c) % 9) + 1);
+    }
+    grid.push(row);
+  }
+  return grid;
+}
+
+/** 18 clues with more than one solution: row 0 and a three-step cyclic shift
+ *  of it in row 3 are fully filled (consistent — the shift keeps every column
+ *  distinct), and the rest is empty. In any completion, rows 1 and 2 differ
+ *  somewhere (a column cannot hold the same digit twice), and exchanging them
+ *  keeps every row, column, and box valid — so there are always at least two
+ *  solutions. (Same fixture the solution-counter and validity specs pin.) */
+const AMBIGUOUS: number[][] = [
+  [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [4, 5, 6, 7, 8, 9, 1, 2, 3],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+];
+
+/** 17 clues with no solution — consistent (no digit repeats in a row, column,
+ *  or box) yet unsolvable: row 0 holds 1–8 but leaves (0,3) empty, while
+ *  (1,4) and (3,3) each hold a 9. The empty cell's row covers 1–8, its column
+ *  covers 9, so all nine digits are spoken for and nothing can ever go in
+ *  (0,3). The seven extra clues in the bottom-right box only bring the count
+ *  to the 17-clue minimum for a unique puzzle; they cannot rescue (0,3).
+ *  (Same fixture the solution-counter and validity specs pin.) */
+const NO_SOLUTION: number[][] = [
+  [1, 2, 3, 0, 4, 5, 6, 7, 8],
+  [0, 0, 0, 0, 9, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 9, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 1, 2, 3],
+  [0, 0, 0, 0, 0, 0, 4, 5, 6],
+  [0, 0, 0, 0, 0, 0, 7, 0, 0],
+];
+
 /** Builds the stub's 81 per-cell recognitions (row-major, as the real
  *  recognizer returns them) for `grid`. Cells read as confident unless listed:
  *  `weak` entries give the cell's score/margin — a weak read, under the app's
@@ -383,18 +434,29 @@ describe('PuzzleNewComponent play gating', () => {
     fixture.detectChanges();
   }
 
-  it('plays a consistent puzzle', () => {
-    const puzzle = fixture.componentInstance.puzzle;
-    typeDigit(0, 0, '5');
-    typeDigit(0, 4, '3');
+  /** Scans `grid` through the stub and waits for the board to land. */
+  async function scan(grid: number[][]) {
+    scanner.outcome = () =>
+      Promise.resolve({
+        grid,
+        clues: grid.flat().filter((d) => d > 0).length,
+        unrecognized: 0,
+        recognitions: recognitionsFor({}, [], grid),
+      });
+    await openReview(fixture);
+    confirmReview(fixture);
+    await settle(fixture);
+  }
+
+  it('plays a unique puzzle and carries its tier', async () => {
+    // sample-1: a real published puzzle — exactly one solution, so Play lets
+    // it through and the rated tier rides along in the save
+    await scan(SAMPLE_1);
 
     pressPlay();
 
-    // the tier rides along: two stray clues are a stuck board, so nothing is
-    // rated and `undefined` is saved (the envelope drops it)
-    expect(savePuzzle).toHaveBeenCalledWith(puzzle, undefined);
+    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Beginner');
     expect(router.navigate).toHaveBeenCalledWith(['play']);
-    expect(fixture.componentInstance.message).toBeNull();
   });
 
   it('blocks play while entered clues conflict, and lets the resolved puzzle through', () => {
@@ -418,15 +480,25 @@ describe('PuzzleNewComponent play gating', () => {
       'conflicting',
     );
 
-    // the user clears the second clue by pressing its own digit (a PUZZLE-mode
-    // toggle): the cell emits its edit, the board revalidates, the marks clear
-    const secondCell = fixture.debugElement
-      .queryAll(By.directive(SudokuCellComponent))[1]
-      .query(By.css('button')).nativeElement as HTMLButtonElement;
-    secondCell.dispatchEvent(new KeyboardEvent('keydown', { key: '5' }));
-    fixture.detectChanges();
+    // the user clears the pair by pressing each cell's own digit again (a
+    // PUZZLE-mode toggle), then finishes sample-1 around them: every edit
+    // re-assesses the board, and the unique, rated puzzle is let through
+    for (const col of [0, 1]) {
+      const cell = fixture.debugElement
+        .queryAll(By.directive(SudokuCellComponent))
+        [col].query(By.css('button')).nativeElement as HTMLButtonElement;
+      cell.dispatchEvent(new KeyboardEvent('keydown', { key: '5' }));
+      fixture.detectChanges();
+    }
+    for (let row = 0; row < 9; row++) {
+      for (let col = 0; col < 9; col++) {
+        const digit = SAMPLE_1[row][col];
+        if (digit > 0) typeDigit(row, col, String(digit));
+      }
+    }
 
-    expect(puzzle[0][1].value).toBeNull();
+    expect(puzzle[0][0].value).toBe('1');
+    expect(puzzle[0][1].value).toBe('8');
     expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(0);
 
     pressPlay();
@@ -474,6 +546,7 @@ describe('PuzzleNewComponent difficulty', () => {
   let scanner: StubScanner;
   let processor: StubProcessor;
   let fixture: ComponentFixture<PuzzleNewComponent>;
+  let router: Router;
   let savePuzzle: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -490,7 +563,7 @@ describe('PuzzleNewComponent difficulty', () => {
       ],
     }).compileComponents();
 
-    const router = TestBed.inject(Router);
+    router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(PuzzleNewComponent);
@@ -522,16 +595,28 @@ describe('PuzzleNewComponent difficulty', () => {
     await settle(fixture);
   }
 
+  /** Presses the view's Play control. */
+  function pressPlay() {
+    (fixture.nativeElement.querySelector('app-play-control button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
   function chip(): HTMLElement | null {
     return fixture.nativeElement.querySelector('.difficulty-chip');
   }
 
-  it('shows no tier for the blank board — there is nothing to rate yet', () => {
+  function note(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.difficulty__note');
+  }
+
+  it('shows the clue minimum for the blank board — there is nothing to rate yet', () => {
     expect(fixture.componentInstance.tier).toBeNull();
     expect(chip()).toBeNull();
     // the row itself is always there: the board never resizes when a rating
-    // appears or disappears
+    // appears or disappears — and a blank board is a too-few board, so the
+    // note (not silence) occupies the row
     expect(fixture.nativeElement.querySelector('.difficulty__container')).not.toBeNull();
+    expect(note()?.textContent).toBe('A valid puzzle needs at least 17 clues — 0 placed.');
   });
 
   it('rates a scanned puzzle and shows its tier above the board', async () => {
@@ -543,12 +628,14 @@ describe('PuzzleNewComponent difficulty', () => {
     expect(fixture.nativeElement.querySelector('.difficulty__label')?.textContent).toContain(
       'Difficulty',
     );
+    // a valid puzzle says nothing in the note slot — the chip speaks
+    expect(note()).toBeNull();
   });
 
   it('re-rates on every placed-value edit, so a typed puzzle earns its tier', () => {
-    // typing sample-1's clues one by one: each keystroke re-rates the board
+    // typing sample-1's clues one by one: each keystroke re-assesses the board
     // (the cell's edit reaches the view through the board's `edited` output),
-    // and the finished puzzle — solvable, rated 1.2 — shows its tier
+    // and the finished puzzle — unique, solvable, rated 1.2 — shows its tier
     for (let row = 0; row < 9; row++) {
       for (let col = 0; col < 9; col++) {
         const digit = SAMPLE_1[row][col];
@@ -558,6 +645,7 @@ describe('PuzzleNewComponent difficulty', () => {
 
     expect(fixture.componentInstance.tier).toBe('Beginner');
     expect(chip()?.textContent).toBe('Beginner');
+    expect(note()).toBeNull();
   });
 
   it('shows no tier while entered clues conflict', () => {
@@ -565,25 +653,80 @@ describe('PuzzleNewComponent difficulty', () => {
     typeDigit(0, 1, '5');
 
     // the conflict gate (the same one Play uses) outranks the rating: a
-    // conflicting board is never rated, however solvable it might become
+    // conflicting board is never rated, however solvable it might become —
+    // and the row stays blank, because the board's live marks already say it
     expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(2);
     expect(fixture.componentInstance.tier).toBeNull();
     expect(chip()).toBeNull();
+    expect(note()).toBeNull();
   });
 
-  it('shows no tier for a board the technique set cannot finish', () => {
-    // one clue: consistent, but stuck — a stuck rating would be a misleading
-    // lower bound, so nothing is shown rather than a number that under-sells
+  it('flags a too-few board, and blocks play until the minimum is met', () => {
     typeDigit(0, 0, '5');
+    typeDigit(0, 4, '3');
+    typeDigit(2, 2, '7');
+
+    // a work-in-progress note, not a defect: subdued, not conflict-red
+    expect(chip()).toBeNull();
+    expect(note()?.textContent).toBe('A valid puzzle needs at least 17 clues — 3 placed.');
+    expect(note()?.classList.contains('problem')).toBe(false);
+
+    pressPlay();
+
+    // the toast repeats the row's note verbatim
+    expect(savePuzzle).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.message).toBe(
+      'A valid puzzle needs at least 17 clues — 3 placed.',
+    );
+  });
+
+  it('flags a multi-solution board, and blocks play', async () => {
+    await scan(AMBIGUOUS);
+
+    expect(chip()).toBeNull();
+    expect(note()?.textContent).toBe(
+      'More than one solution — the clues do not pin the puzzle down.',
+    );
+    expect(note()?.classList.contains('problem')).toBe(true);
+
+    pressPlay();
+
+    expect(savePuzzle).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.message).toBe(
+      'More than one solution — the clues do not pin the puzzle down.',
+    );
+  });
+
+  it('flags a consistent-but-unsolvable board, and blocks play', async () => {
+    await scan(NO_SOLUTION);
+
+    expect(chip()).toBeNull();
+    expect(note()?.textContent).toBe('No solution exists for these clues.');
+    expect(note()?.classList.contains('problem')).toBe(true);
+
+    pressPlay();
+
+    expect(savePuzzle).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.message).toBe('No solution exists for these clues.');
+  });
+
+  it('shows no tier for a solved board — unique, but there is nothing to rate', async () => {
+    // a completed grid has exactly one completion — itself — but its solve
+    // trace is empty, so there is no difficulty to rate: no chip, no note
+    await scan(fullGrid());
 
     expect(fixture.componentInstance.tier).toBeNull();
     expect(chip()).toBeNull();
+    expect(note()).toBeNull();
   });
 
   it('saves the rated tier with the puzzle', async () => {
     await scan(SAMPLE_1);
 
-    (fixture.nativeElement.querySelector('app-play-control button') as HTMLButtonElement).click();
+    pressPlay();
 
     expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Beginner');
   });
@@ -597,5 +740,7 @@ describe('PuzzleNewComponent difficulty', () => {
 
     expect(fixture.componentInstance.tier).toBeNull();
     expect(chip()).toBeNull();
+    // the blank board is a too-few board: the note takes the row
+    expect(note()?.textContent).toBe('A valid puzzle needs at least 17 clues — 0 placed.');
   });
 });

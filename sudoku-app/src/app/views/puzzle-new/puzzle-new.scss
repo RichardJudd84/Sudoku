@@ -17,8 +17,9 @@
 }
 
 /* The difficulty row: a fixed-height slot above the board (so the board never
-   resizes when the rating appears or disappears), left-aligned with the board
-   square. The chip itself is the global `.difficulty-chip` (see styles.scss). */
+   resizes when the rating or the validity note appears or disappears),
+   left-aligned with the board square. The chip itself is the global
+   `.difficulty-chip` (see styles.scss). */
 .difficulty__container {
   flex: none;
   height: var(--difficultyHeight);
@@ -32,6 +33,19 @@
 .difficulty__label {
   font-size: 13px;
   color: #444444;
+}
+
+/* The validity note for a board that is not (yet) a valid puzzle: a subdued
+   grey while the board is simply work-in-progress (too few clues), the
+   global conflict crimson once the clues are defective (more than one
+   solution, or none at all). */
+.difficulty__note {
+  font-size: 13px;
+  color: #666666;
+}
+
+.difficulty__note.problem {
+  color: var(--conflictColor);
 }
 
 .board__container {

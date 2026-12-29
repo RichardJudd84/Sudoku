@@ -9,6 +9,8 @@
   @if (tier) {
     <span class="difficulty__label">Difficulty</span>
     <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
+  } @else if (note) {
+    <span class="difficulty__note" [class.problem]="note.problem">{{ note.text }}</span>
   }
 </div>
 <div class="board__container">
@@ -16,7 +18,7 @@
     [cells]="puzzle"
     [inputMode]="'PUZZLE'"
     [validate]="true"
-    (edited)="updateDifficulty()"
+    (edited)="updateAssessment()"
   >
     @if (scanning) {
       <div class="scan__overlay">
