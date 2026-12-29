@@ -9,7 +9,7 @@ import {
 } from '../../core/services/sudoku-scanner';
 import { assessPuzzle, MIN_CLUES, PuzzleAssessment } from '../../core/services/sudoku-validity';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { StrategyTier } from '../../sudoku/models/strategy';
+import { BoardTier } from '../../sudoku/models/strategy';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
 import { SudokuBuilder } from '../../core/services/sudoku-builder';
@@ -36,20 +36,20 @@ export class PuzzleNewComponent {
   puzzle: SudokuPuzzle;
   scanning = false;
   message: string | null = null;
-  /** The puzzle's difficulty tier, rated live from the clue set: the tier of the
-   *  hardest technique the technique-set solver needs. `null` — nothing shown —
-   *  unless the board is a uniquely-solvable puzzle the technique set can
-   *  finish (a stuck or ambiguous rating would be a misleading lower bound).
-   *  Recomputed on every placed-value edit, scan, and reset; stored on the
-   *  puzzle when Play is pressed. */
-  tier: StrategyTier | null = null;
-  /** The validity note shown in the difficulty row when the board is not (yet)
-   *  a valid puzzle: why it can't be played, and what to do about it. `null`
-   *  when the row has nothing to say — a conflicting board (the cells are
-   *  marked live on the board itself), or a unique puzzle (the tier chip
-   *  speaks, or the row stays blank when there is no tier to rate). `problem`
-   *  marks the notes that describe a defective board (more than one solution,
-   *  no solution) rather than a work-in-progress one (too few clues). */
+  /** The puzzle's difficulty rating, rated live from the clue set: the tier of
+   *  the hardest technique the technique-set solver needs, or `'Beyond
+   *  Expert'` for a uniquely-solvable puzzle the technique set cannot finish.
+   *  `null` — nothing shown — unless the board is a valid puzzle with work to
+   *  rate. Recomputed on every placed-value edit, scan, and reset; stored on
+   *  the puzzle when Play is pressed. */
+  tier: BoardTier | null = null;
+  /** The row's note: why the board is not (yet) a valid puzzle and what to do
+   *  about it, or — for a valid `'Beyond Expert'` board — the explanation that
+   *  goes with the chip. `null` when the row has nothing to say: a conflicting
+   *  board (the cells are marked live on the board itself), or a plain valid
+   *  puzzle (the chip speaks alone). `problem` marks the notes that describe a
+   *  defective board (more than one solution, no solution) rather than
+   *  work-in-progress or informational ones. */
   note: { text: string; problem: boolean } | null = null;
   /** The picked photo waiting in the review overlay, if any. */
   reviewFile: File | null = null;
@@ -77,23 +77,26 @@ export class PuzzleNewComponent {
   }
 
   /** Re-assesses the board after a change: validity first (conflicts, the
-   *  17-clue minimum, the solution count), then the difficulty tier — which is
-   *  only rated for a uniquely-solvable board the technique set can finish
-   *  (`assessPuzzle` returns `null` otherwise). Both feed the row above the
-   *  board: the tier chip when there is a tier, the validity note when the
-   *  board is not (yet) a valid puzzle. Cheap enough to run on every
-   *  placed-value edit — the bounded solution count (it stops at two) and the
-   *  technique solver (~21ms worst case, typically well under 1ms) are the
-   *  same cost class — so no debounce or button is needed. */
+   *  17-clue minimum, the solution count), then the difficulty rating — a tier
+   *  for a uniquely-solvable board the technique set can finish, `'Beyond
+   *  Expert'` for one it cannot (`assessPuzzle`), nothing for an already-solved
+   *  board. Both feed the row above the board: the chip when there is a rating,
+   *  the note when the board is not (yet) a valid puzzle or is rated Beyond
+   *  Expert. Cheap enough to run on every placed-value edit — the bounded
+   *  solution count (it stops at two) and the technique solver (~21ms worst
+   *  case, typically well under 1ms) are the same cost class — so no debounce
+   *  or button is needed. */
   protected updateAssessment() {
     const assessment = assessPuzzle(this.puzzle);
     this.tier = assessment.tier;
     this.note = this.noteFor(assessment);
   }
 
-  /** The row's note for a board that is not (yet) a valid puzzle, or `null`
-   *  when the row has nothing to say (see {@link note}). Shared with `play()`,
-   *  so the toast that blocks a press says exactly what the row already shows. */
+  /** The row's note for the assessment — the reason a board is not (yet) a
+   *  valid puzzle, or the explanation that goes with a `'Beyond Expert'` chip —
+   *  or `null` when the row has nothing to say (see {@link note}). The blocking
+   *  cases are shared with `play()`, so the toast that blocks a press says
+   *  exactly what the row already shows. */
   private noteFor(assessment: PuzzleAssessment): { text: string; problem: boolean } | null {
     switch (assessment.status) {
       case 'conflicting':
@@ -112,25 +115,31 @@ export class PuzzleNewComponent {
       case 'no-solution':
         return { text: 'No solution exists for these clues.', problem: true };
       case 'unique':
-        return null; // the tier chip speaks, or the row stays blank when unrated
+        // a valid puzzle: the chip speaks alone — except Beyond Expert, which
+        // gets the explanation of what the marker means
+        return assessment.tier === 'Beyond Expert'
+          ? { text: 'It takes techniques beyond the strategy guide.', problem: false }
+          : null;
     }
   }
 
   /** Saves and moves to the solve view — but only for a valid puzzle: a board
    *  that conflicts, has too few clues, more than one solution, or no solution
    *  at all blocks the way, with the row's note as the message (the conflicting
-   *  case keeps its own, pointing at the highlighted cells). The board already
-   *  marks conflicts live (`validate` is on for this view), so the toast is the
-   *  explanation, not the first notice. */
+   *  case keeps its own, pointing at the highlighted cells). A valid puzzle is
+   *  never blocked by its rating: `'Beyond Expert'` is a verdict about the
+   *  technique set, not a defect — it saves like any other tier. The board
+   *  already marks conflicts live (`validate` is on for this view), so the
+   *  toast is the explanation, not the first notice. */
   protected play() {
     const assessment = assessPuzzle(this.puzzle);
     if (assessment.status === 'conflicting') {
       this.message = `${assessment.conflicts} conflicting clue(s) — resolve the highlighted cells to play.`;
       return;
     }
-    const note = this.noteFor(assessment);
-    if (note) {
-      this.message = note.text;
+    if (assessment.status !== 'unique') {
+      // the row already shows this note; the toast repeats it verbatim
+      this.message = this.noteFor(assessment)?.text ?? null;
       return;
     }
     this.dataProvider.savePuzzle(this.puzzle, assessment.tier ?? undefined);

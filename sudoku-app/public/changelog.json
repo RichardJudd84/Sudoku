@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-29",
+    "title": "Beyond Expert",
+    "notes": [
+      "Valid puzzles that can't be finished with the techniques in the strategy guide now rate as Beyond Expert — harder than Expert — with a short explanation above the board.",
+      "They stay fully playable: the rating only says the puzzle is tougher than the guide teaches, not that anything's wrong with it."
+    ]
+  },
+  {
+    "date": "2026-12-29",
     "title": "Valid puzzles only",
     "notes": [
       "Puzzles you build are now checked as you enter clues: a valid puzzle needs at least 17 clues and exactly one solution.",

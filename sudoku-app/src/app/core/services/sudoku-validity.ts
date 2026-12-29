@@ -1,5 +1,5 @@
 import { SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { StrategyTier } from '../../sudoku/models/strategy';
+import { BoardTier } from '../../sudoku/models/strategy';
 import { findConflicts } from '../../sudoku/domain/validation';
 import { countSolutions } from '../../sudoku/domain/solver/solutions';
 import { rateTier } from './sudoku-difficulty';
@@ -25,8 +25,9 @@ export const MIN_CLUES = 17;
  * - `ambiguous` — more than one solution: the clues don't pin the board down;
  * - `no-solution` — no completion exists (the clues contradict deeper than
  *   any repeated digit shows);
- * - `unique` — exactly one solution: a valid puzzle, rated with
- *   `rateTier` when the technique set can finish it.
+ * - `unique` — exactly one solution: a valid puzzle, rated with `rateTier` —
+ *   `'Beyond Expert'` when the technique set cannot finish it (the puzzle is
+ *   still valid; the rating only says it is harder than the guide teaches).
  */
 export type PuzzleStatus = 'conflicting' | 'too-few' | 'ambiguous' | 'no-solution' | 'unique';
 
@@ -36,9 +37,10 @@ export interface PuzzleAssessment {
   clues: number;
   /** Cells marked by `findConflicts` — only meaningful for `conflicting`. */
   conflicts: number;
-  /** The difficulty tier — set only for a `unique` board the technique set
-   *  can finish; `null` otherwise (stuck, already solved, or not valid). */
-  tier: StrategyTier | null;
+  /** The difficulty rating — set for every `unique` board the technique set
+   *  can finish, and `'Beyond Expert'` for a unique board it cannot; `null`
+   *  for an already-solved board (nothing to rate) or a non-unique one. */
+  tier: BoardTier | null;
 }
 
 /**

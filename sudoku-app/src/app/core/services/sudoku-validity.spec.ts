@@ -104,6 +104,23 @@ const NO_SOLUTION: number[][] = [
   [0, 0, 0, 0, 0, 0, 7, 0, 0],
 ];
 
+/** 23 clues with exactly one solution that the 26-technique set cannot
+ *  finish: Arto Inkala's 2006 "world's hardest sudoku" — the counter proves
+ *  it unique, and the technique set applies 85 techniques before exhausting
+ *  without solving. A valid puzzle that rates `'Beyond Expert'`: harder than
+ *  anything the strategies guide teaches. */
+const BEYOND: number[][] = [
+  [1, 0, 0, 0, 0, 7, 0, 9, 0],
+  [0, 3, 0, 0, 2, 0, 0, 0, 8],
+  [0, 0, 9, 6, 0, 0, 5, 0, 0],
+  [0, 0, 5, 3, 0, 0, 9, 0, 0],
+  [0, 1, 0, 0, 8, 0, 0, 0, 2],
+  [6, 0, 0, 0, 0, 4, 0, 0, 0],
+  [3, 0, 0, 0, 0, 0, 0, 1, 0],
+  [0, 4, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 7, 0, 0, 0, 3, 0, 0],
+];
+
 describe('assessPuzzle', () => {
   it('reports the blank board as too few clues', () => {
     expect(assessPuzzle(toPuzzle(blankGrid()))).toEqual({
@@ -139,6 +156,15 @@ describe('assessPuzzle', () => {
     expect(assessment.status).toBe('unique');
     expect(assessment.clues).toBe(81);
     expect(assessment.tier).toBeNull();
+  });
+
+  it("rates a unique puzzle the technique set cannot finish 'Beyond Expert'", () => {
+    // valid — the counter proves exactly one solution — but stuck for the
+    // technique set, which rates above Expert rather than going silent
+    const assessment = assessPuzzle(toPuzzle(BEYOND));
+    expect(assessment.status).toBe('unique');
+    expect(assessment.clues).toBe(23);
+    expect(assessment.tier).toBe('Beyond Expert');
   });
 
   it('reports repeated digits as conflicting, with the marked cell count', () => {

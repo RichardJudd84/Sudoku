@@ -9,7 +9,8 @@
   @if (tier) {
     <span class="difficulty__label">Difficulty</span>
     <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
-  } @else if (note) {
+  }
+  @if (note) {
     <span class="difficulty__note" [class.problem]="note.problem">{{ note.text }}</span>
   }
 </div>

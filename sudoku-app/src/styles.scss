@@ -70,3 +70,10 @@ body {
   background-color: #fbdce4;
   color: #881337;
 }
+
+/* Not a guide tier: the marker for a valid puzzle the technique set cannot
+   finish — darkest of the chips, so "harder than Expert" reads at a glance. */
+.difficulty-chip[data-tier='Beyond Expert'] {
+  background-color: #3b0764;
+  color: #f3e8ff;
+}

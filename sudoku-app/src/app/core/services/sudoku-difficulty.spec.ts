@@ -8,9 +8,10 @@ import { cellValues } from '../../sudoku/models/sudoku-constants';
  * `rateTier` is the bridge the views use: the technique-set driver's trace →
  * the qualitative tier from `strategies.json`. The pinned acceptance ratings
  * (solve.spec.ts) land in three different bands, so the mapping is exercised
- * across the scale; the null cases are the honesty contract — a puzzle the
- * technique set cannot finish, or one with no work to do, shows nothing rather
- * than a misleading number.
+ * across the scale; the edge cases are the honesty contract — a puzzle the
+ * technique set cannot finish rates `'Beyond Expert'` (harder than anything
+ * the guide teaches, which is a fact about the rating, not a defect), while a
+ * board with no work to do shows nothing.
  */
 
 const SAMPLE_1: number[][] = [
@@ -75,11 +76,13 @@ describe('rateTier', () => {
     expect(rateTier(toPuzzle(SAMPLE_4))).toBe('Expert');
   });
 
-  it('returns null for a board the technique set cannot finish', () => {
-    // a stuck rating would be a misleading lower bound ("how far the technique
-    // set got"), not the difficulty — the views show nothing instead
+  it("rates a board the technique set cannot finish 'Beyond Expert'", () => {
+    // the technique set exhausted without solving: the puzzle is harder than
+    // anything the strategies guide teaches, so it rates above Expert — the
+    // blank board is the simplest stuck board (validity gating, with its
+    // 17-clue minimum and solution count, is assessPuzzle's job, not this)
     const blank = toPuzzle(Array.from({ length: 9 }, () => Array(9).fill(0)));
-    expect(rateTier(blank)).toBeNull();
+    expect(rateTier(blank)).toBe('Beyond Expert');
   });
 
   it('returns null for an already-solved board (no work to rate)', () => {

@@ -1,18 +1,18 @@
 import { Injectable } from '@angular/core';
 import { SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { StrategyTier } from '../../sudoku/models/strategy';
+import { BoardTier } from '../../sudoku/models/strategy';
 
 /**
- * One saved puzzle and its difficulty tier. The tier is computed once, in the
- * new-puzzle view (the solver rates the clue set there), and stored alongside the
- * puzzle so the solve view can show it without re-running the solver over the
- * work-in-progress board. Optional: saves from before the field existed — and
- * puzzles the technique set cannot rate — load unchanged (the gotcha-16
- * optional-field pattern).
+ * One saved puzzle and its difficulty rating. The rating is computed once, in
+ * the new-puzzle view (the solver rates the clue set there), and stored
+ * alongside the puzzle so the solve view can show it without re-running the
+ * solver over the work-in-progress board. Optional: saves from before the
+ * field existed — and puzzles with no work to rate — load unchanged (the
+ * gotcha-16 optional-field pattern).
  */
 interface SavedPuzzle {
   puzzle: SudokuPuzzle;
-  tier?: StrategyTier;
+  tier?: BoardTier;
 }
 
 @Injectable({
@@ -21,7 +21,7 @@ interface SavedPuzzle {
 export class SudokuDataProvider {
   private readonly KEY = 'saved_puzzles';
 
-  savePuzzle(puzzle: SudokuPuzzle, tier?: StrategyTier) {
+  savePuzzle(puzzle: SudokuPuzzle, tier?: BoardTier) {
     // `tier: undefined` is dropped by JSON.stringify, so an unrated puzzle keeps
     // the envelope small and round-trips as `{ puzzle }`.
     localStorage.setItem(this.KEY, JSON.stringify({ puzzle, tier }));

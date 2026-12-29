@@ -88,6 +88,22 @@ const NO_SOLUTION: number[][] = [
   [0, 0, 0, 0, 0, 0, 7, 0, 0],
 ];
 
+/** 23 clues with exactly one solution that the 26-technique set cannot
+ *  finish: Arto Inkala's 2006 "world's hardest sudoku" — unique (the counter
+ *  proves it) and stuck after 85 applied techniques. A valid puzzle that
+ *  rates `'Beyond Expert'`. (Same fixture the validity spec pins.) */
+const BEYOND: number[][] = [
+  [1, 0, 0, 0, 0, 7, 0, 9, 0],
+  [0, 3, 0, 0, 2, 0, 0, 0, 8],
+  [0, 0, 9, 6, 0, 0, 5, 0, 0],
+  [0, 0, 5, 3, 0, 0, 9, 0, 0],
+  [0, 1, 0, 0, 8, 0, 0, 0, 2],
+  [6, 0, 0, 0, 0, 4, 0, 0, 0],
+  [3, 0, 0, 0, 0, 0, 0, 1, 0],
+  [0, 4, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 7, 0, 0, 0, 3, 0, 0],
+];
+
 /** Builds the stub's 81 per-cell recognitions (row-major, as the real
  *  recognizer returns them) for `grid`. Cells read as confident unless listed:
  *  `weak` entries give the cell's score/margin — a weak read, under the app's
@@ -721,6 +737,25 @@ describe('PuzzleNewComponent difficulty', () => {
     expect(fixture.componentInstance.tier).toBeNull();
     expect(chip()).toBeNull();
     expect(note()).toBeNull();
+  });
+
+  it("rates a puzzle the technique set cannot finish 'Beyond Expert', and still plays it", async () => {
+    // a valid puzzle — the counter proves exactly one solution — that is
+    // harder than anything the guide teaches: the chip says so, the note
+    // explains what the marker means, and Play lets it through (the rating is
+    // a verdict about the technique set, not a defect)
+    await scan(BEYOND);
+
+    expect(fixture.componentInstance.tier).toBe('Beyond Expert');
+    expect(chip()?.textContent).toBe('Beyond Expert');
+    expect(chip()?.getAttribute('data-tier')).toBe('Beyond Expert');
+    expect(note()?.textContent).toBe('It takes techniques beyond the strategy guide.');
+    expect(note()?.classList.contains('problem')).toBe(false);
+
+    pressPlay();
+
+    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Beyond Expert');
+    expect(router.navigate).toHaveBeenCalledWith(['play']);
   });
 
   it('saves the rated tier with the puzzle', async () => {
