@@ -84,13 +84,13 @@
     }
   },
   "difficultyScale": {
-    "description": "A numeric rating from 1.0 to 8.0 (Sudoku Explainer-style scale, our own values) mapped to a qualitative tier. Ratings estimate how hard a technique is for a human solver to spot and apply, and how late in a puzzle's solution it tends to be needed.",
+    "description": "A numeric rating from 1.0 to 8.0 (Sudoku Explainer-style scale, our own values) mapped to a qualitative tier. Each tier's band contains exactly the techniques a solver at that stage is taught — the band is the promise: a Novice puzzle is finishable by hidden-single scanning alone, a Beginner adds the naked single, and so on up the ladder. Ratings estimate how hard a technique is for a human solver to spot and apply, and how late in a puzzle's solution it tends to be needed. The numeric anchors are Sudoku Explainer 1.2.1 values; where the teaching ladder demands a different tier than Sudoku Explainer's rating implies (X-Wing, the quads, the uniqueness family, coloring), the ladder wins and the divergence is noted on the technique. The full research record is in docs/difficulty-research.md.",
     "range": [1.0, 8.0],
     "tiers": [
       { "tier": "Novice", "range": [1.0, 1.5] },
-      { "tier": "Beginner", "range": [1.6, 2.9] },
-      { "tier": "Intermediate", "range": [3.0, 4.9] },
-      { "tier": "Advanced", "range": [5.0, 6.4] },
+      { "tier": "Beginner", "range": [1.6, 2.5] },
+      { "tier": "Intermediate", "range": [2.6, 3.4] },
+      { "tier": "Advanced", "range": [3.5, 6.4] },
       { "tier": "Expert", "range": [6.5, 8.0] }
     ]
   },
@@ -142,14 +142,6 @@
   ],
   "techniques": [
     {
-      "id": "naked-single",
-      "name": "Naked Single",
-      "family": "singles",
-      "description": "A cell that has only one candidate left — every other digit is eliminated by its row, column, or box — must take that digit.",
-      "difficulty": { "rating": 1.2, "tier": "Novice" },
-      "references": ["nishikawa-toda-2020", "pelanek-2014"]
-    },
-    {
       "id": "hidden-single",
       "name": "Hidden Single",
       "family": "singles",
@@ -158,11 +150,19 @@
       "references": ["nishikawa-toda-2020", "pelanek-2014"]
     },
     {
+      "id": "naked-single",
+      "name": "Naked Single",
+      "family": "singles",
+      "description": "A cell that has only one candidate left — every other digit is eliminated by its row, column, or box — must take that digit.",
+      "difficulty": { "rating": 2.3, "tier": "Beginner" },
+      "references": ["nishikawa-toda-2020", "pelanek-2014"]
+    },
+    {
       "id": "pointing",
       "name": "Pointing",
       "family": "locked-candidates",
       "description": "All candidates for a digit within one box lie in a single row (or column). The digit cannot appear anywhere else in that row (or column) outside the box, so it can be removed from those cells.",
-      "difficulty": { "rating": 1.9, "tier": "Beginner" },
+      "difficulty": { "rating": 2.6, "tier": "Intermediate" },
       "references": ["nishikawa-toda-2020", "pelanek-2014"]
     },
     {
@@ -170,7 +170,7 @@
       "name": "Claiming",
       "family": "locked-candidates",
       "description": "All candidates for a digit within one row (or column) lie inside a single box. The digit cannot appear anywhere else in that box, so it can be removed from the box's other cells.",
-      "difficulty": { "rating": 2.2, "tier": "Beginner" },
+      "difficulty": { "rating": 2.8, "tier": "Intermediate" },
       "references": ["nishikawa-toda-2020", "pelanek-2014"]
     },
     {
@@ -178,7 +178,7 @@
       "name": "Naked Pair",
       "family": "subsets",
       "description": "Two cells in the same unit share exactly the same two candidates. Those two digits must occupy those two cells, so both candidates can be removed from every other cell in the unit.",
-      "difficulty": { "rating": 2.6, "tier": "Beginner" },
+      "difficulty": { "rating": 3.0, "tier": "Intermediate" },
       "references": ["wikipedia-glossary"]
     },
     {
@@ -186,23 +186,31 @@
       "name": "Hidden Pair",
       "family": "subsets",
       "description": "Two digits can go in only two cells of a unit, even though those cells hold other candidates as well. The two digits must occupy those two cells, so the cells' other candidates can be removed.",
-      "difficulty": { "rating": 2.9, "tier": "Beginner" },
+      "difficulty": { "rating": 3.4, "tier": "Intermediate" },
       "references": ["pelanek-2014", "wikipedia-glossary"]
-    },
-    {
-      "id": "naked-triple",
-      "name": "Naked Triple",
-      "family": "subsets",
-      "description": "Three cells in the same unit hold exactly three candidates between them. Those digits are confined to those three cells and can be removed from the rest of the unit.",
-      "difficulty": { "rating": 3.3, "tier": "Intermediate" },
-      "references": ["wikipedia-glossary"]
     },
     {
       "id": "x-wing",
       "name": "X-Wing",
       "family": "fish",
       "description": "A digit appears as a candidate in exactly two cells of each of two rows, and the four cells line up in exactly two columns. The digit must occupy one of the rectangle's two diagonals, so it can be removed from the rectangle's other cells in those columns.",
-      "difficulty": { "rating": 3.6, "tier": "Intermediate" },
+      "difficulty": { "rating": 3.5, "tier": "Advanced" },
+      "references": ["wikipedia-glossary"]
+    },
+    {
+      "id": "naked-triple",
+      "name": "Naked Triple",
+      "family": "subsets",
+      "description": "Three cells in the same unit hold exactly three candidates between them. Those digits are confined to those three cells and can be removed from the rest of the unit.",
+      "difficulty": { "rating": 3.6, "tier": "Advanced" },
+      "references": ["wikipedia-glossary"]
+    },
+    {
+      "id": "swordfish",
+      "name": "Swordfish",
+      "family": "fish",
+      "description": "The three-row generalization of the X-Wing: a digit appears as a candidate in exactly two cells of each of three rows, and all of those cells line up in three columns. The digit can be removed from the columns' other cells.",
+      "difficulty": { "rating": 3.8, "tier": "Advanced" },
       "references": ["wikipedia-glossary"]
     },
     {
@@ -210,7 +218,7 @@
       "name": "Hidden Triple",
       "family": "subsets",
       "description": "Three digits can go in only three cells of a unit. Those digits must occupy those three cells, so the cells' other candidates can be removed.",
-      "difficulty": { "rating": 3.9, "tier": "Intermediate" },
+      "difficulty": { "rating": 4.0, "tier": "Advanced" },
       "references": ["pelanek-2014", "wikipedia-glossary"]
     },
     {
@@ -218,32 +226,24 @@
       "name": "XY-Wing",
       "family": "wings",
       "description": "Three bivariant cells: a pivot holding {X, Y} and two pincers holding {X, Z} and {Y, Z}, each pincer seeing the pivot. Whatever the pivot holds, one pincer must hold Z, so Z can be removed from any cell that sees both pincers.",
-      "difficulty": { "rating": 4.2, "tier": "Intermediate" },
+      "difficulty": { "rating": 4.2, "tier": "Advanced" },
       "references": ["juillerat-sudoku-explainer"]
-    },
-    {
-      "id": "swordfish",
-      "name": "Swordfish",
-      "family": "fish",
-      "description": "The three-row generalization of the X-Wing: a digit appears as a candidate in exactly two cells of each of three rows, and all of those cells line up in three columns. The digit can be removed from the columns' other cells.",
-      "difficulty": { "rating": 4.6, "tier": "Intermediate" },
-      "references": ["wikipedia-glossary"]
-    },
-    {
-      "id": "naked-quad",
-      "name": "Naked Quad",
-      "family": "subsets",
-      "description": "Four cells in the same unit hold exactly four candidates between them. Those digits are confined to those four cells and can be removed from the rest of the unit.",
-      "difficulty": { "rating": 4.9, "tier": "Intermediate" },
-      "references": ["wikipedia-glossary"]
     },
     {
       "id": "xyz-wing",
       "name": "XYZ-Wing",
       "family": "wings",
       "description": "A pivot holding {X, Y, Z} and two pincers holding {X, Z} and {Y, Z}, each pincer seeing the pivot. Whatever the pivot holds, the pivot or one pincer must hold Z, so Z can be removed from any cell that sees all three cells.",
-      "difficulty": { "rating": 5.0, "tier": "Advanced" },
+      "difficulty": { "rating": 4.4, "tier": "Advanced" },
       "references": ["juillerat-sudoku-explainer"]
+    },
+    {
+      "id": "jellyfish",
+      "name": "Jellyfish",
+      "family": "fish",
+      "description": "The four-row generalization of the X-Wing: a digit appears as a candidate in exactly two cells of each of four rows, and all of those cells line up in four columns. The digit can be removed from the columns' other cells.",
+      "difficulty": { "rating": 5.2, "tier": "Advanced" },
+      "references": ["wikipedia-glossary"]
     },
     {
       "id": "finned-x-wing",
@@ -251,46 +251,6 @@
       "family": "fish",
       "description": "An X-Wing in which one of the base cells carries an extra candidate — the \"fin\" — inside its box. Either the fin takes the digit, or the X-Wing completes; either way the digit can be removed from cells that see both the fin and the X-Wing cell in the opposite row.",
       "difficulty": { "rating": 5.3, "tier": "Advanced" },
-      "references": ["juillerat-sudoku-explainer"]
-    },
-    {
-      "id": "simple-coloring",
-      "name": "Simple Coloring",
-      "family": "chains-and-coloring",
-      "description": "A digit with exactly two candidate cells in two or more units forms a chain of strong links: one end of each link must hold the digit. Alternate two colors along the chain; a cell that sees both colors cannot hold the digit, and a color that forces a contradiction is false everywhere.",
-      "difficulty": { "rating": 5.4, "tier": "Advanced" },
-      "references": ["wikipedia-glossary"]
-    },
-    {
-      "id": "hidden-quad",
-      "name": "Hidden Quad",
-      "family": "subsets",
-      "description": "Four digits can go in only four cells of a unit. Those digits must occupy those four cells, so the cells' other candidates can be removed.",
-      "difficulty": { "rating": 5.6, "tier": "Advanced" },
-      "references": ["wikipedia-glossary"]
-    },
-    {
-      "id": "jellyfish",
-      "name": "Jellyfish",
-      "family": "fish",
-      "description": "The four-row generalization of the X-Wing: a digit appears as a candidate in exactly two cells of each of four rows, and all of those cells line up in four columns. The digit can be removed from the columns' other cells.",
-      "difficulty": { "rating": 5.7, "tier": "Advanced" },
-      "references": ["wikipedia-glossary"]
-    },
-    {
-      "id": "skyscraper",
-      "name": "Skyscraper",
-      "family": "chains-and-coloring",
-      "description": "Two rows each hold exactly two candidates for a digit, and one candidate in each row lies in the same column (the \"base\"). The other two candidates (the \"roofs\") lie in different columns; any cell that sees both roofs cannot hold the digit.",
-      "difficulty": { "rating": 5.8, "tier": "Advanced" },
-      "references": ["juillerat-sudoku-explainer"]
-    },
-    {
-      "id": "unique-rectangle",
-      "name": "Unique Rectangle (Type 1)",
-      "family": "uniqueness",
-      "description": "Four cells forming a rectangle across two rows, two columns, and two boxes that all hold the same two candidates would allow those digits to be swapped, giving the puzzle a second solution. Since a proper puzzle has exactly one solution, that deadly pattern cannot stand: in Type 1, a rectangle cell that also holds an extra candidate must be that extra candidate, so the rectangle's two digits can be removed from it.",
-      "difficulty": { "rating": 5.9, "tier": "Advanced" },
       "references": ["juillerat-sudoku-explainer"]
     },
     {
@@ -326,11 +286,27 @@
       "references": ["juillerat-sudoku-explainer"]
     },
     {
-      "id": "multi-coloring",
-      "name": "Multi-Coloring",
-      "family": "chains-and-coloring",
-      "description": "Simple coloring extended to two or more separate chains of the same digit. Because a contradiction in one chain falsifies that chain's color everywhere, colors can be compared across chains, producing eliminations that single-chain coloring would miss.",
+      "id": "naked-quad",
+      "name": "Naked Quad",
+      "family": "subsets",
+      "description": "Four cells in the same unit hold exactly four candidates between them. Those digits are confined to those four cells and can be removed from the rest of the unit.",
+      "difficulty": { "rating": 6.7, "tier": "Expert" },
+      "references": ["wikipedia-glossary"]
+    },
+    {
+      "id": "hidden-quad",
+      "name": "Hidden Quad",
+      "family": "subsets",
+      "description": "Four digits can go in only four cells of a unit. Those digits must occupy those four cells, so the cells' other candidates can be removed.",
       "difficulty": { "rating": 6.8, "tier": "Expert" },
+      "references": ["wikipedia-glossary"]
+    },
+    {
+      "id": "unique-rectangle",
+      "name": "Unique Rectangle (Type 1)",
+      "family": "uniqueness",
+      "description": "Four cells forming a rectangle across two rows, two columns, and two boxes that all hold the same two candidates would allow those digits to be swapped, giving the puzzle a second solution. Since a proper puzzle has exactly one solution, that deadly pattern cannot stand: in Type 1, a rectangle cell that also holds an extra candidate must be that extra candidate, so the rectangle's two digits can be removed from it.",
+      "difficulty": { "rating": 6.9, "tier": "Expert" },
       "references": ["juillerat-sudoku-explainer"]
     },
     {
@@ -342,11 +318,35 @@
       "references": ["juillerat-sudoku-explainer"]
     },
     {
+      "id": "simple-coloring",
+      "name": "Simple Coloring",
+      "family": "chains-and-coloring",
+      "description": "A digit with exactly two candidate cells in two or more units forms a chain of strong links: one end of each link must hold the digit. Alternate two colors along the chain; a cell that sees both colors cannot hold the digit, and a color that forces a contradiction is false everywhere.",
+      "difficulty": { "rating": 7.1, "tier": "Expert" },
+      "references": ["wikipedia-glossary"]
+    },
+    {
+      "id": "skyscraper",
+      "name": "Skyscraper",
+      "family": "chains-and-coloring",
+      "description": "Two rows each hold exactly two candidates for a digit, and one candidate in each row lies in the same column (the \"base\"). The other two candidates (the \"roofs\") lie in different columns; any cell that sees both roofs cannot hold the digit.",
+      "difficulty": { "rating": 7.2, "tier": "Expert" },
+      "references": ["juillerat-sudoku-explainer"]
+    },
+    {
+      "id": "multi-coloring",
+      "name": "Multi-Coloring",
+      "family": "chains-and-coloring",
+      "description": "Simple coloring extended to two or more separate chains of the same digit. Because a contradiction in one chain falsifies that chain's color everywhere, colors can be compared across chains, producing eliminations that single-chain coloring would miss.",
+      "difficulty": { "rating": 7.3, "tier": "Expert" },
+      "references": ["juillerat-sudoku-explainer"]
+    },
+    {
       "id": "als-xz",
       "name": "ALS-XZ",
       "family": "almost-locked-sets",
       "description": "Two almost locked sets — groups of n cells in a unit holding exactly n+1 candidates — sharing a digit Z and a second digit X whose cells in the two sets all see each other. If Z were placed in any cell that sees all of Z's candidates in both sets, both sets would lose Z and become locked, each forcing X into a cell that sees the other's X — impossible. So Z can be removed from those cells.",
-      "difficulty": { "rating": 7.3, "tier": "Expert" },
+      "difficulty": { "rating": 7.4, "tier": "Expert" },
       "references": ["juillerat-sudoku-explainer"]
     }
   ]

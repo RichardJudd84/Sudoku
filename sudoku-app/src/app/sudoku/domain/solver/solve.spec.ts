@@ -82,12 +82,12 @@ const GRIDS: Record<string, number[][]> = {
 };
 
 const EXPECTED_RATINGS: Record<string, number> = {
-  'sample-1': 1.2,
-  'sample-2': 2.6,
-  'sample-3': 1.2,
-  'sample-4': 7.3,
-  'sample-5': 3.9,
-  'sample-6': 1.2,
+  'sample-1': 1.5,
+  'sample-2': 3.0,
+  'sample-3': 1.5,
+  'sample-4': 7.4,
+  'sample-5': 4.0,
+  'sample-6': 1.5,
 };
 
 function emptyPossibleValues(): IPossibleValues {

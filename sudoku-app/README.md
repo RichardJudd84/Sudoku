@@ -13,19 +13,21 @@ commands.
   then the recognizer reads the givens and fills the board (readonly), reporting how
   many clues it read and how many cells need checking. Every placed-value conflict
   (a digit repeated in a row, column, or box) is marked live in red, and a
-  **difficulty tier** (Beginner → Expert, the hardest technique the technique-set
-  solver needs) appears above the board as the clues land. Press **Play** to save the
+  **difficulty tier** (Novice → Expert, the hardest technique the technique-set
+  solver needs — or **Beyond Expert** when the technique set can't finish it)
+  appears above the board as the clues land. A **wand button** generates a fresh
+  puzzle at a tier you pick. Press **Play** to save the
   puzzle and start solving — conflicting clues block the way until they're resolved.
 - **`/play` — solve the puzzle.** Fill cells with the selected number, toggle pencil
   marks (possible values) with the board's mode button, and press **Reset** to clear
   every non-given cell. The puzzle's difficulty tier is shown above the board.
   Progress is auto-saved to `localStorage` (one saved game) and restored when you
   return.
-- **`/strategies` — the solving-strategy guide.** Every technique the solver knows,
-  grouped by family with difficulty chips and citations, opened from the header's
-  book icon.
+- **The solving-strategy guide.** Every technique the solver knows, grouped by
+  family with difficulty chips and citations, opened from the header's book icon
+  as an overlay — it never navigates away from (or destroys) the board underneath.
 
-There is **no puzzle generator and no win detection** — the app rates the puzzle's
+There is **no win detection** — the app rates the puzzle's
 difficulty and flags conflicts as you enter clues, but you still check your own
 solution.
 

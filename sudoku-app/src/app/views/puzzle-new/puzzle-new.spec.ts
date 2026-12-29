@@ -23,7 +23,7 @@ const GRID: number[][] = [
 ];
 
 /** Sample-1's ground-truth grid (the acceptance photo the recognizer and the
- *  solver specs pin too): a real puzzle the technique set solves — rated 1.2,
+ *  solver specs pin too): a real puzzle the technique set solves — rated 1.5,
  *  the Novice band — so scanning or typing it earns a visible tier. */
 const SAMPLE_1: number[][] = [
   [1, 8, 0, 0, 6, 2, 0, 0, 7],
@@ -651,7 +651,7 @@ describe('PuzzleNewComponent difficulty', () => {
   it('re-rates on every placed-value edit, so a typed puzzle earns its tier', () => {
     // typing sample-1's clues one by one: each keystroke re-assesses the board
     // (the cell's edit reaches the view through the board's `edited` output),
-    // and the finished puzzle — unique, solvable, rated 1.2 — shows its tier
+    // and the finished puzzle — unique, solvable, rated 1.5 — shows its tier
     for (let row = 0; row < 9; row++) {
       for (let col = 0; col < 9; col++) {
         const digit = SAMPLE_1[row][col];

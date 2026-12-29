@@ -1,9 +1,18 @@
 [
   {
     "date": "2026-12-29",
+    "title": "An honest difficulty scale",
+    "notes": [
+      "Every technique's rating has been re-checked against the wider sudoku community's consensus on what's hard, and the strategy guide now lists all 26 techniques in true order from easiest to hardest.",
+      "Each tier now promises exactly the techniques it teaches — a step up the ladder really does mean one new family of tricks, no more and no less."
+    ]
+  },
+  {
+    "date": "2026-12-29",
     "title": "Novice difficulty",
     "notes": [
-      "A new easiest tier joins the scale: Novice puzzles fall to just two techniques — the Naked Single and the Hidden Single — so a complete beginner has puzzles to grow into.",
+      "A new easiest tier joins the scale: Novice puzzles are built for a complete beginner — plenty of clues, and one technique ever needed: scanning along rows, columns and boxes for the only cell where each digit can go.",
+      "Every Novice puzzle is checked so that one method alone sees it through, so a young solver never gets stuck needing to switch methods mid-puzzle.",
       "Difficulty now runs Novice through Expert, and the generator's picker offers Novice alongside the rest."
     ]
   },

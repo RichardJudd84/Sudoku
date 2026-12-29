@@ -5,6 +5,14 @@ import { MIN_CLUES } from './sudoku-validity';
 import { countSolutions } from '../../sudoku/domain/solver/solutions';
 import { findConflicts } from '../../sudoku/domain/validation';
 import {
+  applyStep,
+  createSolveState,
+  isSolved,
+  SolveState,
+  TechniqueStep,
+} from '../../sudoku/domain/solver/board';
+import { findHiddenSingle } from '../../sudoku/domain/solver/techniques/singles';
+import {
   CellValue,
   IPossibleValues,
   ISudokuCell,
@@ -32,6 +40,26 @@ function emptyPossibleValues(): IPossibleValues {
     values[value] = false;
   }
   return values;
+}
+
+/** A beginner's solver: applies one technique from start to finish and
+ *  nothing else — stuck means the wall a child who only knows that method
+ *  would hit. Written independently of the generator's own gate, so the
+ *  Novice promise is verified from outside. */
+function solvableByAlone(
+  find: (state: SolveState) => TechniqueStep | null,
+  grid: number[][],
+): boolean {
+  let state = createSolveState(toPuzzle(grid));
+  for (let placed = 0; !isSolved(state); placed++) {
+    if (placed >= 81) return false;
+    const step = find(state);
+    if (step === null) return false;
+    const next = applyStep(state, step);
+    if (next === null) return false;
+    state = next;
+  }
+  return true;
 }
 
 /** One fixed seed per target tier — distinct streams, and every seed is
@@ -87,6 +115,52 @@ describe('sudoku-generator', () => {
       // the requested tier back
       expect(rateTier(toPuzzle(result!.grid))).toBe(tier);
     }, 30_000);
+  });
+
+  describe('the Novice target', () => {
+    // The Novice path is a capped dig (the generator's NOVICE_CLUE_FLOOR)
+    // whose rating is the gate: under the pure ladder the Novice band holds
+    // exactly one technique (hidden single) and the driver tries it first, so
+    // `rateTier === 'Novice'` means the trace never left hidden-single scanning
+    // — a beginner who knows that one method finishes the puzzle, no switching.
+
+    it('digs to the clue floor, keeping the board dense', () => {
+      for (let seed = 1; seed <= 8; seed++) {
+        const result = generatePuzzle({
+          tier: 'Novice',
+          random: mulberry32(seed * 31),
+          attempts: 1000,
+        });
+        expect(result).not.toBeNull();
+        expect(result!.exact).toBe(true);
+
+        // the floor is 36 (NOVICE_CLUE_FLOOR, pinned here as the contract);
+        // measured, every capped dig reached it exactly — the assertion is
+        // the promise: never sparser than the floor
+        const clues = result!.grid.flat().filter((digit) => digit > 0);
+        expect(clues.length).toBeGreaterThanOrEqual(36);
+      }
+    }, 60_000);
+
+    it('guarantees one-technique completion — no method cycling', () => {
+      for (let seed = 1; seed <= 8; seed++) {
+        const result = generatePuzzle({
+          tier: 'Novice',
+          random: mulberry32(seed * 31),
+          attempts: 1000,
+        });
+        expect(result).not.toBeNull();
+
+        // the tier's whole promise: scanning digit by digit for the only cell
+        // a digit can go in (hidden singles) sees the puzzle through without a
+        // switch — the one elementary method a child just beginning knows
+        expect(solvableByAlone(findHiddenSingle, result!.grid)).toBe(true);
+      }
+    }, 60_000);
+
+    it('returns null when the budget is empty — the gate loop has no fallback', () => {
+      expect(generatePuzzle({ tier: 'Novice', random: mulberry32(1), attempts: 0 })).toBeNull();
+    });
   });
 
   it('returns a unique, well-formed puzzle for every target', () => {

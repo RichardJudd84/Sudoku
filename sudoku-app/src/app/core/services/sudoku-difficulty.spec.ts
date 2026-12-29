@@ -26,7 +26,7 @@ const SAMPLE_1: number[][] = [
   [0, 3, 0, 0, 0, 7, 6, 0, 0],
 ];
 
-// Rated 3.9 by the acceptance contract (solve.spec.ts): the Intermediate band.
+// Rated 4.0 by the acceptance contract (solve.spec.ts): the Advanced band.
 const SAMPLE_5: number[][] = [
   [0, 0, 9, 0, 2, 0, 0, 6, 0],
   [4, 0, 0, 0, 7, 0, 8, 0, 0],
@@ -39,7 +39,7 @@ const SAMPLE_5: number[][] = [
   [0, 8, 0, 0, 9, 0, 2, 0, 0],
 ];
 
-// Rated 7.3: the Expert band (the hardest acceptance photo — nishio + ALS/X-Wing).
+// Rated 7.4: the Expert band (the hardest acceptance photo — nishio, uniqueness, ALS-XZ).
 const SAMPLE_4: number[][] = [
   [7, 1, 0, 4, 0, 0, 0, 0, 0],
   [0, 4, 0, 6, 0, 0, 0, 1, 5],
@@ -70,9 +70,9 @@ function toPuzzle(grid: number[][]): SudokuPuzzle {
 
 describe('rateTier', () => {
   it("maps the solve trace's hardest technique to its tier", () => {
-    // the pinned acceptance ratings (1.2 / 3.9 / 7.3) land in three bands
+    // the pinned acceptance ratings (1.5 / 4.0 / 7.4) land in three bands
     expect(rateTier(toPuzzle(SAMPLE_1))).toBe('Novice');
-    expect(rateTier(toPuzzle(SAMPLE_5))).toBe('Intermediate');
+    expect(rateTier(toPuzzle(SAMPLE_5))).toBe('Advanced');
     expect(rateTier(toPuzzle(SAMPLE_4))).toBe('Expert');
   });
 

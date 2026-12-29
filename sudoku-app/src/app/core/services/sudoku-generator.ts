@@ -41,6 +41,18 @@ import { BEYOND_EXPERT_PATTERNS } from './beyond-expert-patterns';
  * 0.06%, at ~8 ms per attempt (worst case around a second — which is why the
  * view paints its busy overlay first).
  *
+ * `'Novice'` digs, but **capped and verified** — not to minimality. A
+ * minimal-dig Novice puzzle (21–27 clues) rates Novice yet demands cycling:
+ * measured, hidden singles alone finish only 12 of 24 such puzzles, so a
+ * beginner must switch methods mid-solve and can get stuck. The Novice path
+ * therefore stops digging at a clue floor ({@link NOVICE_CLUE_FLOOR}, a denser,
+ * kinder board) and serves the result only when `rateTier` still says Novice.
+ * Under the pure ladder that rating *is* the promise: the Novice band holds
+ * exactly one technique (hidden single), and the driver tries it first, so a
+ * Novice rating means the trace never left hidden-single scanning — a child
+ * who knows that one method finishes the puzzle with no method-switching.
+ * (The old both-methods gate this replaced asked more than the tier promises.)
+ *
  * `'Beyond Expert'` never digs: measured, zero of 120 random digs rated
  * Beyond Expert — a random minimal puzzle is too kind to the technique set.
  * The tier is served instead from a library of published hard grids
@@ -59,10 +71,12 @@ import { BEYOND_EXPERT_PATTERNS } from './beyond-expert-patterns';
 const data = strategiesJson as unknown as StrategiesData;
 
 /** The tiers the picker offers, easiest first — the guide's own scale order,
- *  with `'Beyond Expert'` last. The five guide tiers are dug (above); the
- *  sixth is served from the curated pattern library, because a dig cannot
- *  reach it (measured: zero Beyond Expert ratings across 120 random digs —
- *  a random minimal puzzle is too kind to the technique set). */
+ *  with `'Beyond Expert'` last. The guide's five tiers are dug — Novice
+ *  capped at a clue floor and verified to still rate Novice (see
+ *  {@link NOVICE_CLUE_FLOOR}), the other four to minimality — and the sixth
+ *  is served from the curated pattern library, because a dig cannot reach it
+ *  (measured: zero Beyond Expert ratings across 120 random digs — a random
+ *  minimal puzzle is too kind to the technique set). */
 export const GENERATABLE_TIERS: BoardTier[] = [
   ...data.difficultyScale.tiers.map((band) => band.tier),
   'Beyond Expert',
@@ -91,6 +105,20 @@ const DEFAULT_ATTEMPTS = 120;
  *  served with its true rating and `exact: false`, the view's closest-tier
  *  toast explaining, exactly as for a dig miss. */
 const PATTERN_ATTEMPTS = 16;
+
+/** The clue floor for the Novice dig: digging stops removing clues once the
+ *  board is this dense, so a Novice puzzle carries ~36 clues instead of the
+ *  21–27 a minimal dig leaves. Motivation (measured over 24 seeds): a
+ *  minimal-dig Novice puzzle rates Novice yet makes a beginner cycle between
+ *  methods — hidden singles alone finish only 12 of them — while at this floor
+ *  every sampled board is finished by hidden-single scanning alone (24/24),
+ *  which is what the tier promises. The floor is a clue-*density* guarantee,
+ *  not a solvability one: the branch still verifies `rateTier === 'Novice'`
+ *  before serving, and under the pure ladder that check *is* the solvability
+ *  promise (the Novice band holds only hidden single, and the driver tries it
+ *  first, so a Novice rating means the trace never left hidden-single
+ *  scanning). */
+const NOVICE_CLUE_FLOOR = 36;
 
 export interface GenerateOptions {
   /** The tier to aim for — any board tier, the picker's own list. */
@@ -140,6 +168,17 @@ export function mulberry32(seed: number): () => number {
  * either serves an exact variant or, at those odds, the last one with its
  * true rating and `exact: false`.
  *
+ * `'Novice'` digs capped and verified: the dig stops at {@link NOVICE_CLUE_FLOOR}
+ * clues, and the board is served only when `rateTier` still says Novice. Under
+ * the pure ladder that rating is the tier's actual promise — the Novice band
+ * holds exactly one technique (hidden single), and the driver tries it first,
+ * so a Novice rating means the solve trace never left hidden-single scanning:
+ * a child who knows that one method finishes the puzzle, no method-switching.
+ * Reshuffles until the check passes (measured: nearly every capped dig does —
+ * at this floor every sampled board was hidden-single-finishable); exhausting
+ * the budget is effectively unreachable and returns `null`, which the caller
+ * toasts.
+ *
  * Every other tier digs: dig-and-rate attempts until one rates exactly the
  * tier (returned with `exact: true`), otherwise the closest-rated one seen
  * within the attempt budget (`exact: false`).
@@ -150,11 +189,12 @@ export function mulberry32(seed: number): () => number {
  * passes the new-puzzle view's validity gate and Play saves it with its
  * rating.
  *
- * Returns `null` when no candidate was rated within the budget: only
- * reachable with a non-positive `attempts` on a dug tier (every dug puzzle
- * rates), or — at ≈ 1e-8 odds — by a Beyond Expert whose every reshuffle
- * missed its verification. The contract is total, so the caller toasts and
- * the user can try again.
+ * Returns `null` when no candidate passed within the budget: only reachable
+ * with a non-positive `attempts` on a dug tier (every dug puzzle rates), by a
+ * Novice whose every capped dig missed the Novice-rating check (effectively
+ * unreachable at this floor), or — at ≈ 1e-8 odds — by a Beyond Expert whose
+ * every reshuffle missed its verification. The contract is total, so the
+ * caller toasts and the user can try again.
  */
 export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle | null {
   const random = options.random ?? Math.random;
@@ -187,13 +227,37 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle | null
   }
 
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS;
+
+  if (options.tier === 'Novice') {
+    // Capped dig + Novice-rating check: the floor keeps the board dense, and
+    // the rating is the tier's actual promise. Under the pure ladder the
+    // Novice band holds exactly one technique (hidden single) and the driver
+    // tries it first, so `rateTier === 'Novice'` means the solve trace never
+    // left hidden-single scanning — a child who knows that one method finishes
+    // the puzzle, no method-switching. (No separate solvability gate: the
+    // rating *is* the gate, and it is checked per served puzzle because the
+    // technique-set trace is order-dependent — gotcha 21.) Nearly every capped
+    // dig passes at this floor (measured: every sampled board was
+    // hidden-single-finishable), so the budget is never close to exhausted;
+    // exhausting it is effectively unreachable and returns null, which the
+    // caller toasts.
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const grid = dig(randomSolvedGrid(random), random, NOVICE_CLUE_FLOOR);
+      const tier = rateTier(toPuzzle(grid));
+      if (tier === 'Novice') {
+        return { grid, tier, exact: true };
+      }
+    }
+    return null;
+  }
+
   const targetRank = TIER_RANK.get(options.tier)!;
 
   let best: GeneratedPuzzle | null = null;
   let bestDistance = Infinity;
 
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const grid = digMinimal(randomSolvedGrid(random), random);
+    const grid = dig(randomSolvedGrid(random), random, 0);
     const tier = rateTier(toPuzzle(grid));
     // A dug puzzle always has work to rate (the first removal always keeps
     // uniqueness, so the board is never already solved), but the rating is
@@ -326,23 +390,30 @@ function rotate90(grid: number[][]): number[][] {
  * Digs clues out of a solved grid: visits the 81 cells in random order and
  * removes each while the puzzle stays uniquely solvable (`countSolutions ===
  * 1` — the same bounded search the validity gate uses, stopping at two). One
- * shuffled pass, the standard minimal-ish dig; the result always keeps at
- * least the first removal (a lone missing digit has exactly one candidate),
- * so a dug grid is never already solved.
+ * shuffled pass. A `floor` of 0 runs the pass to exhaustion — the standard
+ * minimal-ish dig (measured: 21–27 clues); a positive floor stops removing
+ * once the board is dense enough (the Novice path — see
+ * {@link NOVICE_CLUE_FLOOR}). The result always keeps at least the first
+ * removal (a lone missing digit has exactly one candidate), so a dug grid is
+ * never already solved.
  */
-function digMinimal(solved: number[][], random: () => number): number[][] {
+function dig(solved: number[][], random: () => number, floor: number): number[][] {
   const grid = solved.map((row) => [...row]);
   const order = shuffle(
     Array.from({ length: 81 }, (_, index) => index),
     random,
   );
+  let clues = 81;
   for (const index of order) {
+    if (clues <= floor) break;
     const r = Math.floor(index / 9);
     const c = index % 9;
     const saved = grid[r][c];
     grid[r][c] = 0;
     if (countSolutions(toPuzzle(grid)) !== 1) {
       grid[r][c] = saved;
+    } else {
+      clues--;
     }
   }
   return grid;
