@@ -56,6 +56,10 @@ export class StrategyGuideComponent {
   /** Explains what the difficulty chips mean (the scale's own description). */
   readonly scaleDescription = this.data.difficultyScale.description;
 
+  /** The 'Beyond Expert' section: what the rating marker above the guide's
+   *  own tiers means (the data file's note on the technique set's limits). */
+  readonly beyondExpert = this.data.beyondExpert;
+
   /** About-this-guide blurb (the data file's own note on sourcing). */
   readonly about = this.data.about;
 

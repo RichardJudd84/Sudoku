@@ -48,6 +48,10 @@
       { "tier": "Expert", "range": [6.5, 8.0] }
     ]
   },
+  "beyondExpert": {
+    "label": "Beyond Expert",
+    "blurb": "A valid puzzle — exactly one solution — does not have to fall to the 26 techniques in this guide. A puzzle the technique set cannot finish rates Beyond Expert: harder than the hardest technique here. There is no card for it below — that is exactly what makes it hard."
+  },
   "families": [
     {
       "id": "singles",

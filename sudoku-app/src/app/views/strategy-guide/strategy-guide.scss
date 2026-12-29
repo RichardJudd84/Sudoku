@@ -140,6 +140,28 @@
   margin: 0 4px;
 }
 
+/* The 'Beyond Expert' section: a family-shaped section, but in the rating
+   chip's deep purple — the marker for a valid puzzle the techniques in this
+   guide cannot finish (see the data file's note). */
+.beyond {
+  margin-top: 28px;
+}
+
+.beyond__label {
+  margin: 0;
+  padding-bottom: 4px;
+  font-size: 20px;
+  color: #3b0764;
+  border-bottom: 2px solid #3b0764;
+}
+
+.beyond__blurb {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #444444;
+}
+
 .sources {
   margin-top: 32px;
   padding-top: 12px;

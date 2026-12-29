@@ -44,12 +44,11 @@ export class PuzzleNewComponent {
    *  the puzzle when Play is pressed. */
   tier: BoardTier | null = null;
   /** The row's note: why the board is not (yet) a valid puzzle and what to do
-   *  about it, or — for a valid `'Beyond Expert'` board — the explanation that
-   *  goes with the chip. `null` when the row has nothing to say: a conflicting
-   *  board (the cells are marked live on the board itself), or a plain valid
-   *  puzzle (the chip speaks alone). `problem` marks the notes that describe a
-   *  defective board (more than one solution, no solution) rather than
-   *  work-in-progress or informational ones. */
+   *  about it. `null` when the row has nothing to say: a conflicting board
+   *  (the cells are marked live on the board itself), or a valid puzzle (the
+   *  chip speaks alone — `'Beyond Expert'` is explained in the strategies
+   *  guide). `problem` marks the notes that describe a defective board (more
+   *  than one solution, no solution) rather than work-in-progress ones. */
   note: { text: string; problem: boolean } | null = null;
   /** The picked photo waiting in the review overlay, if any. */
   reviewFile: File | null = null;
@@ -93,9 +92,8 @@ export class PuzzleNewComponent {
   }
 
   /** The row's note for the assessment — the reason a board is not (yet) a
-   *  valid puzzle, or the explanation that goes with a `'Beyond Expert'` chip —
-   *  or `null` when the row has nothing to say (see {@link note}). The blocking
-   *  cases are shared with `play()`, so the toast that blocks a press says
+   *  valid puzzle — or `null` when the row has nothing to say (see {@link
+   *  note}). Shared with `play()`, so the toast that blocks a press says
    *  exactly what the row already shows. */
   private noteFor(assessment: PuzzleAssessment): { text: string; problem: boolean } | null {
     switch (assessment.status) {
@@ -115,11 +113,7 @@ export class PuzzleNewComponent {
       case 'no-solution':
         return { text: 'No solution exists for these clues.', problem: true };
       case 'unique':
-        // a valid puzzle: the chip speaks alone — except Beyond Expert, which
-        // gets the explanation of what the marker means
-        return assessment.tier === 'Beyond Expert'
-          ? { text: 'It takes techniques beyond the strategy guide.', problem: false }
-          : null;
+        return null; // the chip speaks alone (Beyond Expert is explained in the guide)
     }
   }
 

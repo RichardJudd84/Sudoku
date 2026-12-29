@@ -74,6 +74,29 @@ describe('StrategyGuideComponent', () => {
     });
   });
 
+  it('explains the Beyond Expert rating in its own section', () => {
+    // the marker for a valid puzzle the technique set cannot finish is
+    // explained here — with the techniques it is measured against — not on
+    // the board's difficulty row
+    const root = rendered();
+
+    const label = root.querySelector('.beyond__label');
+    expect(label?.textContent?.trim()).toBe(data.beyondExpert.label);
+
+    const blurb = root.querySelector('.beyond__blurb');
+    expect(blurb?.textContent?.trim()).toBe(data.beyondExpert.blurb);
+
+    // after every technique family, before the sources
+    const beyond = root.querySelector('.beyond');
+    const families = [...root.querySelectorAll('.family')];
+    const lastFamily = families[families.length - 1];
+    const sources = root.querySelector('.sources');
+    // compareDocumentPosition(X) returns FOLLOWING when X comes after the
+    // receiver: the last family precedes beyond, and beyond precedes sources
+    expect(lastFamily.compareDocumentPosition(beyond!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(beyond?.compareDocumentPosition(sources!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('lists every cited work with its license note', () => {
     const root = rendered();
     const sources = Object.values(data.references);
@@ -111,6 +134,8 @@ describe('StrategyGuideComponent', () => {
     expect(new Set(techniqueIds).size).toBe(techniqueIds.length);
 
     const familyIds = new Set(data.families.map((family) => family.id));
+    expect(data.beyondExpert.label).toBeTruthy();
+    expect(data.beyondExpert.blurb.length).toBeGreaterThan(0);
     for (const technique of data.techniques) {
       expect(familyIds.has(technique.family)).toBe(true);
       expect(technique.description.length).toBeGreaterThan(0);

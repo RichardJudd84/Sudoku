@@ -59,6 +59,14 @@ export interface StrategyTierBand {
   range: number[];
 }
 
+/** The guide's explanation of the `'Beyond Expert'` rating marker — the
+ *  verdict above the guide's own tiers, so it lives with the techniques it is
+ *  measured against, not on the board's difficulty row. */
+export interface BeyondExpertNote {
+  label: string;
+  blurb: string;
+}
+
 /** The shape of `sudoku/data/strategies.json`. */
 export interface StrategiesData {
   about: string;
@@ -68,6 +76,7 @@ export interface StrategiesData {
     range: number[];
     tiers: StrategyTierBand[];
   };
+  beyondExpert: BeyondExpertNote;
   families: StrategyFamily[];
   techniques: Strategy[];
 }

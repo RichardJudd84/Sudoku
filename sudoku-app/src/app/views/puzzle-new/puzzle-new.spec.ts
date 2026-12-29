@@ -741,16 +741,16 @@ describe('PuzzleNewComponent difficulty', () => {
 
   it("rates a puzzle the technique set cannot finish 'Beyond Expert', and still plays it", async () => {
     // a valid puzzle — the counter proves exactly one solution — that is
-    // harder than anything the guide teaches: the chip says so, the note
-    // explains what the marker means, and Play lets it through (the rating is
-    // a verdict about the technique set, not a defect)
+    // harder than anything the guide teaches: the chip says so (the
+    // explanation lives in the strategies guide, not on the row), and Play
+    // lets it through (the rating is a verdict about the technique set, not
+    // a defect)
     await scan(BEYOND);
 
     expect(fixture.componentInstance.tier).toBe('Beyond Expert');
     expect(chip()?.textContent).toBe('Beyond Expert');
     expect(chip()?.getAttribute('data-tier')).toBe('Beyond Expert');
-    expect(note()?.textContent).toBe('It takes techniques beyond the strategy guide.');
-    expect(note()?.classList.contains('problem')).toBe(false);
+    expect(note()).toBeNull();
 
     pressPlay();
 
