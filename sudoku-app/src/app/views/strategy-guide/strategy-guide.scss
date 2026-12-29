@@ -103,6 +103,11 @@
   white-space: nowrap;
 }
 
+.technique__tier[data-tier='Novice'] {
+  background-color: #e0f2fe;
+  color: #0c4a6e;
+}
+
 .technique__tier[data-tier='Beginner'] {
   background-color: #e4f2e4;
   color: #14532d;

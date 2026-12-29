@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-29",
+    "title": "Novice difficulty",
+    "notes": [
+      "A new easiest tier joins the scale: Novice puzzles fall to just two techniques — the Naked Single and the Hidden Single — so a complete beginner has puzzles to grow into.",
+      "Difficulty now runs Novice through Expert, and the generator's picker offers Novice alongside the rest."
+    ]
+  },
+  {
+    "date": "2026-12-29",
     "title": "Puzzle generator",
     "notes": [
       "A new wand button on the new-puzzle screen builds a fresh puzzle at the difficulty you pick — Beginner through Expert, and now Beyond Expert too.",

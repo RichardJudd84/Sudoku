@@ -37,6 +37,7 @@ function emptyPossibleValues(): IPossibleValues {
 /** One fixed seed per target tier — distinct streams, and every seed is
  *  pinned so the specs are deterministic. */
 const SEEDS: Record<BoardTier, number> = {
+  Novice: 100,
   Beginner: 101,
   Intermediate: 202,
   Advanced: 303,
@@ -44,13 +45,14 @@ const SEEDS: Record<BoardTier, number> = {
   'Beyond Expert': 505,
 };
 
-/** The four guide tiers are dug; 'Beyond Expert' is served from the curated
+/** The five guide tiers are dug; 'Beyond Expert' is served from the curated
  *  pattern library (a dig cannot reach it) and gets its own block below. */
 const DUG_TIERS = GENERATABLE_TIERS.filter((tier) => tier !== 'Beyond Expert');
 
 describe('sudoku-generator', () => {
   it("offers the picker's tiers, easiest first, Beyond Expert last", () => {
     expect(GENERATABLE_TIERS).toEqual([
+      'Novice',
       'Beginner',
       'Intermediate',
       'Advanced',

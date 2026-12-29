@@ -7,11 +7,11 @@
  */
 
 /** Qualitative difficulty band a technique's rating falls into. */
-export type StrategyTier = 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
+export type StrategyTier = 'Novice' | 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
 
 /**
  * The difficulty rating the views show above the board: one of the guide's
- * four tiers — or `'Beyond Expert'`, the marker for a **valid** puzzle (exactly
+ * five tiers — or `'Beyond Expert'`, the marker for a **valid** puzzle (exactly
  * one solution, proven by the counter) that the technique set cannot finish.
  * Not a guide tier: `strategies.json` defines no rating for it, because it is
  * a statement about the technique set's limits, not about a technique.

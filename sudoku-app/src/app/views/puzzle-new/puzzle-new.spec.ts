@@ -24,7 +24,7 @@ const GRID: number[][] = [
 
 /** Sample-1's ground-truth grid (the acceptance photo the recognizer and the
  *  solver specs pin too): a real puzzle the technique set solves — rated 1.2,
- *  the Beginner band — so scanning or typing it earns a visible tier. */
+ *  the Novice band — so scanning or typing it earns a visible tier. */
 const SAMPLE_1: number[][] = [
   [1, 8, 0, 0, 6, 2, 0, 0, 7],
   [0, 0, 2, 0, 0, 0, 0, 0, 3],
@@ -471,7 +471,7 @@ describe('PuzzleNewComponent play gating', () => {
 
     pressPlay();
 
-    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Beginner');
+    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Novice');
     expect(router.navigate).toHaveBeenCalledWith(['play']);
   });
 
@@ -638,9 +638,9 @@ describe('PuzzleNewComponent difficulty', () => {
   it('rates a scanned puzzle and shows its tier above the board', async () => {
     await scan(SAMPLE_1);
 
-    expect(fixture.componentInstance.tier).toBe('Beginner');
-    expect(chip()?.textContent).toBe('Beginner');
-    expect(chip()?.getAttribute('data-tier')).toBe('Beginner');
+    expect(fixture.componentInstance.tier).toBe('Novice');
+    expect(chip()?.textContent).toBe('Novice');
+    expect(chip()?.getAttribute('data-tier')).toBe('Novice');
     expect(fixture.nativeElement.querySelector('.difficulty__label')?.textContent).toContain(
       'Difficulty',
     );
@@ -659,8 +659,8 @@ describe('PuzzleNewComponent difficulty', () => {
       }
     }
 
-    expect(fixture.componentInstance.tier).toBe('Beginner');
-    expect(chip()?.textContent).toBe('Beginner');
+    expect(fixture.componentInstance.tier).toBe('Novice');
+    expect(chip()?.textContent).toBe('Novice');
     expect(note()).toBeNull();
   });
 
@@ -763,12 +763,12 @@ describe('PuzzleNewComponent difficulty', () => {
 
     pressPlay();
 
-    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Beginner');
+    expect(savePuzzle).toHaveBeenCalledWith(fixture.componentInstance.puzzle, 'Novice');
   });
 
   it('reset clears the rating with the board', async () => {
     await scan(SAMPLE_1);
-    expect(fixture.componentInstance.tier).toBe('Beginner');
+    expect(fixture.componentInstance.tier).toBe('Novice');
 
     (fixture.nativeElement.querySelector('app-reset-control button') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -845,14 +845,21 @@ describe('PuzzleNewComponent generate', () => {
     await openModal();
 
     expect(modal()).not.toBeNull();
-    // the five generatable tiers, in the guide's own scale order — 'Beyond
+    // the six generatable tiers, in the guide's own scale order — 'Beyond
     // Expert' last: served from the curated pattern library, not dug
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll(
         '.generate-modal__option',
       ) as NodeListOf<HTMLButtonElement>,
     ).map((option) => option.textContent?.trim());
-    expect(labels).toEqual(['Beginner', 'Intermediate', 'Advanced', 'Expert', 'Beyond Expert']);
+    expect(labels).toEqual([
+      'Novice',
+      'Beginner',
+      'Intermediate',
+      'Advanced',
+      'Expert',
+      'Beyond Expert',
+    ]);
     // every option wears its tier's colours (the shared chip class)
     expect(tierOption('Expert')!.getAttribute('data-tier')).toBe('Expert');
     // the difficulty row underneath keeps its own content — the modal floats
@@ -886,12 +893,12 @@ describe('PuzzleNewComponent generate', () => {
   });
 
   it('generates: replaces the board with the clues as readonly givens and rates it', async () => {
-    generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Beginner', exact: true });
+    generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Novice', exact: true });
 
     await openModal();
-    await pickTier('Beginner');
+    await pickTier('Novice');
 
-    expect(generatePuzzle).toHaveBeenCalledWith({ tier: 'Beginner' });
+    expect(generatePuzzle).toHaveBeenCalledWith({ tier: 'Novice' });
     // the modal closes and the busy overlay is gone
     expect(modal()).toBeNull();
     expect(fixture.nativeElement.querySelector('.busy__overlay')).toBeNull();
@@ -900,15 +907,15 @@ describe('PuzzleNewComponent generate', () => {
     expect(fixture.componentInstance.puzzle.flat().filter((cell) => cell.readonly)).toHaveLength(
       clues,
     );
-    // the assessment ran on the new board: sample-1 rates Beginner, and a
+    // the assessment ran on the new board: sample-1 rates Novice, and a
     // unique puzzle leaves the note slot silent
-    expect(fixture.componentInstance.tier).toBe('Beginner');
-    expect(fixture.nativeElement.querySelector('.difficulty-chip')?.textContent).toBe('Beginner');
+    expect(fixture.componentInstance.tier).toBe('Novice');
+    expect(fixture.nativeElement.querySelector('.difficulty-chip')?.textContent).toBe('Novice');
     expect(fixture.componentInstance.message).toBeNull();
   });
 
   it('generates Beyond Expert through the picker — the pattern path, no toast', async () => {
-    // the fifth option asks the generator for the pattern-served tier; a
+    // the sixth option asks the generator for the pattern-served tier; a
     // served variant rates Beyond Expert, so no closest-tier toast fires
     generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Beyond Expert', exact: true });
 
@@ -932,11 +939,11 @@ describe('PuzzleNewComponent generate', () => {
     generatePuzzle.mockImplementation(() => {
       overlayAtGenerate = fixture.nativeElement.querySelector('.busy__overlay') !== null;
       overlayText = fixture.nativeElement.querySelector('.busy__text')?.textContent ?? null;
-      return { grid: SAMPLE_1, tier: 'Beginner', exact: true };
+      return { grid: SAMPLE_1, tier: 'Novice', exact: true };
     });
 
     await openModal();
-    await pickTier('Beginner');
+    await pickTier('Novice');
 
     expect(overlayAtGenerate).toBe(true);
     expect(overlayText).toContain('Generating');

@@ -43,7 +43,7 @@ function fullGrid(): number[][] {
 }
 
 /** Sample-1's ground-truth grid (the acceptance photo the other specs pin
- *  too): a real published puzzle — unique, and rated 1.2, the Beginner band. */
+ *  too): a real published puzzle — unique, and rated 1.2, the Novice band. */
 const SAMPLE_1: number[][] = [
   [1, 8, 0, 0, 6, 2, 0, 0, 7],
   [0, 0, 2, 0, 0, 0, 0, 0, 3],
@@ -145,7 +145,7 @@ describe('assessPuzzle', () => {
       status: 'unique',
       clues: 30,
       conflicts: 0,
-      tier: 'Beginner',
+      tier: 'Novice',
     });
   });
 

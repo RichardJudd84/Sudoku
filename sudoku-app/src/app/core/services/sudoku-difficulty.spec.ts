@@ -71,7 +71,7 @@ function toPuzzle(grid: number[][]): SudokuPuzzle {
 describe('rateTier', () => {
   it("maps the solve trace's hardest technique to its tier", () => {
     // the pinned acceptance ratings (1.2 / 3.9 / 7.3) land in three bands
-    expect(rateTier(toPuzzle(SAMPLE_1))).toBe('Beginner');
+    expect(rateTier(toPuzzle(SAMPLE_1))).toBe('Novice');
     expect(rateTier(toPuzzle(SAMPLE_5))).toBe('Intermediate');
     expect(rateTier(toPuzzle(SAMPLE_4))).toBe('Expert');
   });

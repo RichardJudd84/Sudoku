@@ -87,7 +87,8 @@
     "description": "A numeric rating from 1.0 to 8.0 (Sudoku Explainer-style scale, our own values) mapped to a qualitative tier. Ratings estimate how hard a technique is for a human solver to spot and apply, and how late in a puzzle's solution it tends to be needed.",
     "range": [1.0, 8.0],
     "tiers": [
-      { "tier": "Beginner", "range": [1.0, 2.9] },
+      { "tier": "Novice", "range": [1.0, 1.5] },
+      { "tier": "Beginner", "range": [1.6, 2.9] },
       { "tier": "Intermediate", "range": [3.0, 4.9] },
       { "tier": "Advanced", "range": [5.0, 6.4] },
       { "tier": "Expert", "range": [6.5, 8.0] }
@@ -145,7 +146,7 @@
       "name": "Naked Single",
       "family": "singles",
       "description": "A cell that has only one candidate left — every other digit is eliminated by its row, column, or box — must take that digit.",
-      "difficulty": { "rating": 1.2, "tier": "Beginner" },
+      "difficulty": { "rating": 1.2, "tier": "Novice" },
       "references": ["nishikawa-toda-2020", "pelanek-2014"]
     },
     {
@@ -153,7 +154,7 @@
       "name": "Hidden Single",
       "family": "singles",
       "description": "A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell's other candidates can be removed.",
-      "difficulty": { "rating": 1.5, "tier": "Beginner" },
+      "difficulty": { "rating": 1.5, "tier": "Novice" },
       "references": ["nishikawa-toda-2020", "pelanek-2014"]
     },
     {

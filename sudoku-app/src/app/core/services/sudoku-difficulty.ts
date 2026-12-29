@@ -9,7 +9,7 @@ import { SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { solve } from '../../sudoku/domain/solver/solve';
 
 /**
- * The app's access point to puzzle difficulty: the qualitative tier (Beginner →
+ * The app's access point to puzzle difficulty: the qualitative tier (Novice →
  * Expert, or `'Beyond Expert'` when the technique set cannot finish the puzzle)
  * a puzzle's solve trace needs. This is the bridge between the pure
  * technique-set solver (`sudoku/domain/solver`) and the UI — it reads the tier

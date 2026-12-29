@@ -34,10 +34,12 @@ import { BEYOND_EXPERT_PATTERNS } from './beyond-expert-patterns';
  * Otherwise the closest-rated puzzle seen is kept — rank distance on the
  * guide's own scale, with `'Beyond Expert'` one step above Expert — and after
  * the attempt budget the closest is returned with `exact: false`; the caller
- * explains. Measured dig distribution (120 seeds): Beginner 65%, Expert 23%,
- * Intermediate and Advanced ~6% each — so the default budget misses a rare
- * tier with probability ≈ 0.94^120 ≈ 0.06%, at ~8 ms per attempt (worst case
- * around a second — which is why the view paints its busy overlay first).
+ * explains. Measured dig distribution (120 seeds, before the Novice split):
+ * the old Beginner band 65% — re-measured after the split as Novice ~40% and
+ * Beginner ~20% (40 seeds) — Expert 23%, Intermediate and Advanced ~6% each;
+ * so the default budget misses a rare tier with probability ≈ 0.94^120 ≈
+ * 0.06%, at ~8 ms per attempt (worst case around a second — which is why the
+ * view paints its busy overlay first).
  *
  * `'Beyond Expert'` never digs: measured, zero of 120 random digs rated
  * Beyond Expert — a random minimal puzzle is too kind to the technique set.
@@ -57,8 +59,8 @@ import { BEYOND_EXPERT_PATTERNS } from './beyond-expert-patterns';
 const data = strategiesJson as unknown as StrategiesData;
 
 /** The tiers the picker offers, easiest first — the guide's own scale order,
- *  with `'Beyond Expert'` last. The four guide tiers are dug (above); the
- *  fifth is served from the curated pattern library, because a dig cannot
+ *  with `'Beyond Expert'` last. The five guide tiers are dug (above); the
+ *  sixth is served from the curated pattern library, because a dig cannot
  *  reach it (measured: zero Beyond Expert ratings across 120 random digs —
  *  a random minimal puzzle is too kind to the technique set). */
 export const GENERATABLE_TIERS: BoardTier[] = [

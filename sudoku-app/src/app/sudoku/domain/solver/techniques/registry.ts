@@ -19,9 +19,10 @@ import { findNishio } from './nishio';
  * generic detector mapped to three ids by size; subsets likewise.
  */
 export const TECHNIQUES: Technique[] = [
-  // Beginner
+  // Novice
   { strategyId: 'naked-single', find: findNakedSingle }, // 1.2
   { strategyId: 'hidden-single', find: findHiddenSingle }, // 1.5
+  // Beginner
   { strategyId: 'pointing', find: findPointing }, // 1.9
   { strategyId: 'claiming', find: findClaiming }, // 2.2
   { strategyId: 'naked-pair', find: (s) => findNakedSubset(s, 2, 'naked-pair') }, // 2.6

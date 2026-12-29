@@ -51,6 +51,11 @@ body {
   white-space: nowrap;
 }
 
+.difficulty-chip[data-tier='Novice'] {
+  background-color: #e0f2fe;
+  color: #0c4a6e;
+}
+
 .difficulty-chip[data-tier='Beginner'] {
   background-color: #e4f2e4;
   color: #14532d;
