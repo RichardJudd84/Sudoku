@@ -59,20 +59,73 @@
   display: none;
 }
 
-/* The tier picker the Generate control opens in the difficulty row: the four
-   generatable tiers as chip-shaped buttons — the global `.difficulty-chip`
-   carries the tier colours, so each option reads like the rating it will
-   produce. Only the button resets live here (browsers do not inherit fonts
-   or drop borders on their own). */
-.generate-picker {
+/* The modal the Generate control opens: a small centred card over a dim
+   backdrop — the update modal's pattern, at a size that suits one question.
+   The four generatable tiers sit as full-width buttons, easiest first; the
+   global `.difficulty-chip` carries the tier colours (the option class
+   enlarges the pill into a button), so each option reads like the rating it
+   will produce. The modal floats above the page and never fights the
+   difficulty row for width. Closes via ✕, Escape, or a backdrop tap. */
+.generate-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(18, 18, 18, 0.94);
+}
+
+.generate-modal__card {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  padding: 20px;
+  color: black;
+  background-color: lightyellow;
+  border: 2px solid black;
+  border-radius: 8px;
+}
+
+.generate-modal__close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  color: black;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.generate-modal__title {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.generate-modal__hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #555555;
+}
+
+.generate-modal__options {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-.generate-picker__option {
-  border: none;
+/* Only the button resets live here (browsers do not inherit fonts or drop
+   borders on their own); the chip class supplies the tier colours. */
+.generate-modal__option {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 15px;
   font-family: inherit;
+  border: none;
   cursor: pointer;
 }
 

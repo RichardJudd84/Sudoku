@@ -2,6 +2,7 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
+  HostListener,
   inject,
   InjectionToken,
   ViewChild,
@@ -75,11 +76,12 @@ export class PuzzleNewComponent {
   note: { text: string; problem: boolean } | null = null;
   /** The picked photo waiting in the review overlay, if any. */
   reviewFile: File | null = null;
-  /** The Generate control's tier picker: when open, the difficulty row offers
-   *  the four generatable tiers as chip-shaped buttons instead of the rating
-   *  or the validity note (the row keeps its height, so the board never
-   *  resizes). */
-  generatePickerOpen = false;
+  /** The Generate control's difficulty modal: when open, a small dialog asks
+   *  which tier to generate (the wand is unreachable behind its backdrop, so
+   *  it only ever opens — ✕, Escape, or a backdrop tap close it). The
+   *  difficulty row underneath keeps showing the rating or the validity note;
+   *  the modal floats above and never fights the row for width. */
+  generateModalOpen = false;
   /** True while a puzzle is being generated: the busy overlay covers the
    *  board (the generation blocks the main thread — see `generate`). */
   generating = false;
@@ -112,12 +114,24 @@ export class PuzzleNewComponent {
     this.updateAssessment();
   }
 
-  /** Opens or closes the tier picker in the difficulty row. Neither the scan
-   *  nor a generation in flight may open it — the row belongs to the busy
-   *  state until it settles. */
-  protected toggleGeneratePicker() {
+  /** Opens the difficulty modal. Neither a scan nor a generation in flight may
+   *  open it — the board belongs to the busy state until it settles. */
+  protected openGenerateModal() {
     if (this.scanning || this.generating) return;
-    this.generatePickerOpen = !this.generatePickerOpen;
+    this.generateModalOpen = true;
+  }
+
+  /** Closes the difficulty modal without generating (✕, Escape, or a backdrop
+   *  tap). `generate()` closes it itself before the busy overlay paints. */
+  protected closeGenerateModal() {
+    this.generateModalOpen = false;
+  }
+
+  @HostListener('document:keydown.escape')
+  protected escapePressed() {
+    if (this.generateModalOpen) {
+      this.closeGenerateModal();
+    }
   }
 
   /** Generates a unique puzzle for `tier` and replaces the board with it as
@@ -136,7 +150,7 @@ export class PuzzleNewComponent {
    */
   protected async generate(tier: StrategyTier) {
     if (this.scanning || this.generating) return;
-    this.generatePickerOpen = false;
+    this.generateModalOpen = false;
     this.generating = true;
     this.message = null;
     this.tier = null; // the board is about to be replaced: blank the row

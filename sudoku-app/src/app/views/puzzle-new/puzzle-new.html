@@ -1,27 +1,13 @@
 <div class="controls__container">
   <app-sudoku-contols>
     <app-scan-control (click)="pickPhoto()" />
-    <app-generate-control (click)="toggleGeneratePicker()" />
+    <app-generate-control (click)="openGenerateModal()" />
     <app-reset-control (click)="clearPuzzle()" />
     <app-play-control (click)="play()" />
   </app-sudoku-contols>
 </div>
 <div class="difficulty__container" aria-live="polite">
-  @if (generatePickerOpen) {
-    <span class="difficulty__label">Difficulty</span>
-    <div class="generate-picker" role="group" aria-label="Difficulty to generate">
-      @for (tier of generatableTiers; track tier) {
-        <button
-          type="button"
-          class="difficulty-chip generate-picker__option"
-          [attr.data-tier]="tier"
-          (click)="generate(tier)"
-        >
-          {{ tier }}
-        </button>
-      }
-    </div>
-  } @else if (tier) {
+  @if (tier) {
     <span class="difficulty__label">Difficulty</span>
     <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
   } @else if (note) {
@@ -48,6 +34,42 @@
     </div>
   }
 </div>
+@if (generateModalOpen) {
+  <div
+    class="generate-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Choose the difficulty to generate"
+    (click)="closeGenerateModal()"
+  >
+    <div class="generate-modal__card" (click)="$event.stopPropagation()">
+      <button
+        type="button"
+        class="generate-modal__close"
+        aria-label="Close"
+        (click)="closeGenerateModal()"
+      >
+        ✕
+      </button>
+      <h2 class="generate-modal__title">Generate a puzzle</h2>
+      <p class="generate-modal__hint">
+        Pick a difficulty — the puzzle is built with exactly one solution at that level.
+      </p>
+      <div class="generate-modal__options" role="group" aria-label="Difficulty to generate">
+        @for (tier of generatableTiers; track tier) {
+          <button
+            type="button"
+            class="difficulty-chip generate-modal__option"
+            [attr.data-tier]="tier"
+            (click)="generate(tier)"
+          >
+            {{ tier }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}
 @if (reviewFile) {
   <app-photo-review
     [file]="reviewFile"

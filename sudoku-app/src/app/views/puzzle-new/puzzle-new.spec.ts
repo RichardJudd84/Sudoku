@@ -812,21 +812,21 @@ describe('PuzzleNewComponent generate', () => {
     return fixture.nativeElement.querySelector('app-generate-control button') as HTMLButtonElement;
   }
 
-  /** Presses the wand and waits for the difficulty row to swap in the picker. */
-  async function openPicker() {
+  /** Presses the wand and waits for the difficulty modal to open. */
+  async function openModal() {
     wandButton().click();
     await settle(fixture);
   }
 
-  function picker(): HTMLElement | null {
-    return fixture.nativeElement.querySelector('.generate-picker');
+  function modal(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.generate-modal');
   }
 
-  /** The picker's tier button wearing `label`, or undefined. */
+  /** The modal's tier button wearing `label`, or undefined. */
   function tierOption(label: string): HTMLButtonElement | undefined {
     const options = Array.from(
       fixture.nativeElement.querySelectorAll(
-        '.generate-picker__option',
+        '.generate-modal__option',
       ) as NodeListOf<HTMLButtonElement>,
     );
     return options.find((option) => option.textContent?.trim() === label);
@@ -839,42 +839,61 @@ describe('PuzzleNewComponent generate', () => {
     await settle(fixture);
   }
 
-  it('the wand opens the tier picker in the difficulty row', async () => {
-    expect(picker()).toBeNull();
+  it('the wand opens the difficulty modal', async () => {
+    expect(modal()).toBeNull();
 
-    await openPicker();
+    await openModal();
 
+    expect(modal()).not.toBeNull();
     // the four generatable tiers, in the guide's own scale order — 'Beyond
     // Expert' is a verdict about the technique set, not a target
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll(
-        '.generate-picker__option',
+        '.generate-modal__option',
       ) as NodeListOf<HTMLButtonElement>,
     ).map((option) => option.textContent?.trim());
     expect(labels).toEqual(['Beginner', 'Intermediate', 'Advanced', 'Expert']);
     // every option wears its tier's colours (the shared chip class)
     expect(tierOption('Expert')!.getAttribute('data-tier')).toBe('Expert');
+    // the difficulty row underneath keeps its own content — the modal floats
+    // above and never swaps the row (a blank board is a too-few board)
+    expect(fixture.nativeElement.querySelector('.difficulty__note')?.textContent).toBe(
+      'A valid puzzle needs at least 17 clues — 0 placed.',
+    );
   });
 
-  it('pressing the wand again closes the picker', async () => {
-    await openPicker();
-    expect(picker()).not.toBeNull();
+  it('closes via the ✕ button, a backdrop tap, or Escape — without generating', async () => {
+    await openModal();
 
-    wandButton().click();
+    const closeButton = fixture.nativeElement.querySelector(
+      '.generate-modal__close',
+    ) as HTMLButtonElement;
+    closeButton.click();
     await settle(fixture);
+    expect(modal()).toBeNull();
 
-    expect(picker()).toBeNull();
+    await openModal();
+    (modal() as HTMLElement).click(); // the backdrop (the card stops propagation)
+    await settle(fixture);
+    expect(modal()).toBeNull();
+
+    await openModal();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle(fixture);
+    expect(modal()).toBeNull();
+
+    expect(generatePuzzle).not.toHaveBeenCalled();
   });
 
   it('generates: replaces the board with the clues as readonly givens and rates it', async () => {
     generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Beginner', exact: true });
 
-    await openPicker();
+    await openModal();
     await pickTier('Beginner');
 
     expect(generatePuzzle).toHaveBeenCalledWith({ tier: 'Beginner' });
-    // the picker closes and the busy overlay is gone
-    expect(picker()).toBeNull();
+    // the modal closes and the busy overlay is gone
+    expect(modal()).toBeNull();
     expect(fixture.nativeElement.querySelector('.busy__overlay')).toBeNull();
     // the grid landed as readonly givens — the same shape a scan's clues get
     const clues = SAMPLE_1.flat().filter((digit) => digit > 0).length;
@@ -900,7 +919,7 @@ describe('PuzzleNewComponent generate', () => {
       return { grid: SAMPLE_1, tier: 'Beginner', exact: true };
     });
 
-    await openPicker();
+    await openModal();
     await pickTier('Beginner');
 
     expect(overlayAtGenerate).toBe(true);
@@ -910,7 +929,7 @@ describe('PuzzleNewComponent generate', () => {
   it('toasts the closest tier when the exact one was out of reach', async () => {
     generatePuzzle.mockReturnValue({ grid: SAMPLE_1, tier: 'Advanced', exact: false });
 
-    await openPicker();
+    await openModal();
     await pickTier('Expert');
 
     // the closest puzzle still lands on the board — the toast explains the miss
@@ -923,7 +942,7 @@ describe('PuzzleNewComponent generate', () => {
   it('toasts and keeps the board when the generator gives up', async () => {
     generatePuzzle.mockReturnValue(null);
 
-    await openPicker();
+    await openModal();
     await pickTier('Expert');
 
     expect(fixture.componentInstance.message).toBe(
