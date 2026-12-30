@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { CellValue, IPossibleValues, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
+import { IPossibleValues, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
+import { markAllCandidates } from '../../sudoku/domain/notes';
 
 @Injectable({
   providedIn: 'root',
@@ -10,15 +11,16 @@ export class SudokuUtils {
       row.forEach((cell) => {
         if (!cell.readonly) {
           cell.value = undefined;
-          this.clearPossibleValues(cell.possibleValues);
+          this.resetPossibleValues(cell.possibleValues);
         }
       });
     });
   }
 
-  clearPossibleValues(possibleValues: IPossibleValues) {
-    for (const key in possibleValues) {
-      possibleValues[key as CellValue] = false;
-    }
+  /** Restores every candidate to alive — the fresh-board default. A reset
+   *  clears the player's work, including the eliminations they made by hand
+   *  or that auto-elimination made for them. */
+  resetPossibleValues(possibleValues: IPossibleValues) {
+    markAllCandidates(possibleValues);
   }
 }

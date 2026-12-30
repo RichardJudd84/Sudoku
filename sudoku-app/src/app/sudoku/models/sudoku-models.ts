@@ -5,6 +5,15 @@ export type IPossibleValues = {
   [key in CellValue]: boolean;
 };
 
+/**
+ * The pencil-mark (candidate) sets. A slot is **alive** (`true`) while the
+ * digit is still a candidate for the cell, and **eliminated** (`false`) once
+ * ruled out — a fresh board carries every candidate alive, and eliminating
+ * (marking off by hand, or auto-elimination when a digit is placed) is the
+ * explicit act. Saves from before this flip carry all-false sets on untouched
+ * cells; `migrateLegacyCandidates` restores them on load.
+ */
+
 export interface ISudokuCell {
   value?: CellValue | null;
   possibleValues: IPossibleValues;

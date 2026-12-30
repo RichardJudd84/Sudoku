@@ -4,25 +4,22 @@ import { PuzzleNewComponent } from './views/puzzle-new/puzzle-new';
 import { SudokuPlayComponent } from './views/sudoku-play/sudoku-play';
 import { saveOnNavGuard } from './core/guards/save-on-nav-guard';
 
-const titleBase = 'Sudoku';
-
 export const routes: Routes = [
   {
     path: '',
-    title: titleBase,
     redirectTo: 'play',
     pathMatch: 'full',
   },
   {
     path: 'play',
-    title: titleBase + ': Solve puzzle',
+    title: 'Solve puzzle',
     canActivate: [savedGameGuard],
     canDeactivate: [saveOnNavGuard],
     component: SudokuPlayComponent,
   },
   {
     path: 'new',
-    title: titleBase + ': Enter puzzle',
+    title: 'Enter puzzle',
     component: PuzzleNewComponent,
   },
   {

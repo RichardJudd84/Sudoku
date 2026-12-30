@@ -1,11 +1,56 @@
 <H1 class="title">{{ title }}</H1>
-<button
-  type="button"
-  class="strategies-link"
-  [class.strategies-link--active]="strategies.visible()"
-  (click)="strategies.toggle()"
-  aria-label="Solving strategies"
-  title="Solving strategies"
->
-  <fa-icon [icon]="faBookOpen" />
-</button>
+<div class="actions">
+  <button
+    type="button"
+    class="header-action strategies-link"
+    [class.strategies-link--active]="strategies.visible()"
+    (click)="strategies.toggle()"
+    aria-label="Solving strategies"
+    title="Solving strategies"
+  >
+    <fa-icon [icon]="faBookOpen" />
+  </button>
+  <button
+    type="button"
+    class="header-action settings-link"
+    [class.header-action--active]="settingsOpen"
+    (click)="toggleSettings()"
+    aria-label="Settings"
+    title="Settings"
+  >
+    <fa-icon [icon]="faGear" />
+  </button>
+
+  @if (settingsOpen) {
+    <div class="settings-menu" role="menu" aria-label="Settings">
+      <div class="settings-menu__row">
+        <span class="settings-menu__label">Notes (pencil marks)</span>
+        <button
+          type="button"
+          class="settings-menu__toggle"
+          [class.settings-menu__toggle--on]="settings.notesActive"
+          role="switch"
+          [attr.aria-checked]="settings.notesActive"
+          (click)="updateSetting({ notesActive: !settings.notesActive })"
+        >
+          <span class="settings-menu__knob"></span>
+        </button>
+      </div>
+      @if (settings.notesActive) {
+        <div class="settings-menu__row settings-menu__row--nested">
+          <span class="settings-menu__label">Remove candidates automatically</span>
+          <button
+            type="button"
+            class="settings-menu__toggle"
+            [class.settings-menu__toggle--on]="settings.autoEliminate"
+            role="switch"
+            [attr.aria-checked]="settings.autoEliminate"
+            (click)="updateSetting({ autoEliminate: !settings.autoEliminate })"
+          >
+            <span class="settings-menu__knob"></span>
+          </button>
+        </div>
+      }
+    </div>
+  }
+</div>

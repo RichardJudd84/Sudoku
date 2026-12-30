@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-31",
+    "title": "Smart pencil marks",
+    "notes": [
+      "A new gear button in the header opens Settings: keep pencil marks on to manage them yourself, or leave them off and let the board maintain the candidates behind the scenes — your saved games carry over automatically.",
+      "With pencil marks on, a new \"Remove candidates automatically\" option takes the placed digits out of their row, column, and box candidates for you — off by default, so your marks stay yours; switch it on mid-game and it cleans up the candidates already on the board.",
+      "The header titles are shorter now — the app-name prefix is gone, so they no longer wrap on narrow screens."
+    ]
+  },
+  {
     "date": "2026-12-30",
     "title": "Stuck? Get a hint",
     "notes": [

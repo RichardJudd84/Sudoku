@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { BoardTier } from '../../sudoku/models/strategy';
+import { migrateLegacyCandidates } from '../../sudoku/domain/notes';
 
 /**
  * One saved puzzle and its difficulty rating. The rating is computed once, in
@@ -46,16 +47,21 @@ export class SudokuDataProvider {
   }
 
   /** Reads the saved envelope. Saves from before the envelope existed are a bare
-   *  9×9 array — they load as the puzzle itself, with no tier. */
+   *  9×9 array — they load as the puzzle itself, with no tier. Saves from
+   *  before candidates defaulted on carry all-false sets on their untouched
+   *  cells; those load with the fresh candidate set restored (see
+   *  `migrateLegacyCandidates`) — the migration is in-memory, and the play
+   *  view's next autosave persists it. */
   private read(): SavedPuzzle | undefined {
     const raw = localStorage.getItem(this.KEY);
     if (!raw) {
       return undefined;
     }
     const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return { puzzle: parsed as SudokuPuzzle };
-    }
-    return parsed as SavedPuzzle;
+    const saved: SavedPuzzle = Array.isArray(parsed)
+      ? { puzzle: parsed as SudokuPuzzle }
+      : (parsed as SavedPuzzle);
+    migrateLegacyCandidates(saved.puzzle);
+    return saved;
   }
 }

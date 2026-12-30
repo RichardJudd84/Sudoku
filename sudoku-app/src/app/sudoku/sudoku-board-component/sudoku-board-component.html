@@ -8,10 +8,10 @@
               class="cell"
               [cell]="cell"
               [(selectedValue)]="selectedValue"
-              [inputMode]="inputMode"
+              [inputMode]="effectiveInputMode"
               [conflicting]="conflicts().has(cell)"
-              [hideNotes]="overlay() !== null"
-              (edited)="cellEdited()"
+              [hideNotes]="overlay() !== null || !settings.notesActive"
+              (edited)="cellEdited(cell)"
               (clicked)="clicked.emit()"
             />
           }
@@ -186,26 +186,30 @@
           type="button"
           class="value_selector__button"
           [class.selected]="value === selectedValue"
-          [class.notes]="inputMode === 'POSSIBLE_VALUES'"
-          [class.new_puzzle]="inputMode === 'PUZZLE'"
+          [class.notes]="effectiveInputMode === 'POSSIBLE_VALUES'"
+          [class.new_puzzle]="effectiveInputMode === 'PUZZLE'"
           (click)="selectValue(value)"
         >
           {{ value }}
         </button>
       }
+      <!-- The value/notes mode toggle. Locked while the notes setting is off
+           (no pencil mode to switch to — the board stays in value mode) and
+           while entering clues (PUZZLE mode, as before). -->
       <button
         type="button"
         class="value_selector__button"
-        [class.notes]="inputMode === 'POSSIBLE_VALUES'"
-        [class.new_puzzle]="inputMode === 'PUZZLE'"
-        [disabled]="inputMode === 'PUZZLE'"
+        [class.notes]="effectiveInputMode === 'POSSIBLE_VALUES'"
+        [class.new_puzzle]="effectiveInputMode === 'PUZZLE'"
+        [disabled]="effectiveInputMode === 'PUZZLE' || !settings.notesActive"
+        [attr.title]="modeToggleTitle"
         (click)="inputModeControlClicked()"
       >
-        @if (inputMode === 'VALUE') {
+        @if (effectiveInputMode === 'VALUE') {
           <fa-icon [icon]="faPencil"></fa-icon>
-        } @else if (inputMode === 'POSSIBLE_VALUES') {
+        } @else if (effectiveInputMode === 'POSSIBLE_VALUES') {
           <fa-icon [icon]="faPenToSquare"></fa-icon>
-        } @else if (inputMode === 'PUZZLE') {
+        } @else if (effectiveInputMode === 'PUZZLE') {
           <fa-icon [icon]="faPen"></fa-icon>
         }
       </button>

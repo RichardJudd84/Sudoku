@@ -75,6 +75,10 @@ export class SudokuPlayComponent implements SaveOnNav {
 
   resetGame() {
     this.utils.resetGame(this.puzzle);
+    // the cells mutated in place — hand the board a new array reference so its
+    // wholesale-replacement pass re-runs: a reset restores every candidate to
+    // alive, so the givens must be re-eliminated from their units
+    this.puzzle = [...this.puzzle];
     this.dismissHint();
   }
 

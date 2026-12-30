@@ -98,6 +98,19 @@ describe('SudokuPlayComponent', () => {
     expect(chip()?.textContent).toBe('Intermediate');
   });
 
+  it('re-eliminates the givens through a reset — the restored candidates lose the placed digits again', () => {
+    (fixture.nativeElement.querySelector('app-reset-control button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // the given at r0c0 remains ...
+    expect(puzzle[0][0].value).toBe('5');
+    // ... and its digit is ruled out of its units again: a reset restores
+    // every candidate to alive, so the board's wholesale pass must re-run —
+    // without it the given's digit would linger as a live candidate
+    expect(puzzle[0][4].possibleValues['5']).toBe(false);
+    expect(puzzle[8][8].possibleValues['5']).toBe(true);
+  });
+
   it('new game navigates to the new-puzzle view', () => {
     (fixture.nativeElement.querySelector('app-new-control button') as HTMLButtonElement).click();
 

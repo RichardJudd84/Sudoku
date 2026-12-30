@@ -3,16 +3,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SudokuCellComponent } from './sudoku-cell-component';
 import { CellValue, IPossibleValues } from '../../models/sudoku-models';
 
-const noMarks = (): IPossibleValues => ({
-  1: false,
-  2: false,
-  3: false,
-  4: false,
-  5: false,
-  6: false,
-  7: false,
-  8: false,
-  9: false,
+/** A fresh cell's candidate set: every candidate alive (the new-board
+ *  default). Eliminating — `false` — is the explicit act. */
+const freshCandidates = (): IPossibleValues => ({
+  1: true,
+  2: true,
+  3: true,
+  4: true,
+  5: true,
+  6: true,
+  7: true,
+  8: true,
+  9: true,
 });
 
 describe('SudokuCellComponent', () => {
@@ -31,7 +33,7 @@ describe('SudokuCellComponent', () => {
     // the inputs must be set before change detection runs
     fixture.componentRef.setInput('cell', {
       value: null,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: false,
     });
     fixture.componentRef.setInput('selectedValue', '1' as CellValue);
@@ -45,7 +47,7 @@ describe('SudokuCellComponent', () => {
   });
 
   it('keeps a scanned given readonly in play mode', () => {
-    const cell = { value: '5' as CellValue, possibleValues: noMarks(), readonly: true };
+    const cell = { value: '5' as CellValue, possibleValues: freshCandidates(), readonly: true };
     fixture.componentRef.setInput('cell', cell);
     fixture.componentRef.setInput('selectedValue', '7' as CellValue);
     fixture.componentRef.setInput('inputMode', 'VALUE');
@@ -58,7 +60,7 @@ describe('SudokuCellComponent', () => {
   });
 
   it('lets a scanned given be corrected in puzzle mode', () => {
-    const cell = { value: '5' as CellValue, possibleValues: noMarks(), readonly: true };
+    const cell = { value: '5' as CellValue, possibleValues: freshCandidates(), readonly: true };
     fixture.componentRef.setInput('cell', cell);
     fixture.componentRef.setInput('selectedValue', '7' as CellValue);
     fixture.componentRef.setInput('inputMode', 'PUZZLE');
@@ -71,7 +73,7 @@ describe('SudokuCellComponent', () => {
   });
 
   it('clears a scanned given when its own number is pressed again in puzzle mode', () => {
-    const cell = { value: '5' as CellValue, possibleValues: noMarks(), readonly: true };
+    const cell = { value: '5' as CellValue, possibleValues: freshCandidates(), readonly: true };
     fixture.componentRef.setInput('cell', cell);
     fixture.componentRef.setInput('selectedValue', '5' as CellValue);
     fixture.componentRef.setInput('inputMode', 'PUZZLE');
@@ -86,7 +88,7 @@ describe('SudokuCellComponent', () => {
   it('marks a needs-check clue in puzzle mode, and only in puzzle mode', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
     };
@@ -106,7 +108,7 @@ describe('SudokuCellComponent', () => {
   it('opens the check picker on a flagged cell without touching the clue', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
       checkCandidates: ['4', '7'] as CellValue[],
@@ -143,7 +145,7 @@ describe('SudokuCellComponent', () => {
   it('choosing a digit in the picker sets the clue and clears the flag', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
       checkCandidates: ['4', '7'] as CellValue[],
@@ -168,7 +170,7 @@ describe('SudokuCellComponent', () => {
   it('keeping the guess in the picker confirms the clue and clears the flag', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
       checkCandidates: ['4', '7'] as CellValue[],
@@ -193,7 +195,7 @@ describe('SudokuCellComponent', () => {
   it('declares a flagged cell empty from the picker', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
       checkCandidates: ['4', '7'] as CellValue[],
@@ -216,7 +218,7 @@ describe('SudokuCellComponent', () => {
   it('closes the picker on a tap outside without changing the clue', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
       checkCandidates: ['4', '7'] as CellValue[],
@@ -240,7 +242,7 @@ describe('SudokuCellComponent', () => {
   it('edits a flagged cell directly when a digit is typed on it', () => {
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
       checkCandidates: ['4', '7'] as CellValue[],
@@ -266,7 +268,7 @@ describe('SudokuCellComponent', () => {
     // suggestions: the picker must still work, showing the current guess
     const cell = {
       value: '4' as CellValue,
-      possibleValues: noMarks(),
+      possibleValues: freshCandidates(),
       readonly: true,
       needsCheck: true,
     };
@@ -312,7 +314,7 @@ describe('SudokuCellComponent', () => {
     it('stays silent on a readonly cell in play mode', () => {
       fixture.componentRef.setInput('cell', {
         value: '5' as CellValue,
-        possibleValues: noMarks(),
+        possibleValues: freshCandidates(),
         readonly: true,
       });
       fixture.detectChanges();
@@ -329,9 +331,11 @@ describe('SudokuCellComponent', () => {
 
       clickCell();
 
+      // the mark-off is an elimination — the digit leaves the candidate set
+      // (alive by default, ruled out on the tap)
+      expect(component.cell.possibleValues['1']).toBe(false);
       // a candidate is a suggestion, not a claim: never validated, never
       // announced
-      expect(component.cell.possibleValues['1']).toBe(true);
       expect(edited).not.toHaveBeenCalled();
     });
 
@@ -359,7 +363,7 @@ describe('SudokuCellComponent', () => {
       // cell in place, so the second half needs a new object to be flagged
       const flaggedCell = () => ({
         value: '4' as CellValue,
-        possibleValues: noMarks(),
+        possibleValues: freshCandidates(),
         readonly: true,
         needsCheck: true,
         checkCandidates: ['4', '7'] as CellValue[],
@@ -421,7 +425,7 @@ describe('SudokuCellComponent', () => {
     it('announces a tap on a readonly cell — it edits nothing', () => {
       fixture.componentRef.setInput('cell', {
         value: '5' as CellValue,
-        possibleValues: noMarks(),
+        possibleValues: freshCandidates(),
         readonly: true,
       });
       fixture.detectChanges();
@@ -438,7 +442,8 @@ describe('SudokuCellComponent', () => {
 
       clickCell();
 
-      expect(component.cell.possibleValues['1']).toBe(true);
+      // the tap marked the selected digit off — an elimination, still no edit
+      expect(component.cell.possibleValues['1']).toBe(false);
       expect(clicked).toHaveBeenCalledTimes(1);
     });
 
@@ -473,26 +478,27 @@ describe('SudokuCellComponent', () => {
     }
 
     it('renders the pencil marks by default', () => {
-      const marks = noMarks();
-      marks['3'] = true;
+      // a fresh cell carries every candidate alive; one eliminated slot renders
+      // nothing, the alive ones their digit
+      const marks = freshCandidates();
+      marks['7'] = false;
       setCell(marks, false);
 
       // the keyvalue pipe renders the marks in 1..9 order, so index 2 is 3
-      const marks3 = fixture.nativeElement.querySelectorAll('.possible_value')[2];
-      expect(marks3.textContent).toContain('3');
+      const digits = fixture.nativeElement.querySelectorAll('.possible_value');
+      expect(digits[2].textContent).toContain('3');
+      // index 6 is 7 — eliminated, so its slot renders no digit
+      expect(digits[6].textContent).not.toContain('7');
     });
 
     it('hides the pencil marks when the board hides them', () => {
-      const marks = noMarks();
-      marks['3'] = true;
-      setCell(marks, true);
+      setCell(freshCandidates(), true);
 
       expect(fixture.nativeElement.querySelector('.possible_value__container')).toBeNull();
     });
 
     it('shows the pencil marks again when the flag goes false', () => {
-      const marks = noMarks();
-      marks['3'] = true;
+      const marks = freshCandidates();
       setCell(marks, true);
       setCell(marks, false);
 

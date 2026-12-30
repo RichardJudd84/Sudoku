@@ -1,5 +1,11 @@
 import { Injectable } from '@angular/core';
-import { SudokuPuzzle, ISudokuCell, CellValue } from '../../sudoku/models/sudoku-models';
+import {
+  SudokuPuzzle,
+  ISudokuCell,
+  CellValue,
+  IPossibleValues,
+} from '../../sudoku/models/sudoku-models';
+import { cellValues } from '../../sudoku/models/sudoku-constants';
 
 @Injectable({
   providedIn: 'root',
@@ -23,17 +29,19 @@ export class SudokuBuilder {
       value: cellValue ?? null,
       readonly: !!cellValue,
       needsCheck: false,
-      possibleValues: {
-        1: false,
-        2: false,
-        3: false,
-        4: false,
-        5: false,
-        6: false,
-        7: false,
-        8: false,
-        9: false,
-      },
+      // Every candidate starts alive: an unmarked digit is a candidate, and
+      // ruling one out — marking it off, or auto-elimination when a digit is
+      // placed — is the explicit act. (Saves from before this flip carry
+      // all-false sets and migrate in SudokuDataProvider.)
+      possibleValues: freshCandidates(),
     };
   }
+}
+
+function freshCandidates(): IPossibleValues {
+  const values = {} as IPossibleValues;
+  for (const value of cellValues) {
+    values[value] = true;
+  }
+  return values;
 }
