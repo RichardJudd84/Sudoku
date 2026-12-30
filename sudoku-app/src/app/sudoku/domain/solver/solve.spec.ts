@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { solve, ratePuzzle } from './solve';
+import { solve, ratePuzzle, nextSteps } from './solve';
+import { createSolveState, applyStep } from './board';
 import { TECHNIQUES } from './techniques/registry';
 import { SudokuPuzzle, ISudokuCell, CellValue, IPossibleValues } from '../../models/sudoku-models';
 import { cellValues } from '../../models/sudoku-constants';
@@ -223,5 +224,71 @@ describe('solve', () => {
     expect(result.stopped).toBe('stuck');
     expect(result.trace).toEqual([]);
     expect(ratePuzzle(puzzle, RATINGS)).toBe(0);
+  });
+});
+
+/**
+ * `nextSteps` — the hint feature's picker feed: every technique that can fire
+ * on the board right now, in registry order. The first entry is exactly what
+ * the driver would apply next; the rest are the player's alternatives.
+ */
+describe('nextSteps', () => {
+  it('leads with the step the driver applies next', () => {
+    // the driver walks the same registry with the same legality filters, so
+    // its first trace entry and nextSteps' first step must agree — for every
+    // acceptance sample that has work to do
+    for (const [name, grid] of Object.entries(GRIDS)) {
+      const puzzle = toPuzzle(grid);
+      const state = createSolveState(puzzle);
+      const steps = nextSteps(state);
+      const result = solve(puzzle);
+      expect(steps.length, name).toBeGreaterThan(0);
+      expect(steps[0], name).toEqual(result.trace[0].step);
+      expect(steps[0].strategyId, name).toBe(result.trace[0].strategyId);
+    }
+  });
+
+  it('keeps registry order — easiest technique first', () => {
+    const orderOf = new Map(TECHNIQUES.map((t, i) => [t.strategyId, i]));
+    for (const grid of Object.values(GRIDS)) {
+      const steps = nextSteps(createSolveState(toPuzzle(grid)));
+      for (let i = 1; i < steps.length; i++) {
+        expect(orderOf.get(steps[i].strategyId)!).toBeGreaterThan(
+          orderOf.get(steps[i - 1].strategyId)!,
+        );
+      }
+    }
+  });
+
+  it('returns only legal, non-no-op steps', () => {
+    // the driver's two filters: a step must apply (not illegal) and change
+    // the board (not a no-op) — nextSteps applies the same checks
+    const steps = nextSteps(createSolveState(toPuzzle(GRIDS['sample-2'])));
+    expect(steps.length).toBeGreaterThan(0);
+    const state = createSolveState(toPuzzle(GRIDS['sample-2']));
+    for (const step of steps) {
+      const next = applyStep(state, step);
+      expect(next).not.toBeNull();
+      const changed =
+        next!.grid.some((d, i) => d !== state.grid[i]) ||
+        next!.candidates.some((m, i) => m !== state.candidates[i]);
+      expect(changed).toBe(true);
+    }
+  });
+
+  it('returns nothing when no technique fires — a solved or blank board', () => {
+    expect(nextSteps(createSolveState(toPuzzle(fullGrid())))).toEqual([]);
+    expect(
+      nextSteps(createSolveState(toPuzzle(Array.from({ length: 9 }, () => Array(9).fill(0))))),
+    ).toEqual([]);
+  });
+
+  it('does not mutate the input state', () => {
+    const state = createSolveState(toPuzzle(GRIDS['sample-4']));
+    const gridBefore = [...state.grid];
+    const candidatesBefore = [...state.candidates];
+    nextSteps(state);
+    expect(state.grid).toEqual(gridBefore);
+    expect(state.candidates).toEqual(candidatesBefore);
   });
 });

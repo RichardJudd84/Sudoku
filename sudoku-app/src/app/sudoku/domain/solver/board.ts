@@ -107,6 +107,47 @@ const PEER_SETS: Set<number>[] = PEERS.map((peers) => new Set(peers));
 /** True when cells `a` and `b` share a row, column, or box. */
 export const sees = (a: number, b: number): boolean => PEER_SETS[a].has(b);
 
+/**
+ * Groups a set of cell indices into contiguous line runs — the segments a
+ * technique's eliminations travel along (a fish's cover columns, a pointing's
+ * line out of the box, a chain's links). Consecutive cells in the same row or
+ * column merge into one run; everything else stays a single-cell run (a point).
+ *
+ * Used to fill a technique step's `context.lines`: each run becomes a segment
+ * from its first cell to its last, which the board's SVG overlay draws between
+ * the two cell centres. A single-cell run is a point (a pair of equal indices).
+ */
+export function runsOf(indices: readonly number[]): Array<[number, number]> {
+  // A *set* of indices: dedupe first, so a step that removes two digits from
+  // the same cell (a UR Type 1's extra cell) yields one run, not two overlapping
+  // ones the overlay would draw as stacked dots.
+  const sorted = [...new Set(indices)].sort((a, b) => a - b);
+  const runs: Array<[number, number]> = [];
+  if (sorted.length === 0) return runs;
+  let start = sorted[0];
+  let end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    const cur = sorted[i];
+    const prevRow = (prev / 9) | 0;
+    const curRow = (cur / 9) | 0;
+    const sameRow = prevRow === curRow;
+    const sameCol = prev % 9 === cur % 9;
+    const contiguous = sameRow
+      ? cur % 9 === (prev % 9) + 1
+      : sameCol && curRow === prevRow + 1;
+    if (contiguous) {
+      end = cur;
+    } else {
+      runs.push([start, end]);
+      start = cur;
+      end = cur;
+    }
+  }
+  runs.push([start, end]);
+  return runs;
+}
+
 // ---------------------------------------------------------------------------
 // Solve state
 // ---------------------------------------------------------------------------
@@ -173,6 +214,53 @@ export function isEmptyState(state: SolveState): boolean {
 // ---------------------------------------------------------------------------
 
 /**
+ * The pattern a technique reasoned about, for visualization (the hint
+ * feature): the shapes the technique's deduction stands on, separate from what
+ * it concludes (placements and eliminations live on the step itself). Pure
+ * data — the UI draws circles on `cells`, borders around `units`, lines along
+ * `lines`, arrows along `arrows`, and the naked single's candidate picture on
+ * `candidates`. Every field is optional: a technique reports the context it
+ * has, and a step without one still visualizes through its eliminations
+ * (struck-through candidates) and placements (circled digits).
+ */
+export interface TechniqueContext {
+  /** The cells forming the technique's pattern — drawn as circles. */
+  cells?: number[];
+  /** The units (rows, columns, and boxes, as cell-index lists matching
+   *  `UNITS`) the technique reasons about — drawn as borders around the
+   *  unit. The UI derives the shape from the cells (nine in one row = a row,
+   *  nine in one column = a column, otherwise a box). */
+  units?: number[][];
+  /** Line segments the overlay draws, each a pair of cell indices. Run-based
+   *  techniques emit `runsOf(elimination indices)` (the run's endpoints; a
+   *  pair of equal indices is a point, a lone eliminated cell). */
+  lines?: Array<[number, number]>;
+  /** Directed reasoning lines — the overlay draws an arrowhead on the target
+   *  end and crosses the target cell out corner to corner. Hidden-single
+   *  emits one per (blocker, eliminated cell) pair: from the clue that rules
+   *  the digit out, to the cell it rules it out of. The run-based `lines`
+   *  have no inherent direction and stay undecorated. */
+  arrows?: Array<[number, number]>;
+  /** Naked single's candidate picture — the technique's whole story in one
+   *  cell: its nine candidates as they stand, the survivor (`kept`, the digit
+   *  the step places) and the eight eliminated ones, each with the placed
+   *  peers (`blockers`) that rule it out. The overlay draws the candidates as
+   *  a 3×3 grid inside the cell — the kept digit highlighted, the eliminated
+   *  struck through — and links each eliminator to the cell. `blockers` is
+   *  empty when no placed peer rules the digit out (a mid-trace mask shrunk
+   *  by an earlier technique); the overlay draws no link for it. The hint flow
+   *  works on a fresh state, where every eliminated digit has a blocker. */
+  candidates?: {
+    /** The cell the picture is about. */
+    index: number;
+    /** The digit that survives — the move to make. */
+    kept: number;
+    /** The eliminated candidates, ascending. */
+    eliminated: Array<{ digit: number; blockers: number[] }>;
+  };
+}
+
+/**
  * What a technique concludes: place digits in (currently empty) cells and/or
  * remove candidate digits from cells. `strategyId` names the technique from
  * `strategies.json` so the driver can trace and rate it.
@@ -181,6 +269,10 @@ export interface TechniqueStep {
   strategyId: string;
   placements?: Array<{ index: number; digit: number }>;
   eliminations?: Array<{ index: number; digits: number[] }>;
+  /** The pattern the deduction stands on, for visualization (see
+   *  `TechniqueContext`). Optional — the driver, the rating, and the solution
+   *  counter never read it. */
+  context?: TechniqueContext;
 }
 
 /** A solving technique: inspects a state and returns its first conclusion, or `null`. */

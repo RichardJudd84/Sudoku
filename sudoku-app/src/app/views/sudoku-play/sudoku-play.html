@@ -1,13 +1,92 @@
 <div class="controls__container">
   <app-sudoku-contols>
+    <app-hint-control (click)="showHint()" />
     <app-reset-control (click)="resetGame()" />
     <app-new-control (click)="newGame()" />
   </app-sudoku-contols>
 </div>
-<div class="difficulty__container">
-  @if (tier) {
+<!-- The difficulty row only exists when there is a tier to show: the solve
+     view's rating is static (read once from the save), so an empty reserved
+     row would just be dead space between the controls and the board. -->
+@if (tier) {
+  <div class="difficulty__container">
     <span class="difficulty__label">Difficulty</span>
     <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
-  }
+  </div>
+}
+<!-- The hint card: an expander sitting in its own space between the controls
+     and the board (16px above, 8px below — see the SCSS). Collapsed, the head
+     (technique name + tier chip) and the step's conclusion are all the player
+     needs to act on, and the board's visualization stays fully visible.
+     Tapping the head (or the chevron) expands the body — the technique's
+     description and the other firing techniques as a horizontally scrolling
+     chip strip — which drops over the board as a floating panel (absolute,
+     anchored to the card) instead of pushing the board down, so the head never
+     moves and the grid stays put beneath. Closes via ✕, Escape, the hint
+     button again, any placed-value edit, or a reset. -->
+@if (hint) {
+  <div class="hint__card" role="status">
+    <div class="hint__head" [class.expandable]="activeOption !== null" (click)="toggleHintBody()">
+      @if (activeOption) {
+        <span class="hint__name">{{ activeOption.technique.name }}</span>
+        <span
+          class="difficulty-chip"
+          [attr.data-tier]="activeOption.technique.difficulty.tier"
+          >{{ activeOption.technique.difficulty.tier }} ·
+          {{ activeOption.technique.difficulty.rating }}</span
+        >
+      } @else {
+        <span class="hint__name">Hint</span>
+      }
+      <span class="hint__actions">
+        @if (activeOption) {
+          <button
+            type="button"
+            class="hint__toggle"
+            [attr.aria-expanded]="hintExpanded"
+            [attr.aria-label]="hintExpanded ? 'collapse the hint' : 'expand the hint'"
+            (click)="$event.stopPropagation(); toggleHintBody()"
+          >
+            <fa-icon [icon]="hintExpanded ? faChevronUp : faChevronDown"></fa-icon>
+          </button>
+        }
+        <button
+          type="button"
+          class="hint__close"
+          aria-label="dismiss the hint"
+          (click)="$event.stopPropagation(); dismissHint()"
+        >
+          &#10005;
+        </button>
+      </span>
+    </div>
+    @if (activeOption) {
+      <p class="hint__conclusion">{{ conclusion(activeOption.step) }}</p>
+    } @else {
+      <p class="hint__message">{{ hint.message }}</p>
+    }
+    @if (hintExpanded && activeOption) {
+      <div class="hint__body">
+        <p class="hint__description">{{ activeOption.technique.description }}</p>
+        @if (hint.options && hint.options.length > 1) {
+          <div class="hint__alternatives" aria-label="Techniques that fire on this board">
+            @for (option of hint.options; track option.strategyId) {
+              <button
+                type="button"
+                class="difficulty-chip hint__alternative"
+                [attr.data-tier]="option.technique.difficulty.tier"
+                [class.selected]="option === activeOption"
+                (click)="chooseHint(option)"
+              >
+                {{ option.technique.name }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+}
+<div class="board__container">
+  <app-sudoku-board [cells]="puzzle" [hint]="activeOption?.step" (edited)="onBoardEdited()" />
 </div>
-<div class="board__container"><app-sudoku-board [cells]="puzzle" /></div>

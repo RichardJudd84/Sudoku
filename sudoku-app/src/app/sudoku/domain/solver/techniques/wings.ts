@@ -1,4 +1,14 @@
-import { SolveState, TechniqueStep, bitOf, digitsOf, PEERS, popcount, sees, UNITS } from '../board';
+import {
+  SolveState,
+  TechniqueStep,
+  bitOf,
+  digitsOf,
+  PEERS,
+  popcount,
+  runsOf,
+  sees,
+  UNITS,
+} from '../board';
 
 /**
  * XY-Wing.
@@ -45,7 +55,11 @@ export function findXYWing(state: SolveState): TechniqueStep | null {
         if (p.tail !== q.tail || p.fixed === q.fixed) continue;
         const eliminations = eliminateFromCellsSeeingBoth(state, p.tail, p.index, q.index);
         if (eliminations) {
-          return { strategyId: 'xy-wing', eliminations };
+          return {
+            strategyId: 'xy-wing',
+            eliminations,
+            context: { cells: [pivot, p.index, q.index], lines: runsOf(eliminations.map((e) => e.index)) },
+          };
         }
       }
     }
@@ -102,7 +116,14 @@ export function findXYZWing(state: SolveState): TechniqueStep | null {
         for (const p2 of pincers2) {
           const eliminations = eliminateFromCellsSeeingTriple(state, z, pivot, p1, p2);
           if (eliminations) {
-            return { strategyId: 'xyz-wing', eliminations };
+            return {
+              strategyId: 'xyz-wing',
+              eliminations,
+              context: {
+                cells: [pivot, p1, p2],
+                lines: runsOf(eliminations.map((e) => e.index)),
+              },
+            };
           }
         }
       }
@@ -136,24 +157,33 @@ export function findWWing(state: SolveState): TechniqueStep | null {
       const [x] = digitsOf(m1);
 
       // Strong link on x between a cell seeing p1 and a cell seeing p2 that
-      // also see each other.
+      // also see each other. Capture the first connected pair (a, b) — the
+      // context draws the link's two cells.
       const aCells = strongLinksFor(state, x, p1);
       const bCells = strongLinksFor(state, x, p2);
-      let connected = false;
+      let link: [number, number] | null = null;
       for (const a of aCells) {
         for (const b of bCells) {
           if (a !== b && sees(a, b)) {
-            connected = true;
+            link = [a, b];
             break;
           }
         }
-        if (connected) break;
+        if (link) break;
       }
-      if (!connected) continue;
+      if (!link) continue;
+      const [a, b] = link;
 
       const eliminations = eliminateFromCellsSeeingBoth(state, x, p1, p2);
       if (eliminations) {
-        return { strategyId: 'w-wing', eliminations };
+        return {
+          strategyId: 'w-wing',
+          eliminations,
+          context: {
+            cells: [p1, p2, a, b],
+            lines: runsOf(eliminations.map((e) => e.index)),
+          },
+        };
       }
     }
   }

@@ -43,6 +43,150 @@
       background-color: lightyellow;
       border-radius: 8px;
       border: 4px solid black;
+      /* The hint overlay's positioning context: an absolutely-positioned
+         child's containing block is this padding box — exactly the 9×9 grid
+         area inside the 4px border. */
+      position: relative;
+    }
+
+    /* The hint visualization (see the template): the SVG fills the board's
+       padding box (inset: 0) and paints in board-grid units — the viewBox is
+       9×9, so stroke widths below are fractions of one cell and scale with
+       --boardSide. The placement digits are HTML spans (not SVG text) so they
+       inherit the app's font scaling; both are click-through, a hint never
+       intercepts the player's taps. */
+    .hint__overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+
+      /* A unit the technique reasons about: a dashed rounded border inside the
+         grid lines. */
+      .hint__unit {
+        fill: none;
+        stroke: var(--hintColor);
+        stroke-width: 0.1;
+        stroke-dasharray: 0.32 0.2;
+      }
+
+      /* A run along which values are eliminated. */
+      .hint__line {
+        stroke: var(--hintColor);
+        stroke-width: 0.08;
+        stroke-linecap: round;
+      }
+
+      /* A reasoning arrow (hidden single: from a blocking clue to the cell it
+         rules the digit out of) — the one shape in the second hint colour,
+         plus the arrowhead marker the template hangs on its end. */
+      .hint__arrow {
+        stroke: var(--hintArrowColor);
+        stroke-width: 0.08;
+        stroke-linecap: round;
+      }
+
+      /* The reasoning arrow's arrowhead (the marker path in the template's
+         <defs>), matching its shaft. */
+      .hint__arrowhead {
+        fill: var(--hintArrowColor);
+      }
+
+      /* The corner-to-corner cross on a cell the arrows rule out — dashed
+         tighter than the unit border. No round caps: they would stretch each
+         dash across the gap and blur the cross back into a solid. */
+      .hint__cross {
+        stroke: var(--hintColor);
+        stroke-width: 0.07;
+        stroke-dasharray: 0.12 0.08;
+      }
+
+      /* A single eliminated cell (a one-cell run). */
+      .hint__dot {
+        fill: var(--hintColor);
+      }
+
+      /* A cell of the technique's pattern — dashed tighter than the unit
+         border. */
+      .hint__ring {
+        fill: none;
+        stroke: var(--hintColor);
+        stroke-width: 0.07;
+        stroke-dasharray: 0.12 0.08;
+      }
+
+      /* The placement's ring — filled with a sheer wash of the placement
+         colour (white was invisible against the lightyellow board), stroked
+         in the same colour: the one ring that says "this cell takes this
+         digit". It fills the cell and overlaps the dashed unit border by
+         design — the wash is sheer, so the blue dashes still read through it. */
+      .hint__place {
+        fill: var(--hintPlaceColor);
+        fill-opacity: 0.2;
+        stroke: var(--hintPlaceColor);
+      }
+    }
+
+    /* The digit the technique would place, inside the filled ring — at the
+       same size as a cell's own digits, in the placement colour, so it reads
+       as the move to make rather than board state. */
+    .hint__digit {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: calc((var(--boardSide) / 9) * 0.8);
+      font-weight: 700;
+      color: var(--hintPlaceColor);
+    }
+
+    /* The naked single's candidate picture: the cell's nine candidates as a
+       3×3 grid exactly over the cell (left/top are the cell's top-left
+       corner; a ninth of the board is one cell) — the pencil-mark idiom at
+       the same size, so it reads as "the notes this cell keeps". The
+       survivor wears the placement colour; the eliminated ones are struck
+       through in the hint colour, the same diagonal the hint draws across
+       the player's own pencil marks. Click-through: a hint never intercepts
+       the player's taps. */
+    .hint__candidates {
+      position: absolute;
+      width: calc(100% / 9);
+      height: calc(100% / 9);
+      display: grid;
+      grid-template-rows: repeat(3, 1fr);
+      grid-template-columns: repeat(3, 1fr);
+      font-size: calc((var(--boardSide) / 9) * 0.8);
+      pointer-events: none;
+
+      .hint__candidate {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+        color: var(--possibleValueColor);
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 0.3em;
+
+        &.kept {
+          color: var(--hintPlaceColor);
+          font-weight: 700;
+          /* the survivor a touch bigger than the struck candidates, so the
+             eye lands on it without reading it as a different kind of mark */
+          font-size: 0.36em;
+        }
+
+        &.struck::after {
+          content: '';
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 50%;
+          height: max(1.5px, calc(var(--boardSide, 300px) * 0.006));
+          background-color: var(--hintColor);
+          transform: rotate(-45deg);
+        }
+      }
     }
 
     .cell {

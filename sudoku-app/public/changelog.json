@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-30",
+    "title": "Stuck? Get a hint",
+    "notes": [
+      "A new lightbulb button on the solve screen explains the next technique that applies to your position — with the rule in plain language and what it concludes.",
+      "The technique's pattern is drawn right on the board: the cells and units it works on, the candidates it rules out, and the digit it places.",
+      "Several techniques can apply at once — tap any of the suggestions to see how that one would play out."
+    ]
+  },
+  {
     "date": "2026-12-29",
     "title": "An honest difficulty scale",
     "notes": [

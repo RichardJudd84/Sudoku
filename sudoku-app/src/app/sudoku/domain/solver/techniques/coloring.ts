@@ -1,4 +1,4 @@
-import { SolveState, TechniqueStep, bitOf, sees, UNITS } from '../board';
+import { SolveState, TechniqueStep, bitOf, runsOf, sees, UNITS } from '../board';
 
 /**
  * Simple Coloring.
@@ -20,6 +20,8 @@ import { SolveState, TechniqueStep, bitOf, sees, UNITS } from '../board';
  */
 export function findSimpleColoring(state: SolveState): TechniqueStep | null {
   const eliminations: Array<{ index: number; digits: number[] }> = [];
+  // The chain cells behind the eliminations — the pattern the hint draws.
+  const patternCells = new Set<number>();
 
   for (let digit = 1; digit <= 9; digit++) {
     for (const comp of colorComponents(state, digit)) {
@@ -31,6 +33,8 @@ export function findSimpleColoring(state: SolveState): TechniqueStep | null {
       const aConflicts = conflictsInUnits(colorA);
       const bConflicts = conflictsInUnits(colorB);
       if (aConflicts && bConflicts) continue; // both states impossible — skip
+
+      const before = eliminations.length;
 
       // Rule 2: the conflicting colour is false everywhere.
       if (aConflicts || bConflicts) {
@@ -51,11 +55,20 @@ export function findSimpleColoring(state: SolveState): TechniqueStep | null {
           eliminations.push({ index: i, digits: [digit] });
         }
       }
+
+      if (eliminations.length > before) {
+        for (const cell of comp) patternCells.add(cell);
+      }
     }
   }
 
-  return dedupe(eliminations).length > 0
-    ? { strategyId: 'simple-coloring', eliminations: dedupe(eliminations) }
+  const unique = dedupe(eliminations);
+  return unique.length > 0
+    ? {
+        strategyId: 'simple-coloring',
+        eliminations: unique,
+        context: { cells: [...patternCells], lines: runsOf(unique.map((e) => e.index)) },
+      }
     : null;
 }
 
@@ -80,6 +93,8 @@ export function findSimpleColoring(state: SolveState): TechniqueStep | null {
  */
 export function findMultiColoring(state: SolveState): TechniqueStep | null {
   const eliminations: Array<{ index: number; digits: number[] }> = [];
+  // The two chains' cells behind the eliminations — the pattern the hint draws.
+  const patternCells = new Set<number>();
 
   for (let digit = 1; digit <= 9; digit++) {
     const chains: Array<{ a: number[]; b: number[] }> = [];
@@ -110,6 +125,7 @@ export function findMultiColoring(state: SolveState): TechniqueStep | null {
           { same1: c1.b, same2: c2.a, opp1: c1.a, opp2: c2.b },
         ];
 
+        const before = eliminations.length;
         for (const { same1, same2, opp1, opp2 } of alignments) {
           if (!anySees(same1, same2)) continue; // not a same-colour link
           for (let t = 0; t < 81; t++) {
@@ -122,12 +138,21 @@ export function findMultiColoring(state: SolveState): TechniqueStep | null {
             }
           }
         }
+        if (eliminations.length > before) {
+          for (const cell of inChains) patternCells.add(cell);
+        }
       }
     }
   }
 
   const unique = dedupe(eliminations);
-  return unique.length > 0 ? { strategyId: 'multi-coloring', eliminations: unique } : null;
+  return unique.length > 0
+    ? {
+        strategyId: 'multi-coloring',
+        eliminations: unique,
+        context: { cells: [...patternCells], lines: runsOf(unique.map((e) => e.index)) },
+      }
+    : null;
 }
 
 /**
@@ -177,7 +202,16 @@ export function findSkyscraper(state: SolveState): TechniqueStep | null {
           }
         }
         if (found.length > 0) {
-          return { strategyId: 'skyscraper', eliminations: found };
+          return {
+            strategyId: 'skyscraper',
+            eliminations: found,
+            context: {
+              // The pattern: the two base cells (the shared column) and the two
+              // roof cells.
+              cells: [r1 * 9 + base, r2 * 9 + base, roofACell, roofBCell],
+              lines: runsOf(found.map((e) => e.index)),
+            },
+          };
         }
       }
     }

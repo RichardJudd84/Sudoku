@@ -92,6 +92,31 @@ export function ratePuzzle(puzzle: SudokuPuzzle, ratings: Record<string, number>
   return rating;
 }
 
+/**
+ * Every technique that can fire on `state` right now — the hint feature's
+ * picker feed. Walks the registry in order (the same order the driver walks)
+ * and keeps each technique's first step that is legal (`applyStep` accepts it)
+ * and not a no-op, applying the same two checks the driver applies. The first
+ * entry is exactly what the driver would apply next (the "next technique");
+ * the rest are the player's alternatives.
+ *
+ * Pure: the input state is not mutated. An empty array means the technique
+ * set is stuck on this board (nothing fires) — the hint flow turns that into
+ * a graceful message, not a crash.
+ */
+export function nextSteps(state: SolveState): Array<TechniqueStep> {
+  const steps: Array<TechniqueStep> = [];
+  for (const technique of TECHNIQUES) {
+    const step = technique.find(state);
+    if (step === null) continue;
+    const next = applyStep(state, step);
+    if (next === null) continue; // illegal step — the driver would skip it too
+    if (sameState(state, next)) continue; // no-op step — the driver would skip it too
+    steps.push(step);
+  }
+  return steps;
+}
+
 /** True when two states have identical grids and candidates. */
 function sameState(a: SolveState, b: SolveState): boolean {
   for (let i = 0; i < 81; i++) {

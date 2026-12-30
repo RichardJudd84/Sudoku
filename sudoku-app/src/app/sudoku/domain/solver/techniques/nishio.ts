@@ -30,7 +30,11 @@ export function findNishio(state: SolveState): TechniqueStep | null {
 
     for (const digit of digitsOf(mask)) {
       if (contradictsAfterTrial(state, i, digit)) {
-        return { strategyId: 'nishio', eliminations: [{ index: i, digits: [digit] }] };
+        return {
+          strategyId: 'nishio',
+          eliminations: [{ index: i, digits: [digit] }],
+          context: { cells: [i] },
+        };
       }
     }
   }

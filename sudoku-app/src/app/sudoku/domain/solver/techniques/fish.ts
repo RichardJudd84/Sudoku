@@ -7,6 +7,9 @@ import {
   combinations,
   idxOf,
   sees,
+  runsOf,
+  ROWS,
+  COLS,
 } from '../board';
 
 /**
@@ -57,7 +60,21 @@ export function findFish(state: SolveState, k: number, strategyId: string): Tech
         }
       }
       if (eliminations.length > 0) {
-        return { strategyId, eliminations };
+        // The pattern: the base rows' candidate cells for the digit (all inside
+        // the cover columns), bordered by the base rows and the cover columns.
+        const patternCells: number[] = [];
+        for (const r of rowPick) {
+          for (const c of colsByRow[r]) patternCells.push(idxOf(r, c));
+        }
+        return {
+          strategyId,
+          eliminations,
+          context: {
+            cells: patternCells,
+            units: [...rowPick.map((r) => ROWS[r]), ...[...coverCols].map((c) => COLS[c])],
+            lines: runsOf(eliminations.map((e) => e.index)),
+          },
+        };
       }
     }
   }
@@ -119,7 +136,18 @@ export function findFinnedXWing(state: SolveState): TechniqueStep | null {
         }
       }
       if (eliminations.length > 0) {
-        return { strategyId: 'finned-x-wing', eliminations };
+        return {
+          strategyId: 'finned-x-wing',
+          eliminations,
+          context: {
+            // The pattern: the top row's three candidates (the two corners plus
+            // the fin) and the bottom row's clean pair, bordered by the two base
+            // rows and the two cover columns.
+            cells: [idxOf(top, bc1), idxOf(top, bc2), finIdx, idxOf(bottom, bc1), idxOf(bottom, bc2)],
+            units: [ROWS[top], ROWS[bottom], COLS[bc1], COLS[bc2]],
+            lines: runsOf(eliminations.map((e) => e.index)),
+          },
+        };
       }
     }
   }
@@ -183,7 +211,18 @@ export function findSashimiXWing(state: SolveState): TechniqueStep | null {
         }
       }
       if (eliminations.length > 0) {
-        return { strategyId: 'sashimi-x-wing', eliminations };
+        return {
+          strategyId: 'sashimi-x-wing',
+          eliminations,
+          context: {
+            // The pattern: the top row's two candidates, the bottom row's one
+            // (surviving) candidate, and the filled eaten corner — bordered by
+            // the two base rows and the two cover columns.
+            cells: [...topCells, ...bottomCells, eatenIdx],
+            units: [ROWS[top], ROWS[bottom], COLS[bottomCol], COLS[otherTopCol]],
+            lines: runsOf(eliminations.map((e) => e.index)),
+          },
+        };
       }
     }
   }

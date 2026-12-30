@@ -23,6 +23,23 @@ body {
   --possibleValueColor: darkgreen;
   --checkColor: darkorange;
   --conflictColor: crimson;
+  /* The hint visualization's colour: rings around a technique's pattern, borders
+     around the units it reasons about, lines along its eliminations, the crosses
+     on the cells they rule out, and the strike-through on pencil marks the
+     technique removes. Distinct from every other channel (brown givens, magenta
+     solutions, green notes, amber checks, crimson conflicts) so a hint never
+     reads as board state. */
+  --hintColor: royalblue;
+  /* The reasoning arrows' colour — the one hint shape in a second channel
+     (teal against the blue of everything else), so the arrows read as their
+     own layer of the picture. */
+  --hintArrowColor: darkcyan;
+  /* The placement's colour — the digit the technique would put on the board:
+     its ring filled with a sheer wash of this green and the digit itself in
+     the same green, so the move reads as a crisp badge on the lightyellow
+     board. A near relative of the pencil marks' darkgreen, but the filled
+     disc and the bold ring keep the two apart. */
+  --hintPlaceColor: green;
 
   margin: 0px;
   height: 100dvh;

@@ -10,10 +10,143 @@
               [(selectedValue)]="selectedValue"
               [inputMode]="inputMode"
               [conflicting]="conflicts().has(cell)"
+              [eliminated]="struckMarks().get(cell)"
               (edited)="cellEdited()"
             />
           }
         </div>
+      }
+      <!-- The hint visualization (the solve view's hint feature): an overlay in
+           board-grid units (viewBox 9×9, so one unit is one cell and cell
+           `index` centres at (col + 0.5, row + 0.5)). Rings mark the
+           technique's pattern cells, dashed borders the units it reasons
+           about, lines the elimination runs (a lone eliminated cell is a
+           dot), arrows the reasoning links — the hidden single's from each
+           blocking clue to the cell it rules the digit out of, which gets
+           crossed out corner to corner, the naked single's from each
+           eliminating peer to the candidate picture's boundary — each
+           placement gets a filled ring with the digit on top, and the naked
+           single gets its candidate picture: the cell's nine candidates as a
+           3×3 grid (HTML, so it scales with --boardSide like the cell digits
+           do), the survivor highlighted and the eliminated struck through.
+           inset: 0 fills the padding box — exactly the 9×9 grid area inside
+           the board's 4px border. -->
+      @if (overlay(); as shapes) {
+        <svg class="hint__overlay" viewBox="0 0 9 9" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <!-- The arrowhead for a reasoning arrow: drawn in its own 1×1
+                 space, scaled to 0.3 of a cell, base sitting on the line's end
+                 point so the head extends forward to the tip — the shaft stops
+                 a head-length short of the tip (ARROW_HEAD), so the visible end
+                 is the head's point and the stroke's end never pokes past it. -->
+            <marker
+              id="hint-arrowhead"
+              viewBox="0 0 1 1"
+              markerUnits="userSpaceOnUse"
+              markerWidth="0.3"
+              markerHeight="0.3"
+              refX="0"
+              refY="0.5"
+              orient="auto"
+            >
+              <path class="hint__arrowhead" d="M 0 0 L 1 0.5 L 0 1 z" />
+            </marker>
+          </defs>
+          @for (unit of shapes.units; track $index) {
+            <rect
+              class="hint__unit"
+              [attr.x]="unit.x"
+              [attr.y]="unit.y"
+              [attr.width]="unit.width"
+              [attr.height]="unit.height"
+              rx="0.18"
+            />
+          }
+          @for (line of shapes.lines; track $index) {
+            <line
+              class="hint__line"
+              [attr.x1]="line.x1"
+              [attr.y1]="line.y1"
+              [attr.x2]="line.x2"
+              [attr.y2]="line.y2"
+            />
+          }
+          @for (cross of shapes.crosses; track $index) {
+            <line
+              class="hint__cross"
+              [attr.x1]="cross.x - cross.arm"
+              [attr.y1]="cross.y - cross.arm"
+              [attr.x2]="cross.x + cross.arm"
+              [attr.y2]="cross.y + cross.arm"
+            />
+            <line
+              class="hint__cross"
+              [attr.x1]="cross.x + cross.arm"
+              [attr.y1]="cross.y - cross.arm"
+              [attr.x2]="cross.x - cross.arm"
+              [attr.y2]="cross.y + cross.arm"
+            />
+          }
+          @for (arrow of shapes.arrows; track $index) {
+            <line
+              class="hint__arrow"
+              marker-end="url(#hint-arrowhead)"
+              [attr.x1]="arrow.x1"
+              [attr.y1]="arrow.y1"
+              [attr.x2]="arrow.x2"
+              [attr.y2]="arrow.y2"
+            />
+          }
+          @for (dot of shapes.dots; track $index) {
+            <circle class="hint__dot" [attr.cx]="dot.x" [attr.cy]="dot.y" r="0.12" />
+          }
+          @for (ring of shapes.rings; track $index) {
+            <circle class="hint__ring" [attr.cx]="ring.x" [attr.cy]="ring.y" r="0.4" />
+          }
+          <!-- The placement's own ring: filled with a sheer wash of the
+               placement colour and stroked in the same colour, filling the
+               cell — its outer edge (0.4 + half its 0.07 stroke = 0.435)
+               overlaps the dashed unit border by design: the green reads as
+               its own layer over the blue, and the wash is sheer enough that
+               the border still shows through. -->
+          @for (place of shapes.placements; track $index) {
+            <circle
+              class="hint__ring hint__place"
+              [attr.cx]="place.x"
+              [attr.cy]="place.y"
+              r="0.4"
+            />
+          }
+        </svg>
+        @for (place of shapes.placements; track $index) {
+          <span
+            class="hint__digit"
+            [style.left.%]="(place.x / 9) * 100"
+            [style.top.%]="(place.y / 9) * 100"
+            >{{ place.digit }}</span
+          >
+        }
+        <!-- The naked single's candidate picture: a 3×3 grid exactly over the
+             cell (left/top are the cell's top-left corner, the width/height a
+             ninth of the board), the pencil-mark idiom — the survivor in the
+             placement colour, the eliminated struck through in the hint
+             colour. -->
+        @if (shapes.candidates; as cand) {
+          <div
+            class="hint__candidates"
+            [style.left.%]="(cand.col / 9) * 100"
+            [style.top.%]="(cand.row / 9) * 100"
+          >
+            @for (item of cand.cells; track item.digit) {
+              <span
+                class="hint__candidate"
+                [class.kept]="item.kept"
+                [class.struck]="item.struck"
+                >{{ item.digit }}</span
+              >
+            }
+          </div>
+        }
       }
     </div>
     <div class="value_selector__container">

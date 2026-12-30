@@ -18,6 +18,72 @@ import { faPencil, faPen } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { SudokuValidator } from '../../core/services/sudoku-validator';
 import { CellConflicts } from '../domain/validation';
+import { TechniqueStep } from '../domain/solver/board';
+
+/** A cell's centre in overlay grid units (the overlay's viewBox is 9×9, so one
+ *  unit is one cell and cell `index` centres at `(col + 0.5, row + 0.5)`). */
+const centreOf = (index: number): { x: number; y: number } => ({
+  x: (index % 9) + 0.5,
+  y: Math.floor(index / 9) + 0.5,
+});
+
+/** How far short of the ruled-out cell's centre the reasoning arrow's tip
+ *  stops, in grid units — the arrowhead floats just above the cell's cross
+ *  instead of touching it. ⅛ of a cell: a few pixels on a phone, and exact
+ *  in binary floating point. */
+const ARROW_TIP_SETBACK = 0.125;
+
+/** How far the ruled-out cell's cross stays inside the cell's corners, in
+ *  grid units — its ends never touch the dashed unit border (which sits 0.09
+ *  inside the grid lines). 3/16 of a cell: a few pixels of clearance on a
+ *  phone, and exact in binary floating point. */
+const CROSS_INSET = 0.1875;
+
+/** The arrowhead's length, in grid units — must match the marker's
+ *  `markerWidth` (0.3). The head is anchored by its base (`refX="0"`), so a
+ *  line ends a head-length short of the tip and the head extends forward to
+ *  it: the visible end is the head's point, and the stroke's end (wider than
+ *  the head near its tip, and rounded) never pokes past it. */
+const ARROW_HEAD = 0.3;
+
+/** The hint overlay's shapes, in grid units (1 = one cell): everything the
+ *  template draws for an active `TechniqueStep`. */
+interface HintOverlay {
+  /** Rings around the technique's pattern cells. Placement cells are excluded
+   *  — they get the placement treatment instead (see `placements`). */
+  rings: Array<{ x: number; y: number }>;
+  /** Rounded rects around the units (rows, columns, boxes) it reasons about. */
+  units: Array<{ x: number; y: number; width: number; height: number }>;
+  /** Segments along which values are eliminated (multi-cell runs). */
+  lines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  /** Directed reasoning lines — same geometry as `lines`, but drawn with an
+   *  arrowhead on the target end, stopping short of the cell centre (hidden
+   *  single: blocker → eliminated cell). */
+  arrows: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  /** Corner-to-corner crosses on the cells the arrows rule out (one per
+   *  distinct arrow target — hidden single's eliminated cells). `arm` is how
+   *  far each diagonal reaches from the cell centre, kept inside the corners
+   *  so the ends never touch the dashed unit border. */
+  crosses: Array<{ x: number; y: number; arm: number }>;
+  /** Dots on single-cell elimination runs. */
+  dots: Array<{ x: number; y: number }>;
+  /** The cells it would place a digit in — the one hint shape in the
+   *  placement colour: a ring filling the cell (overlapping the dashed unit
+   *  border by design — its colour keeps the two apart) and the digit on
+   *  top. `x`/`y` are the cell's centre. */
+  placements: Array<{ x: number; y: number; digit: number }>;
+  /** The naked single's candidate picture: the cell's nine candidates as a
+   *  3×3 grid inside the cell (HTML spans, positioned like the placement
+   *  digits), the kept digit highlighted in the placement colour and the
+   *  eliminated ones struck through. `row`/`col` are the cell's coordinates;
+   *  `cells` are the nine digits in reading order. Its reasoning links are
+   *  ordinary `arrows` (same shape, stopping at the cell's boundary). */
+  candidates?: {
+    row: number;
+    col: number;
+    cells: Array<{ digit: number; kept: boolean; struck: boolean }>;
+  };
+}
 
 @Component({
   selector: 'app-sudoku-board',
@@ -37,6 +103,15 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  repeated in a row, column, or box). Off by default: the solve view stays
    *  paper-like; the new-puzzle view turns it on. */
   @Input() validate = false;
+  /** The technique step to visualize (the solve view's hint feature): rings
+   *  around the step's pattern cells, borders around the units it reasons
+   *  about, elimination lines and reasoning arrows, a filled ring with the
+   *  digit per placement (the naked single instead draws its candidate
+   *  picture — the cell's nine candidates inside it, the survivor
+   *  highlighted, links from the peers that rule the others out), and
+   *  strike-throughs on the pencil marks its eliminations remove (fed to the
+   *  cells via `struckMarks`). `undefined` — the default — draws nothing. */
+  @Input() hint?: TechniqueStep;
 
   /** Re-emits the cells' placed-value edits (tap, key, or check-picker choice —
    *  never pencil-mark toggles, which emit nothing) so a consumer can react to
@@ -54,6 +129,19 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  cheap to cache incrementally). */
   protected readonly conflicts = signal<ReadonlyMap<ISudokuCell, CellConflicts>>(new Map());
 
+  /** The hint overlay's shapes for the active `hint` step, in grid units (see
+   *  `HintOverlay`). Recomputed whenever `hint` or `cells` changes; `null`
+   *  draws nothing. */
+  protected readonly overlay = signal<HintOverlay | null>(null);
+
+  /** The digits the active hint eliminates from each cell — fed to the cells so
+   *  the matching pencil marks draw a strike-through (only digits the player
+   *  actually marked show anything; the solver's eliminations are suggestions
+   *  about the player's own notes). Keyed by cell object, like `conflicts`. */
+  protected readonly struckMarks = signal<ReadonlyMap<ISudokuCell, ReadonlySet<number>>>(
+    new Map(),
+  );
+
   private readonly host: HTMLElement;
   private readonly validator = inject(SudokuValidator);
   private resizeObserver?: ResizeObserver;
@@ -66,6 +154,8 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
   ngOnChanges(): void {
     // the cells input may be replaced wholesale (a scan, a reset): revalidate
     this.revalidate();
+    // the hint step (or the cells under it) changed: rebuild the visualization
+    this.rebuildHint();
   }
 
   ngAfterViewInit(): void {
@@ -117,6 +207,184 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       byCell.set(this.cells[Math.floor(index / 9)][index % 9], units);
     }
     this.conflicts.set(byCell);
+  }
+
+  /** Turns the active `hint` step into overlay shapes (rings, unit borders,
+   *  elimination lines/dots, placement digits) and the per-cell strike-through
+   *  marks. Recomputed on every `hint`/`cells` change — cheap, and the hint is
+   *  transient by design. */
+  private rebuildHint(): void {
+    // A falsy step covers both `undefined` (the default) and the `null` a
+    // template's `activeOption?.step` binding produces when no hint is active.
+    const step = this.hint;
+    if (!step) {
+      this.overlay.set(null);
+      this.struckMarks.set(new Map());
+      return;
+    }
+
+    const context = step.context ?? {};
+    // The naked single's candidate picture takes its cell over completely:
+    // the grid *is* the focus, so the cell gets neither the placement
+    // treatment (disc + digit) nor a pattern ring.
+    const candidateContext = context.candidates;
+    const candidateCell = candidateContext?.index ?? -1;
+    const placements: HintOverlay['placements'] = (step.placements ?? [])
+      .filter((placement) => placement.index !== candidateCell)
+      .map((placement) => ({
+        ...centreOf(placement.index),
+        digit: placement.digit,
+      }));
+    // A placement cell gets the placement treatment (shade + ring + digit in
+    // the placement colour) instead of a pattern ring — even when the step
+    // lists it among its pattern cells (both single techniques do).
+    const placedAt = new Set((step.placements ?? []).map((placement) => placement.index));
+    const rings: HintOverlay['rings'] = [];
+    const ringed = new Set<number>();
+    const ring = (index: number): void => {
+      if (ringed.has(index) || placedAt.has(index) || index === candidateCell) return;
+      ringed.add(index);
+      rings.push(centreOf(index));
+    };
+    for (const index of context.cells ?? []) ring(index);
+
+    const lines: HintOverlay['lines'] = [];
+    const dots: HintOverlay['dots'] = [];
+    for (const [from, to] of context.lines ?? []) {
+      if (from === to) {
+        // a single-cell run: a dot on the eliminated cell
+        dots.push(centreOf(from));
+      } else {
+        const a = centreOf(from);
+        const b = centreOf(to);
+        lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      }
+    }
+
+    const arrows: HintOverlay['arrows'] = [];
+    const crosses: HintOverlay['crosses'] = [];
+    const crossed = new Set<number>();
+    for (const [from, to] of context.arrows ?? []) {
+      const a = centreOf(from);
+      const b = centreOf(to);
+      // the tip stops short of the cell centre so the arrowhead floats above
+      // the cross instead of touching it; the line ends a head-length further
+      // back, so the head (anchored by its base) carries the tip and the
+      // stroke's end never pokes past the point
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const length = Math.hypot(dx, dy);
+      arrows.push({
+        x1: a.x,
+        y1: a.y,
+        x2: b.x - (dx * (ARROW_TIP_SETBACK + ARROW_HEAD)) / length,
+        y2: b.y - (dy * (ARROW_TIP_SETBACK + ARROW_HEAD)) / length,
+      });
+      // the arrow's target is a ruled-out cell: cross it out, once however
+      // many arrows point at it
+      if (!crossed.has(to)) {
+        crossed.add(to);
+        crosses.push({ x: b.x, y: b.y, arm: 0.5 - CROSS_INSET });
+      }
+    }
+
+    // The naked single's candidate picture: the nine candidates as a 3×3 grid
+    // inside the cell, plus one reasoning link per (blocker, eliminated digit)
+    // pair — the hidden single's arrow shape, but stopping at the target
+    // cell's boundary instead of short of its centre: the grid lives inside
+    // the cell, so the links point at the cell rather than into it.
+    let candidates: HintOverlay['candidates'];
+    if (candidateContext) {
+      const target = centreOf(candidateContext.index);
+      const struck = new Set(candidateContext.eliminated.map((entry) => entry.digit));
+      const cells: NonNullable<HintOverlay['candidates']>['cells'] = [];
+      for (let digit = 1; digit <= 9; digit++) {
+        cells.push({
+          digit,
+          kept: digit === candidateContext.kept,
+          struck: struck.has(digit),
+        });
+      }
+      for (const entry of candidateContext.eliminated) {
+        for (const blocker of entry.blockers) {
+          const a = centreOf(blocker);
+          const dx = target.x - a.x;
+          const dy = target.y - a.y;
+          const length = Math.hypot(dx, dy);
+          const ux = dx / length;
+          const uy = dy / length;
+          // The tip stops AT the cell's boundary along the line's direction —
+          // 0.5 / max(|ux|, |uy|) from the centre, an edge midpoint for
+          // straight links and the corner for diagonals — so the head touches
+          // the cell's side without reaching inside towards a candidate. The
+          // line ends a head-length further back; the head (anchored by its
+          // base) carries the tip to the boundary.
+          const toEdge = 0.5 / Math.max(Math.abs(ux), Math.abs(uy));
+          arrows.push({
+            x1: a.x,
+            y1: a.y,
+            x2: target.x - ux * (toEdge + ARROW_HEAD),
+            y2: target.y - uy * (toEdge + ARROW_HEAD),
+          });
+        }
+      }
+      candidates = {
+        row: Math.floor(candidateContext.index / 9),
+        col: candidateContext.index % 9,
+        cells,
+      };
+    }
+
+    this.overlay.set({
+      rings,
+      units: (context.units ?? []).map((unit) => this.unitRect(unit)),
+      lines,
+      arrows,
+      crosses,
+      dots,
+      placements,
+      candidates,
+    });
+
+    // The strike-through marks: per cell, the digits this step eliminates.
+    const struck = new Map<ISudokuCell, Set<number>>();
+    if (this.cells.length === 9) {
+      for (const elimination of step.eliminations ?? []) {
+        const cell = this.cells[Math.floor(elimination.index / 9)][elimination.index % 9];
+        let marks = struck.get(cell);
+        if (marks === undefined) {
+          marks = new Set();
+          struck.set(cell, marks);
+        }
+        for (const digit of elimination.digits) marks.add(digit);
+      }
+    }
+    this.struckMarks.set(struck);
+  }
+
+  /** The bounding rect of a unit's cells, inset so the border sits inside the
+   *  grid lines. Grid units: cell (row, col) spans [col, col + 1] ×
+   *  [row, row + 1], so a row unit is a wide flat rect and a box a square one. */
+  private unitRect(cells: number[]): HintOverlay['units'][number] {
+    let minRow = 9;
+    let maxRow = -1;
+    let minCol = 9;
+    let maxCol = -1;
+    for (const index of cells) {
+      const row = Math.floor(index / 9);
+      const col = index % 9;
+      minRow = Math.min(minRow, row);
+      maxRow = Math.max(maxRow, row);
+      minCol = Math.min(minCol, col);
+      maxCol = Math.max(maxCol, col);
+    }
+    const inset = 0.09;
+    return {
+      x: minCol + inset,
+      y: minRow + inset,
+      width: maxCol - minCol + 1 - 2 * inset,
+      height: maxRow - minRow + 1 - 2 * inset,
+    };
   }
 
   /**

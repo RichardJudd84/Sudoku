@@ -27,6 +27,11 @@ export class SudokuCellComponent implements OnDestroy {
   /** True while the cell's digit repeats another cell's in its row, column, or
    *  box (set by the board's validation, new-puzzle entry only). */
   @Input() conflicting = false;
+  /** The digits a hint says to remove from this cell (set by the board from the
+   *  active hint's eliminations): the matching pencil marks draw a
+   *  strike-through. Digits the player has not marked show nothing — the
+   *  strike applies to the player's own notes, not the board's truth. */
+  @Input() eliminated?: ReadonlySet<number>;
   @Output() selectedValueChange = new EventEmitter<CellValue>();
   /** Emitted after a placed value changes (tap, key, or the check picker) so
    *  the board can revalidate. Pencil-mark toggles do not emit: candidates
@@ -99,6 +104,12 @@ export class SudokuCellComponent implements OnDestroy {
   /** True for a digit the recognizer offered as the runner-up competitor. */
   protected isSuggested(digit: CellValue): boolean {
     return digit !== this.cell.value && (this.cell.checkCandidates?.includes(digit) ?? false);
+  }
+
+  /** True for a pencil-mark digit the active hint eliminates: the mark draws a
+   *  strike-through (see the SCSS). The keyvalue pipe's keys are strings. */
+  protected isStruck(digit: string): boolean {
+    return this.eliminated?.has(Number(digit)) ?? false;
   }
 
   private openCheckPicker() {

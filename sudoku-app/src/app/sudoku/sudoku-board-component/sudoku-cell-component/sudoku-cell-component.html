@@ -1,7 +1,11 @@
 @if (!cell.value && inputMode !== 'PUZZLE') {
   <div class="possible_value__container">
     @for (item of cell.possibleValues | keyvalue; track item.key) {
-      <div class="possible_value" [class.selected]="selectedValue.toString() === item.key">
+      <div
+        class="possible_value"
+        [class.selected]="selectedValue.toString() === item.key"
+        [class.struck]="item.value && isStruck(item.key)"
+      >
         @if (item.value) {
           {{ item.key }}
         }

@@ -12,6 +12,7 @@ import {
   popcount,
   ROWS,
   rowOf,
+  runsOf,
   sees,
   UNITS,
 } from '../board';
@@ -45,7 +46,14 @@ export function findUniqueRectangle(state: SolveState): TechniqueStep | null {
       }
     }
     if (eliminations.length > 0) {
-      return { strategyId: 'unique-rectangle', eliminations };
+      return {
+        strategyId: 'unique-rectangle',
+        eliminations,
+        context: {
+          cells: rect.cells,
+          lines: runsOf(eliminations.map((e) => e.index)),
+        },
+      };
     }
   }
   return null;
@@ -97,7 +105,15 @@ export function findUniqueRectangleVariants(state: SolveState): TechniqueStep | 
         const extras = roofMasks.map((m) => digitsOf(m).filter((d) => d !== a && d !== b));
         if (extras[0].length === 1 && extras[0][0] === extras[1][0]) {
           const found = eliminateFromCellsSeeingBoth(state, extras[0][0], roofs[0], roofs[1]);
-          if (found) return { strategyId: 'unique-rectangle-variants', eliminations: found };
+          if (found)
+            return {
+              strategyId: 'unique-rectangle-variants',
+              eliminations: found,
+              context: {
+                cells: rect.cells,
+                lines: runsOf(found.map((e) => e.index)),
+              },
+            };
         }
       }
 
@@ -108,7 +124,15 @@ export function findUniqueRectangleVariants(state: SolveState): TechniqueStep | 
         for (const e of digitsOf(state.candidates[roof]).filter((d) => d !== a && d !== b)) {
           if (cellsInBoxConfined(state, box, e, roofs)) {
             const found = eliminateFromCellsSeeingBoth(state, e, roofs[0], roofs[1]);
-            if (found) return { strategyId: 'unique-rectangle-variants', eliminations: found };
+            if (found)
+              return {
+                strategyId: 'unique-rectangle-variants',
+                eliminations: found,
+                context: {
+                  cells: rect.cells,
+                  lines: runsOf(found.map((e) => e.index)),
+                },
+              };
           }
         }
       }
@@ -173,6 +197,7 @@ export function findBugPlus1(state: SolveState): TechniqueStep | null {
     return {
       strategyId: 'bug-plus-1',
       placements: [{ index: trivalued, digit: sorted[0].digit }],
+      context: { cells: [trivalued], units },
     };
   }
   return null;

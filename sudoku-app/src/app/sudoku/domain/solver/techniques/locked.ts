@@ -1,4 +1,15 @@
-import { SolveState, TechniqueStep, bitOf, boxOf, rowOf, colOf, ROWS, COLS, BOXES } from '../board';
+import {
+  SolveState,
+  TechniqueStep,
+  bitOf,
+  boxOf,
+  rowOf,
+  colOf,
+  ROWS,
+  COLS,
+  BOXES,
+  runsOf,
+} from '../board';
 
 /**
  * Pointing: when every candidate for a digit within one box lies in a single
@@ -28,10 +39,20 @@ export function findPointing(state: SolveState): TechniqueStep | null {
 
       if (rows.size === 1) {
         const step = eliminateAlongLine(state, digit, cells, ROWS[rowOf(cells[0])], box);
-        if (step) return { strategyId: 'pointing', eliminations: step };
+        if (step)
+          return {
+            strategyId: 'pointing',
+            eliminations: step,
+            context: { cells, units: [box], lines: runsOf(step.map((e) => e.index)) },
+          };
       } else if (cols.size === 1) {
         const step = eliminateAlongLine(state, digit, cells, COLS[colOf(cells[0])], box);
-        if (step) return { strategyId: 'pointing', eliminations: step };
+        if (step)
+          return {
+            strategyId: 'pointing',
+            eliminations: step,
+            context: { cells, units: [box], lines: runsOf(step.map((e) => e.index)) },
+          };
       }
     }
   }
@@ -65,7 +86,12 @@ export function findClaiming(state: SolveState): TechniqueStep | null {
       if (boxes.size !== 1) continue;
 
       const step = eliminateAlongLine(state, digit, cells, BOXES[boxOf(cells[0])], line);
-      if (step) return { strategyId: 'claiming', eliminations: step };
+      if (step)
+        return {
+          strategyId: 'claiming',
+          eliminations: step,
+          context: { cells, units: [line], lines: runsOf(step.map((e) => e.index)) },
+        };
     }
   }
   return null;

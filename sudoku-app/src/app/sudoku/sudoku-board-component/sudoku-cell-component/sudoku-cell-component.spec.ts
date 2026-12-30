@@ -396,4 +396,60 @@ describe('SudokuCellComponent', () => {
       expect(button.classList.contains('conflicting')).toBe(true);
     });
   });
+
+  /**
+   * The hint's strike-throughs: the board feeds each cell the digits its
+   * active hint eliminates, and a matching *set* pencil mark draws a diagonal
+   * through it. Unmarked digits have nothing to strike — the eliminations are
+   * suggestions about the player's own notes.
+   */
+  describe('hint strike-throughs', () => {
+    /** The possible_value div for `digit` — the keyvalue pipe renders the
+     *  marks in 1..9 order, so the index is the digit minus one. */
+    function mark(digit: string): HTMLElement {
+      const marks = fixture.nativeElement.querySelectorAll('.possible_value');
+      return marks[Number(digit) - 1] as HTMLElement;
+    }
+
+    function setMarks(possibleValues: IPossibleValues, eliminated?: ReadonlySet<number>) {
+      fixture.componentRef.setInput('cell', {
+        value: null,
+        possibleValues,
+        readonly: false,
+      });
+      fixture.componentRef.setInput('eliminated', eliminated);
+      fixture.detectChanges();
+    }
+
+    it('strikes through a pencil mark the hint eliminates', () => {
+      const marks = noMarks();
+      marks['3'] = true;
+      setMarks(marks, new Set([3]));
+
+      expect(mark('3').classList.contains('struck')).toBe(true);
+      expect(mark('3').textContent).toContain('3');
+    });
+
+    it('strikes nothing the hint does not eliminate', () => {
+      const marks = noMarks();
+      marks['3'] = true;
+      setMarks(marks, new Set([5]));
+
+      expect(mark('3').classList.contains('struck')).toBe(false);
+    });
+
+    it('does not strike a digit the player never marked', () => {
+      setMarks(noMarks(), new Set([3]));
+
+      expect(fixture.nativeElement.querySelectorAll('.possible_value.struck')).toHaveLength(0);
+    });
+
+    it('strikes nothing without an eliminated input', () => {
+      const marks = noMarks();
+      marks['3'] = true;
+      setMarks(marks, undefined);
+
+      expect(mark('3').classList.contains('struck')).toBe(false);
+    });
+  });
 });

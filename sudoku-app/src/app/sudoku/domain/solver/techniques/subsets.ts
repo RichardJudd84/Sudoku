@@ -6,6 +6,7 @@ import {
   digitsOf,
   maskOf,
   popcount,
+  runsOf,
   UNITS,
 } from '../board';
 
@@ -38,7 +39,15 @@ export function findNakedSubset(
         if (removed) eliminations.push({ index: cell, digits: digitsOf(removed) });
       }
       if (eliminations.length > 0) {
-        return { strategyId, eliminations };
+        return {
+          strategyId,
+          eliminations,
+          context: {
+            cells: subset,
+            units: [unit],
+            lines: runsOf(eliminations.map((e) => e.index)),
+          },
+        };
       }
     }
   }
@@ -83,7 +92,15 @@ export function findHiddenSubset(
         if (removed) eliminations.push({ index: cell, digits: digitsOf(removed) });
       }
       if (eliminations.length > 0) {
-        return { strategyId, eliminations };
+        return {
+          strategyId,
+          eliminations,
+          context: {
+            cells: [...cellSet],
+            units: [unit],
+            lines: runsOf(eliminations.map((e) => e.index)),
+          },
+        };
       }
     }
   }

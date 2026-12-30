@@ -12,9 +12,10 @@
   height: var(--controlsHeight);
 }
 
-/* The difficulty row: a fixed-height slot above the board (so the board never
-   resizes when the rating is present or not), left-aligned with the board
-   square. The chip itself is the global `.difficulty-chip` (see styles.scss). */
+/* The difficulty row: a fixed-height slot above the board, left-aligned with
+   the board square. Rendered only when the save carries a tier (the template's
+   @if) — the solve view's rating is static, so an empty row would be dead
+   space. The chip itself is the global `.difficulty-chip` (see styles.scss). */
 .difficulty__container {
   flex: none;
   height: var(--difficultyHeight);
@@ -28,6 +29,143 @@
 .difficulty__label {
   font-size: 13px;
   color: #444444;
+}
+
+/* The hint card: an expander sitting in its own space between the controls and
+   the board. 16px below the controls (the difficulty row, when present, sits
+   between them) and 8px above the board. Collapsed it is just the head + the
+   conclusion; the expanded body (see .hint__body) floats over the board from
+   here, so expanding never moves the head or pushes the grid down. It is the
+   dropdown's containing block (position: relative) and deliberately carries no
+   max-height/overflow of its own — those would clip the absolutely-positioned
+   panel. The border picks up the hint colour so the card and the board's
+   visualization read as one. */
+.hint__card {
+  position: relative;
+  flex: none;
+  margin: 16px 8px 8px;
+  padding: 8px 10px;
+  background-color: #fcfcfc;
+  border: 1px solid var(--hintColor);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+/* The expanded body: a dropdown panel hanging 4px below the card, floating over
+   the board (absolute, anchored to the card's padding box — the card is its
+   containing block, and no ancestor between the two clips it; main's overflow
+   only clips things outside its own box, and the panel sits over the board,
+   well inside main). Capped at 40vh and scrolled inside, so a long reading
+   covers at most part of the grid and can never squeeze the board away. */
+.hint__body {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 2px 10px 10px;
+  background-color: #fcfcfc;
+  border: 1px solid var(--hintColor);
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 0.25);
+}
+
+/* The head row: technique name + tier chip + the actions. Tapping it (when a
+   technique is active — the message card is text-only) expands or collapses
+   the body. */
+.hint__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  &.expandable {
+    cursor: pointer;
+  }
+}
+
+.hint__name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hintColor);
+}
+
+.hint__actions {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+/* The chevron and the ✕: same small square button, side by side. */
+.hint__toggle,
+.hint__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: white;
+  border: 1px solid black;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.hint__toggle:hover,
+.hint__close:hover {
+  background-color: #eeeeee;
+}
+
+.hint__description {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* The step's conclusion — what the technique does, in plain language
+   ("Place 7 at r4c5"; "Remove 3 from r2c2, r5c8"), in the hint colour so it
+   ties to the board's visualization. Always visible, collapsed or not: it is
+   what the player acts on. */
+.hint__conclusion {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hintColor);
+}
+
+.hint__message {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* The alternatives strip: every firing technique, as tier-coloured chips (the
+   global .difficulty-chip pastels via data-tier) the player can pick from;
+   the selected one wears the hint colour as its border. One row that scrolls
+   horizontally — a board where twenty techniques fire must not wrap into a
+   wall of chips (that is what pushed the board off the phone's screen). */
+.hint__alternatives {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-top: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.hint__alternative {
+  flex: none;
+  border: 2px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+
+  &.selected {
+    border-color: var(--hintColor);
+    font-weight: 700;
+  }
 }
 
 .board__container {

@@ -1,4 +1,13 @@
-import { SolveState, TechniqueStep, bitOf, combinations, digitsOf, popcount, sees } from '../board';
+import {
+  SolveState,
+  TechniqueStep,
+  bitOf,
+  combinations,
+  digitsOf,
+  popcount,
+  runsOf,
+  sees,
+} from '../board';
 
 /**
  * ALS-XZ (Almost Locked Set — XZ).
@@ -44,7 +53,15 @@ export function findAlsXz(state: SolveState): TechniqueStep | null {
         for (const z of common) {
           if (z === x) continue;
           const found = eliminateZ(state, a, b, z);
-          if (found) return { strategyId: 'als-xz', eliminations: found };
+          if (found)
+            return {
+              strategyId: 'als-xz',
+              eliminations: found,
+              context: {
+                cells: [...a.cells, ...b.cells],
+                lines: runsOf(found.map((e) => e.index)),
+              },
+            };
         }
       }
     }
