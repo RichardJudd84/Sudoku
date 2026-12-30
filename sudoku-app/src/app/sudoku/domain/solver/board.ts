@@ -217,19 +217,34 @@ export function isEmptyState(state: SolveState): boolean {
  * The pattern a technique reasoned about, for visualization (the hint
  * feature): the shapes the technique's deduction stands on, separate from what
  * it concludes (placements and eliminations live on the step itself). Pure
- * data — the UI draws circles on `cells`, borders around `units`, lines along
- * `lines`, arrows along `arrows`, and the naked single's candidate picture on
- * `candidates`. Every field is optional: a technique reports the context it
- * has, and a step without one still visualizes through its eliminations
- * (struck-through candidates) and placements (circled digits).
+ * data — the UI shades `units`, rings `cells`, lines along `lines`, arrows
+ * along `arrows`, draws the naked single's candidate picture on `candidates`,
+ * and spotlights the candidate digit on `digit`. Every field is optional: a
+ * technique reports the context it has, and a step without one still
+ * visualizes through its eliminations (struck-through candidates) and
+ * placements (circled digits).
  */
 export interface TechniqueContext {
   /** The cells forming the technique's pattern — drawn as circles. */
   cells?: number[];
+  /** The candidate digit the technique reasons about, when its whole story
+   *  hinges on one digit (locked-candidates pointing and claiming). */
+  digit?: number;
+  /** Every cell that currently holds `digit` as a candidate — the digit's
+   *  live footprint, the whole board's. The overlay spotlights *within the
+   *  technique's units*: the digit drawn on every empty cell inside them,
+   *  the live candidates (the pointers) wearing a green circle, and the
+   *  eliminated cells struck through (not in the footprint — a placed peer
+   *  rules it out — or an elimination target of this step). The solver's
+   *  data alone drives it; the player's own pencil marks play no part.
+   *  Emitted alongside `digit` by pointing and claiming. */
+  digitCells?: number[];
   /** The units (rows, columns, and boxes, as cell-index lists matching
-   *  `UNITS`) the technique reasons about — drawn as borders around the
-   *  unit. The UI derives the shape from the cells (nine in one row = a row,
-   *  nine in one column = a column, otherwise a box). */
+   *  `UNITS`) the technique reasons about — drawn as a sheer shade over the
+   *  unit's cells, green where the step's change lands (a placement or an
+   *  elimination inside), blue elsewhere. The UI derives the shape from the
+   *  cells (nine in one row = a row, nine in one column = a column, otherwise
+   *  a box). */
   units?: number[][];
   /** Line segments the overlay draws, each a pair of cell indices. Run-based
    *  techniques emit `runsOf(elimination indices)` (the run's endpoints; a

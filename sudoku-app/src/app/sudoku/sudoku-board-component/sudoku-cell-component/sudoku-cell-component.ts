@@ -27,16 +27,20 @@ export class SudokuCellComponent implements OnDestroy {
   /** True while the cell's digit repeats another cell's in its row, column, or
    *  box (set by the board's validation, new-puzzle entry only). */
   @Input() conflicting = false;
-  /** The digits a hint says to remove from this cell (set by the board from the
-   *  active hint's eliminations): the matching pencil marks draw a
-   *  strike-through. Digits the player has not marked show nothing — the
-   *  strike applies to the player's own notes, not the board's truth. */
-  @Input() eliminated?: ReadonlySet<number>;
+  /** True while the board hides the player's pencil marks (a hint is on
+   *  screen). A dumb display flag — the cell never learns why, and the marks
+   *  themselves are never touched: they render again the moment it is false. */
+  @Input() hideNotes = false;
   @Output() selectedValueChange = new EventEmitter<CellValue>();
   /** Emitted after a placed value changes (tap, key, or the check picker) so
    *  the board can revalidate. Pencil-mark toggles do not emit: candidates
    *  are suggestions, not claims, and are never validated. */
   @Output() edited = new EventEmitter<void>();
+  /** Emitted on any tap on the cell — every input mode, whether or not the
+   *  tap changes anything: a readonly cell, a pencil-mark toggle, or the
+   *  check picker opening all count. The solve view closes its hint card on
+   *  the player's first touch of the puzzle; the cell stays dumb about why. */
+  @Output() clicked = new EventEmitter<void>();
 
   protected readonly cellValues = cellValues;
   /** True while the check picker of a flagged cell is open. */
@@ -51,6 +55,10 @@ export class SudokuCellComponent implements OnDestroy {
   private outsideClick?: (event: MouseEvent) => void;
 
   protected cellClicked() {
+    // any tap is a touch of the puzzle, even one that changes nothing —
+    // announced before the tap's own behavior, so a consumer (the solve
+    // view's hint card) hears about the touch whatever the tap does
+    this.clicked.emit();
     if (this.inputMode === 'PUZZLE' && this.cell.needsCheck) {
       // A bare tap must never change a flagged clue: it opens the check picker
       // (the scan's guess highlighted, its runner-up suggested), and only an
@@ -104,12 +112,6 @@ export class SudokuCellComponent implements OnDestroy {
   /** True for a digit the recognizer offered as the runner-up competitor. */
   protected isSuggested(digit: CellValue): boolean {
     return digit !== this.cell.value && (this.cell.checkCandidates?.includes(digit) ?? false);
-  }
-
-  /** True for a pencil-mark digit the active hint eliminates: the mark draws a
-   *  strike-through (see the SCSS). The keyvalue pipe's keys are strings. */
-  protected isStruck(digit: string): boolean {
-    return this.eliminated?.has(Number(digit)) ?? false;
   }
 
   private openCheckPicker() {

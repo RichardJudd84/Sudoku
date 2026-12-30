@@ -397,59 +397,107 @@ describe('SudokuCellComponent', () => {
     });
   });
 
-  /**
-   * The hint's strike-throughs: the board feeds each cell the digits its
-   * active hint eliminates, and a matching *set* pencil mark draws a diagonal
-   * through it. Unmarked digits have nothing to strike — the eliminations are
-   * suggestions about the player's own notes.
-   */
-  describe('hint strike-throughs', () => {
-    /** The possible_value div for `digit` — the keyvalue pipe renders the
-     *  marks in 1..9 order, so the index is the digit minus one. */
-    function mark(digit: string): HTMLElement {
-      const marks = fixture.nativeElement.querySelectorAll('.possible_value');
-      return marks[Number(digit) - 1] as HTMLElement;
+  describe('tap wiring', () => {
+    /** Any tap is a touch of the puzzle — the solve view closes its hint card
+     *  on the first one, so every tap path announces it, editing or not. */
+    let clicked: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      clicked = vi.fn();
+      component.clicked.subscribe(clicked);
+    });
+
+    function clickCell() {
+      (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
     }
 
-    function setMarks(possibleValues: IPossibleValues, eliminated?: ReadonlySet<number>) {
+    it('announces a tap that edits the cell', () => {
+      clickCell();
+
+      expect(component.cell.value).toBe('1');
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces a tap on a readonly cell — it edits nothing', () => {
+      fixture.componentRef.setInput('cell', {
+        value: '5' as CellValue,
+        possibleValues: noMarks(),
+        readonly: true,
+      });
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.value).toBe('5');
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces a pencil-mark tap — it emits no edit', () => {
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.possibleValues['1']).toBe(true);
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays silent on a typed digit — `clicked` is the tap wiring', () => {
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: '6' }));
+
+      expect(component.cell.value).toBe('6');
+      // the keystroke path sets the value directly (and announces it through
+      // `edited`, which closes the hint card on its own): no tap happened, so
+      // `clicked` stays silent
+      expect(clicked).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * Hiding the notes: while a hint is on screen the board hides the player's
+   * pencil marks — a dumb display flag, so the cell never learns what a hint
+   * is, and the marks themselves are never touched (the hint overlay
+   * represents every elimination independently). They render again the moment
+   * the flag is false.
+   */
+  describe('hideNotes', () => {
+    function setCell(possibleValues: IPossibleValues, hideNotes: boolean) {
       fixture.componentRef.setInput('cell', {
         value: null,
         possibleValues,
         readonly: false,
       });
-      fixture.componentRef.setInput('eliminated', eliminated);
+      fixture.componentRef.setInput('hideNotes', hideNotes);
       fixture.detectChanges();
     }
 
-    it('strikes through a pencil mark the hint eliminates', () => {
+    it('renders the pencil marks by default', () => {
       const marks = noMarks();
       marks['3'] = true;
-      setMarks(marks, new Set([3]));
+      setCell(marks, false);
 
-      expect(mark('3').classList.contains('struck')).toBe(true);
-      expect(mark('3').textContent).toContain('3');
+      // the keyvalue pipe renders the marks in 1..9 order, so index 2 is 3
+      const marks3 = fixture.nativeElement.querySelectorAll('.possible_value')[2];
+      expect(marks3.textContent).toContain('3');
     });
 
-    it('strikes nothing the hint does not eliminate', () => {
+    it('hides the pencil marks when the board hides them', () => {
       const marks = noMarks();
       marks['3'] = true;
-      setMarks(marks, new Set([5]));
+      setCell(marks, true);
 
-      expect(mark('3').classList.contains('struck')).toBe(false);
+      expect(fixture.nativeElement.querySelector('.possible_value__container')).toBeNull();
     });
 
-    it('does not strike a digit the player never marked', () => {
-      setMarks(noMarks(), new Set([3]));
-
-      expect(fixture.nativeElement.querySelectorAll('.possible_value.struck')).toHaveLength(0);
-    });
-
-    it('strikes nothing without an eliminated input', () => {
+    it('shows the pencil marks again when the flag goes false', () => {
       const marks = noMarks();
       marks['3'] = true;
-      setMarks(marks, undefined);
+      setCell(marks, true);
+      setCell(marks, false);
 
-      expect(mark('3').classList.contains('struck')).toBe(false);
+      const marks3 = fixture.nativeElement.querySelectorAll('.possible_value')[2];
+      expect(marks3.textContent).toContain('3');
     });
   });
 });

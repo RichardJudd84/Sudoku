@@ -33,7 +33,7 @@ export function findNakedSingle(state: SolveState): TechniqueStep | null {
         // The picture is the technique's whole story: the overlay draws the
         // cell's nine candidates inside it, strikes the eight the peers rule
         // out, links each to its blockers, and highlights the survivor — no
-        // unit borders needed (the peers ARE the story, digit by digit).
+        // unit shades needed (the peers ARE the story, digit by digit).
         context: { cells: [i], candidates: { index: i, kept: digit, eliminated } },
       };
     }

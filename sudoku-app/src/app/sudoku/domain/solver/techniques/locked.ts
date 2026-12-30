@@ -34,24 +34,45 @@ export function findPointing(state: SolveState): TechniqueStep | null {
       }
       if (cells.length < 2) continue; // 0 or 1 candidates: not a pointing pattern
 
+      const digitCells = digitCellsOf(state, digit);
+
       const rows = new Set(cells.map(rowOf));
       const cols = new Set(cells.map(colOf));
 
       if (rows.size === 1) {
-        const step = eliminateAlongLine(state, digit, cells, ROWS[rowOf(cells[0])], box);
+        const line = ROWS[rowOf(cells[0])];
+        const step = eliminateAlongLine(state, digit, cells, line, box);
         if (step)
           return {
             strategyId: 'pointing',
             eliminations: step,
-            context: { cells, units: [box], lines: runsOf(step.map((e) => e.index)) },
+            // The pair the technique reasons about: the box the pattern is
+            // confined in, and the line the digit claims — the overlay shades
+            // both, the claimed line green (the eliminations land inside it)
+            // and the box blue, so the whole picture (box ∩ line) is on the
+            // board.
+            context: {
+              cells,
+              digit,
+              digitCells,
+              units: [box, line],
+              lines: runsOf(step.map((e) => e.index)),
+            },
           };
       } else if (cols.size === 1) {
-        const step = eliminateAlongLine(state, digit, cells, COLS[colOf(cells[0])], box);
+        const line = COLS[colOf(cells[0])];
+        const step = eliminateAlongLine(state, digit, cells, line, box);
         if (step)
           return {
             strategyId: 'pointing',
             eliminations: step,
-            context: { cells, units: [box], lines: runsOf(step.map((e) => e.index)) },
+            context: {
+              cells,
+              digit,
+              digitCells,
+              units: [box, line],
+              lines: runsOf(step.map((e) => e.index)),
+            },
           };
       }
     }
@@ -85,16 +106,43 @@ export function findClaiming(state: SolveState): TechniqueStep | null {
       const boxes = new Set(cells.map(boxOf));
       if (boxes.size !== 1) continue;
 
-      const step = eliminateAlongLine(state, digit, cells, BOXES[boxOf(cells[0])], line);
+      const digitCells = digitCellsOf(state, digit);
+      const box = BOXES[boxOf(cells[0])];
+      const step = eliminateAlongLine(state, digit, cells, box, line);
       if (step)
         return {
           strategyId: 'claiming',
           eliminations: step,
-          context: { cells, units: [line], lines: runsOf(step.map((e) => e.index)) },
+          // The mirror of pointing: the line the pattern lies in, and the box
+          // the digit claims — shaded as the pair it reasons about, the
+          // claimed box green (the eliminations land inside it) and the line
+          // blue.
+          context: {
+            cells,
+            digit,
+            digitCells,
+            units: [line, box],
+            lines: runsOf(step.map((e) => e.index)),
+          },
         };
     }
   }
   return null;
+}
+
+/**
+ * The digit's footprint: every empty cell that currently holds `digit` as a
+ * candidate — the overlay's spotlight. Points at the cells the technique can
+ * reason about and the cells it eliminates from alike.
+ */
+function digitCellsOf(state: SolveState, digit: number): number[] {
+  const cells: number[] = [];
+  for (let i = 0; i < 81; i++) {
+    if (state.grid[i] === 0 && state.candidates[i] & bitOf(digit)) {
+      cells.push(i);
+    }
+  }
+  return cells;
 }
 
 /**

@@ -61,7 +61,7 @@ export function findFish(state: SolveState, k: number, strategyId: string): Tech
       }
       if (eliminations.length > 0) {
         // The pattern: the base rows' candidate cells for the digit (all inside
-        // the cover columns), bordered by the base rows and the cover columns.
+        // the cover columns), shaded by the base rows and the cover columns.
         const patternCells: number[] = [];
         for (const r of rowPick) {
           for (const c of colsByRow[r]) patternCells.push(idxOf(r, c));
@@ -141,7 +141,7 @@ export function findFinnedXWing(state: SolveState): TechniqueStep | null {
           eliminations,
           context: {
             // The pattern: the top row's three candidates (the two corners plus
-            // the fin) and the bottom row's clean pair, bordered by the two base
+            // the fin) and the bottom row's clean pair, shaded by the two base
             // rows and the two cover columns.
             cells: [idxOf(top, bc1), idxOf(top, bc2), finIdx, idxOf(bottom, bc1), idxOf(bottom, bc2)],
             units: [ROWS[top], ROWS[bottom], COLS[bc1], COLS[bc2]],
@@ -216,7 +216,7 @@ export function findSashimiXWing(state: SolveState): TechniqueStep | null {
           eliminations,
           context: {
             // The pattern: the top row's two candidates, the bottom row's one
-            // (surviving) candidate, and the filled eaten corner — bordered by
+            // (surviving) candidate, and the filled eaten corner — shaded by
             // the two base rows and the two cover columns.
             cells: [...topCells, ...bottomCells, eatenIdx],
             units: [ROWS[top], ROWS[bottom], COLS[bottomCol], COLS[otherTopCol]],

@@ -23,7 +23,7 @@
      chip strip — which drops over the board as a floating panel (absolute,
      anchored to the card) instead of pushing the board down, so the head never
      moves and the grid stays put beneath. Closes via ✕, Escape, the hint
-     button again, any placed-value edit, or a reset. -->
+     button again, any touch of the board (editing or not), or a reset. -->
 @if (hint) {
   <div class="hint__card" role="status">
     <div class="hint__head" [class.expandable]="activeOption !== null" (click)="toggleHintBody()">
@@ -88,5 +88,10 @@
   </div>
 }
 <div class="board__container">
-  <app-sudoku-board [cells]="puzzle" [hint]="activeOption?.step" (edited)="onBoardEdited()" />
+  <app-sudoku-board
+    [cells]="puzzle"
+    [hint]="activeOption?.step"
+    (edited)="onBoardEdited()"
+    (clicked)="dismissHint()"
+  />
 </div>

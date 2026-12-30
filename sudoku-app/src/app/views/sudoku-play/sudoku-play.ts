@@ -45,7 +45,7 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  message for a board that has nothing to hint (solved, conflicting, or
    *  stuck for the technique set). `null` — the card is closed. Recomputed on
    *  every press (never cached: the board may have changed) and cleared by ✕,
-   *  Escape, a board edit, or a reset. */
+   *  Escape, a touch of the board, a board edit, or a reset. */
   hint: HintAssessment | null = null;
   /** The firing technique the card is visualizing — the first entry of
    *  `hint.options` (registry order, the technique the driver would apply next)
@@ -114,7 +114,8 @@ export class SudokuPlayComponent implements SaveOnNav {
     this.hintExpanded = !this.hintExpanded;
   }
 
-  /** Closes the hint card (✕, Escape, the toggle, or a board edit). */
+  /** Closes the hint card (✕, Escape, the toggle, a touch of the board, or a
+   *  board edit). */
   protected dismissHint() {
     this.hint = null;
     this.activeOption = null;
@@ -129,7 +130,9 @@ export class SudokuPlayComponent implements SaveOnNav {
 
   /** A placed-value edit (tap, key) invalidates the hint: the techniques that
    *  could fire have changed, so the card closes instead of showing a stale
-   *  visualization. Pencil-mark toggles emit nothing and never clear it. */
+   *  visualization. Pencil-mark toggles emit nothing here — but the tap that
+   *  toggles them has already closed the card through the board's `clicked`
+   *  (any touch of the puzzle dismisses it, editing or not). */
   protected onBoardEdited() {
     this.dismissHint();
   }

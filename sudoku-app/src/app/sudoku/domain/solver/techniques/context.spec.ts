@@ -19,8 +19,15 @@ import { TechniqueStep } from '../board';
  *
  * - `cells`: the pattern's cells — the overlay rings them (a placement also
  *   draws its digit inside the ring);
+ * - `digit` + `digitCells`: the locked-candidates pair — the candidate digit
+ *   the technique reasons about, and its footprint: every cell on the board
+ *   that currently holds it as a candidate (the overlay spotlights the
+ *   footprint *within the technique's units* — the digit drawn on every empty
+ *   cell inside them, struck where it is eliminated: not in the footprint, or
+ *   an elimination target of this step);
  * - `units`: the units (rows/columns/boxes) the technique reasons about — the
- *   overlay draws a dashed bounding rect per unit;
+ *   overlay shades each unit, green where the step's change lands (a placement
+ *   or an elimination inside), blue elsewhere;
  * - `lines`: the segments the overlay draws — run-based techniques emit
  *   `runsOf(elimination indices)` (a segment per multi-cell run and a dot per
  *   single-cell run; the cells' pencil-mark strike-throughs come from
@@ -75,7 +82,7 @@ describe('singles context', () => {
     expect(context.lines).toBeUndefined();
   });
 
-  it('hidden-single rings the target, borders the unit, and lines its blockers', () => {
+  it('hidden-single rings the target, shades the unit, and lines its blockers', () => {
     // Row 0: 7 lives only at r0c1 (which also holds 2 — hidden, not naked).
     // The 7 at r3c0 rules 7 out of r0c0 along column 0 — the one reasoning
     // line this fixture has a placed blocker for (r0c2..r0c8 see no 7).
@@ -94,7 +101,7 @@ describe('singles context', () => {
 });
 
 describe('locked-candidates context', () => {
-  it('pointing rings the box pattern, borders the box, and lines the run out of it', () => {
+  it('pointing rings the box pattern, shades the box and the claimed column, reports the digit footprint, and lines the run out of it', () => {
     // Box 0: 9 confined to r1c0/r2c0 (column 0); column 0 outside the box loses
     // 9 — one vertical run r3c0..r8c0.
     const state = makeState(
@@ -109,11 +116,19 @@ describe('locked-candidates context', () => {
     );
     const context = contextOf(findPointing(state));
     expect(context.cells).toEqual([9, 18]);
-    expect(context.units).toEqual([BOXES[0]]);
+    expect(context.digit).toBe(9);
+    // The digit's footprint: the pattern cells plus every cell still holding
+    // 9 — this fixture overrides only rows 0–2, so rows 3–8 keep their
+    // natural candidates and all 54 of them hold 9 (column 0's are the
+    // eliminations; r8c8, far away, is one the technique leaves alone)
+    expect(context.digitCells).toEqual([9, 18, ...Array.from({ length: 54 }, (_, i) => 27 + i)]);
+    // the pair it reasons about: the pattern's box and the column the digit
+    // claims
+    expect(context.units).toEqual([BOXES[0], COLS[0]]);
     expect(context.lines).toEqual([[27, 72]]);
   });
 
-  it('claiming rings the line pattern, borders the line, and lines the run inside the box', () => {
+  it('claiming rings the line pattern, shades the line and the claimed box, reports the digit footprint, and lines the run inside the box', () => {
     // Row 0: 4 confined to r0c1/r0c2 (box 0); box 0 outside row 0 loses 4 —
     // two horizontal runs (row 1 and row 2 of the box). r0c0 must not hold 4
     // either, or the pattern would include it.
@@ -128,7 +143,14 @@ describe('locked-candidates context', () => {
     );
     const context = contextOf(findClaiming(state));
     expect(context.cells).toEqual([1, 2]);
-    expect(context.units).toEqual([ROWS[0]]);
+    expect(context.digit).toBe(4);
+    // The digit's footprint: the pattern cells plus every cell still holding
+    // 4 — this fixture overrides only row 0, so rows 1–8 keep their natural
+    // candidates and all 72 of them hold 4 (the box's six are the
+    // eliminations; r8c8, far away, is one the technique leaves alone)
+    expect(context.digitCells).toEqual([1, 2, ...Array.from({ length: 72 }, (_, i) => 9 + i)]);
+    // the mirror pair: the pattern's line and the box the digit claims
+    expect(context.units).toEqual([ROWS[0], BOXES[0]]);
     // The box's two other rows — one horizontal run each (r1c0..r1c2, then
     // r2c0..r2c2; the run breaks where the row changes).
     expect(context.lines).toEqual([[9, 11], [18, 20]]);
@@ -136,7 +158,7 @@ describe('locked-candidates context', () => {
 });
 
 describe('subset context', () => {
-  it('naked pair rings the subset, borders the unit, and lines the stripped cells', () => {
+  it('naked pair rings the subset, shades the unit, and lines the stripped cells', () => {
     // Row 0: r0c0/r0c1 are {3,7}; the rest of the row loses 3 and 7 — one
     // horizontal run r0c2..r0c8. (naked-triple/quad ride this same detector.)
     const state = makeState(
@@ -153,7 +175,7 @@ describe('subset context', () => {
     expect(context.lines).toEqual([[2, 8]]);
   });
 
-  it('hidden pair rings the subset, borders the unit, and lines the extra candidates', () => {
+  it('hidden pair rings the subset, shades the unit, and lines the extra candidates', () => {
     // Row 0: 3 and 7 live only in r0c0/r0c1, which hold extras — the extras
     // leave those two cells, one horizontal run. (hidden-triple/quad likewise.)
     const state = makeState(
@@ -177,7 +199,7 @@ describe('fish context', () => {
     return Array.from({ length: 9 }, (_, c): [number, number[]] => [r * 9 + c, digits]);
   }
 
-  it('x-wing rings the pattern, borders base rows and cover columns, and dots the eliminations', () => {
+  it('x-wing rings the pattern, shades base rows and cover columns, and dots the eliminations', () => {
     // Digit 7: rows 0 and 4 hold it only in columns 1 and 5. The 14 eliminated
     // cells interleave the two cover columns row-major, so runsOf yields one
     // dot per cell rather than two vertical lines — the dots still mark every
@@ -206,7 +228,7 @@ describe('fish context', () => {
     expect(lines.map(([a]) => a).sort((x, y) => x - y)).toEqual(expected);
   });
 
-  it('finned x-wing rings corners and fin, borders both rows and columns, lines the run', () => {
+  it('finned x-wing rings corners and fin, shades both rows and columns, lines the run', () => {
     // Digit 5. Bottom row 4: clean pair in columns 1 and 5. Top row 0: the two
     // corners plus a fin at column 2. r1c1/r2c1 see the fin — one vertical run.
     const state = makeState(
@@ -227,7 +249,7 @@ describe('fish context', () => {
     expect(context.lines).toEqual([[10, 19]]);
   });
 
-  it('sashimi x-wing rings the survivors and the eaten corner, borders rows and columns', () => {
+  it('sashimi x-wing rings the survivors and the eaten corner, shades rows and columns', () => {
     // Digit 5. Top row 0: columns 1 and 5. Bottom row 4: only r4c5 (the r4c1
     // corner is eaten — filled with 3). Column 1 below the top row loses 5 in
     // two vertical runs (rows 1-3 and 5-8; the eaten corner splits them).
@@ -378,7 +400,7 @@ describe('uniqueness context', () => {
     expect(context.lines).toEqual([[10, 10]]);
   });
 
-  it('bug-plus-1 rings the trivalued cell and borders its row, column, and box', () => {
+  it('bug-plus-1 rings the trivalued cell and shades its row, column, and box', () => {
     // Every empty cell bivalue except r0c8 {1,2,3} — the placement's unit
     // context is the trivalued cell's three units.
     const overrides: Array<[number, number[]]> = [];

@@ -67,24 +67,8 @@
     color: var(--possibleValueColor);
     font-family: 'Courier New', Courier, monospace;
     font-size: 0.3em;
-    position: relative;
     &.selected {
       font-weight: 700;
-    }
-    /* A pencil mark the active hint eliminates (the solve view's hint feature):
-       a strike-through in the hint colour, drawn across the mark itself. Only
-       marked digits get the class (the template gates on `item.value`), so an
-       empty slot never shows a stray line. Scales with the board through
-       --boardSide. */
-    &.struck::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 50%;
-      height: max(1.5px, calc(var(--boardSide, 300px) * 0.006));
-      background-color: var(--hintColor);
-      transform: rotate(-45deg);
     }
   }
 

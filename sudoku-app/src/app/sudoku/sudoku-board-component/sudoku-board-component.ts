@@ -34,7 +34,7 @@ const centreOf = (index: number): { x: number; y: number } => ({
 const ARROW_TIP_SETBACK = 0.125;
 
 /** How far the ruled-out cell's cross stays inside the cell's corners, in
- *  grid units — its ends never touch the dashed unit border (which sits 0.09
+ *  grid units — its ends never touch the unit's shaded edge (which sits 0.09
  *  inside the grid lines). 3/16 of a cell: a few pixels of clearance on a
  *  phone, and exact in binary floating point. */
 const CROSS_INSET = 0.1875;
@@ -50,10 +50,17 @@ const ARROW_HEAD = 0.3;
  *  template draws for an active `TechniqueStep`. */
 interface HintOverlay {
   /** Rings around the technique's pattern cells. Placement cells are excluded
-   *  — they get the placement treatment instead (see `placements`). */
+   *  — they get the placement treatment instead (see `placements`) — and so
+   *  are the digit spotlight's cells: their own circles carry the story, and
+   *  a pattern ring under one would only clutter it. */
   rings: Array<{ x: number; y: number }>;
-  /** Rounded rects around the units (rows, columns, boxes) it reasons about. */
-  units: Array<{ x: number; y: number; width: number; height: number }>;
+  /** Rounded rects shading the units (rows, columns, boxes) it reasons about —
+   *  a sheer wash, no border: a shade never competes with the shapes drawn
+   *  inside the cells, it just says "this row/column/box". `changed` — the
+   *  unit holds one of the step's placements or eliminations, the cells the
+   *  hint changes: those wear the placement green, every other reasoned unit
+   *  the hint blue. */
+  units: Array<{ x: number; y: number; width: number; height: number; changed: boolean }>;
   /** Segments along which values are eliminated (multi-cell runs). */
   lines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
   /** Directed reasoning lines — same geometry as `lines`, but drawn with an
@@ -63,15 +70,36 @@ interface HintOverlay {
   /** Corner-to-corner crosses on the cells the arrows rule out (one per
    *  distinct arrow target — hidden single's eliminated cells). `arm` is how
    *  far each diagonal reaches from the cell centre, kept inside the corners
-   *  so the ends never touch the dashed unit border. */
+   *  so the ends never touch the unit's shaded edge. */
   crosses: Array<{ x: number; y: number; arm: number }>;
   /** Dots on single-cell elimination runs. */
   dots: Array<{ x: number; y: number }>;
-  /** The cells it would place a digit in — the one hint shape in the
-   *  placement colour: a ring filling the cell (overlapping the dashed unit
-   *  border by design — its colour keeps the two apart) and the digit on
-   *  top. `x`/`y` are the cell's centre. */
+  /** The cells it would place a digit in: a ring filling the cell — layered
+   *  over its unit's sheer wash by design, ring and digit reading as their
+   *  own layer on top — and the digit on top. `x`/`y` are the cell's centre. */
   placements: Array<{ x: number; y: number; digit: number }>;
+  /** The digit spotlight of a locked-candidates technique (its context
+   *  carries a `digit`, its footprint `digitCells`, and the units it reasons
+   *  about): a single pencil-mark digit at the centre of every empty cell
+   *  **inside those units** — the digit's whole candidate picture within the
+   *  claim's scope. `pointer` marks the live candidates the technique
+   *  confirms — they wear a green circle, the elimination red's yes-twin,
+   *  so the cell reads as the digit's home. `crossed` marks
+   *  the cells the step itself eliminates — they wear a red circle with a red
+   *  slash, replacing the elimination bar they would otherwise sit under.
+   *  `struck` marks the other dead cells — the digit is not a live candidate
+   *  there (a placed peer rules it out) — with the pencil-mark strike-through.
+   *  Derived purely from the solver's data — the player's own pencil marks
+   *  play no part. Cells outside the units and cells with a placed value
+   *  draw nothing. */
+  digitMarks: Array<{
+    x: number;
+    y: number;
+    digit: number;
+    pointer: boolean;
+    struck: boolean;
+    crossed: boolean;
+  }>;
   /** The naked single's candidate picture: the cell's nine candidates as a
    *  3×3 grid inside the cell (HTML spans, positioned like the placement
    *  digits), the kept digit highlighted in the placement colour and the
@@ -104,13 +132,19 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  paper-like; the new-puzzle view turns it on. */
   @Input() validate = false;
   /** The technique step to visualize (the solve view's hint feature): rings
-   *  around the step's pattern cells, borders around the units it reasons
-   *  about, elimination lines and reasoning arrows, a filled ring with the
-   *  digit per placement (the naked single instead draws its candidate
-   *  picture — the cell's nine candidates inside it, the survivor
-   *  highlighted, links from the peers that rule the others out), and
-   *  strike-throughs on the pencil marks its eliminations remove (fed to the
-   *  cells via `struckMarks`). `undefined` — the default — draws nothing. */
+   *  around the step's pattern cells, a sheer shade over the units it reasons
+   *  about — green where the change lands, blue elsewhere — elimination lines
+   *  and reasoning arrows, a filled ring with the digit per placement (the
+   *  naked single instead draws its candidate picture — the cell's nine
+   *  candidates inside it, the survivor highlighted, links from the peers that
+   *  rule the others out), the digit spotlight of a locked-candidates
+   *  technique — the reasoned digit on every empty cell inside the units it
+   *  reasons about, the live candidates — the pointers — wearing a green
+   *  circle, the cells it eliminates circled and slashed in red, the other
+   *  dead cells struck. While a hint is up the player's pencil marks are
+   *  hidden (the board tells the cells via `hideNotes` — a dumb flag; the
+   *  marks themselves are never touched). `undefined` — the default — draws
+   *  nothing. */
   @Input() hint?: TechniqueStep;
 
   /** Re-emits the cells' placed-value edits (tap, key, or check-picker choice —
@@ -120,6 +154,12 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  input instead and do not fire this — those consumers drive their own
    *  recompute. */
   @Output() edited = new EventEmitter<void>();
+
+  /** Re-emits the cells' taps — any mode, editing or not (see the cell's
+   *  `clicked`) — so a consumer can react to the player touching the board
+   *  itself, not just to its changes. The solve view uses this to close its
+   *  hint card on the first tap of the puzzle. */
+  @Output() clicked = new EventEmitter<void>();
 
   protected selectedValue: CellValue = '1';
 
@@ -131,16 +171,10 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
 
   /** The hint overlay's shapes for the active `hint` step, in grid units (see
    *  `HintOverlay`). Recomputed whenever `hint` or `cells` changes; `null`
-   *  draws nothing. */
+   *  draws nothing — and while it is null no hint is up, so the template
+   *  hides the player's pencil marks (the hint's own shapes represent every
+   *  elimination independently; the marks are never touched). */
   protected readonly overlay = signal<HintOverlay | null>(null);
-
-  /** The digits the active hint eliminates from each cell — fed to the cells so
-   *  the matching pencil marks draw a strike-through (only digits the player
-   *  actually marked show anything; the solver's eliminations are suggestions
-   *  about the player's own notes). Keyed by cell object, like `conflicts`. */
-  protected readonly struckMarks = signal<ReadonlyMap<ISudokuCell, ReadonlySet<number>>>(
-    new Map(),
-  );
 
   private readonly host: HTMLElement;
   private readonly validator = inject(SudokuValidator);
@@ -209,17 +243,15 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     this.conflicts.set(byCell);
   }
 
-  /** Turns the active `hint` step into overlay shapes (rings, unit borders,
-   *  elimination lines/dots, placement digits) and the per-cell strike-through
-   *  marks. Recomputed on every `hint`/`cells` change — cheap, and the hint is
-   *  transient by design. */
+  /** Turns the active `hint` step into overlay shapes (rings, unit shades,
+   *  elimination lines/dots, placement digits). Recomputed on every `hint`/
+   *  `cells` change — cheap, and the hint is transient by design. */
   private rebuildHint(): void {
     // A falsy step covers both `undefined` (the default) and the `null` a
     // template's `activeOption?.step` binding produces when no hint is active.
     const step = this.hint;
     if (!step) {
       this.overlay.set(null);
-      this.struckMarks.set(new Map());
       return;
     }
 
@@ -235,6 +267,51 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
         ...centreOf(placement.index),
         digit: placement.digit,
       }));
+    // The digit spotlight of a locked-candidates technique (pointing,
+    // claiming): the reasoned digit drawn on every empty cell *inside the
+    // units the technique reasons about* — the digit's whole candidate
+    // picture within the claim's scope. The cells the step itself eliminates
+    // (its eliminations carrying the digit) are crossed out — a red circle
+    // with a red slash, replacing the elimination bar they would otherwise
+    // sit under (see `lines` below). The other dead cells — the digit is not
+    // a live candidate there, a placed peer rules it out — keep the
+    // pencil-mark strike-through; an unmarked digit is a live candidate the
+    // step leaves alone. Derived purely from the solver's data — the
+    // player's own pencil marks play no part. Outside the units, and on
+    // cells with a placed value (the value owns the cell), nothing is drawn.
+    const digit = context.digit;
+    const digitMarks: HintOverlay['digitMarks'] = [];
+    // The locked-candidates spotlight: the reasoned digit on every empty cell
+    // of the units it reasons about (see `digitMarks` below).
+    const spotlight = digit !== undefined && context.digitCells !== undefined;
+    // The cells the spotlight draws on — their own circles carry the story,
+    // so a pattern ring under one would only clutter it (see `ring` below).
+    const spotlit = new Set<number>();
+    if (spotlight) {
+      const inUnits = new Set((context.units ?? []).flat());
+      const footprint = new Set(context.digitCells);
+      const crossed = new Set(
+        (step.eliminations ?? [])
+          .filter((elimination) => elimination.digits.includes(digit))
+          .map((elimination) => elimination.index),
+      );
+      for (let index = 0; index < 81; index++) {
+        if (!inUnits.has(index)) continue;
+        const cell = this.cells[Math.floor(index / 9)][index % 9];
+        if (cell.value != null) continue;
+        const isCrossed = crossed.has(index);
+        const isPointer = !isCrossed && footprint.has(index);
+        spotlit.add(index);
+        digitMarks.push({
+          ...centreOf(index),
+          digit,
+          pointer: isPointer,
+          struck: !isCrossed && !isPointer,
+          crossed: isCrossed,
+        });
+      }
+    }
+
     // A placement cell gets the placement treatment (shade + ring + digit in
     // the placement colour) instead of a pattern ring — even when the step
     // lists it among its pattern cells (both single techniques do).
@@ -243,21 +320,28 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     const ringed = new Set<number>();
     const ring = (index: number): void => {
       if (ringed.has(index) || placedAt.has(index) || index === candidateCell) return;
+      if (spotlit.has(index)) return;
       ringed.add(index);
       rings.push(centreOf(index));
     };
     for (const index of context.cells ?? []) ring(index);
 
+    // The elimination bar/dot of a locked-candidates technique would sit
+    // under the red circle + slash its digit spotlight already draws on
+    // those cells — the circle replaces the bar, so a digit step draws
+    // neither.
     const lines: HintOverlay['lines'] = [];
     const dots: HintOverlay['dots'] = [];
-    for (const [from, to] of context.lines ?? []) {
-      if (from === to) {
-        // a single-cell run: a dot on the eliminated cell
-        dots.push(centreOf(from));
-      } else {
-        const a = centreOf(from);
-        const b = centreOf(to);
-        lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    if (digit === undefined) {
+      for (const [from, to] of context.lines ?? []) {
+        if (from === to) {
+          // a single-cell run: a dot on the eliminated cell
+          dots.push(centreOf(from));
+        } else {
+          const a = centreOf(from);
+          const b = centreOf(to);
+          lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+        }
       }
     }
 
@@ -335,37 +419,37 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       };
     }
 
+    // The cells the step changes — its placements and its eliminations. A unit
+    // holding any of them wears the placement green (the change lands there);
+    // every other reasoned unit the hint blue (the claim's scope, nothing
+    // placed or removed inside it — pointing's box, claiming's line).
+    const changedCells = new Set<number>([
+      ...(step.placements ?? []).map((placement) => placement.index),
+      ...(step.eliminations ?? []).map((elimination) => elimination.index),
+    ]);
+
     this.overlay.set({
       rings,
-      units: (context.units ?? []).map((unit) => this.unitRect(unit)),
+      units: (context.units ?? []).map((unit) => ({
+        ...this.unitRect(unit),
+        changed: unit.some((index) => changedCells.has(index)),
+      })),
       lines,
       arrows,
       crosses,
       dots,
       placements,
+      digitMarks,
       candidates,
     });
-
-    // The strike-through marks: per cell, the digits this step eliminates.
-    const struck = new Map<ISudokuCell, Set<number>>();
-    if (this.cells.length === 9) {
-      for (const elimination of step.eliminations ?? []) {
-        const cell = this.cells[Math.floor(elimination.index / 9)][elimination.index % 9];
-        let marks = struck.get(cell);
-        if (marks === undefined) {
-          marks = new Set();
-          struck.set(cell, marks);
-        }
-        for (const digit of elimination.digits) marks.add(digit);
-      }
-    }
-    this.struckMarks.set(struck);
   }
 
-  /** The bounding rect of a unit's cells, inset so the border sits inside the
+  /** The bounding rect of a unit's cells, inset so the shade sits inside the
    *  grid lines. Grid units: cell (row, col) spans [col, col + 1] ×
-   *  [row, row + 1], so a row unit is a wide flat rect and a box a square one. */
-  private unitRect(cells: number[]): HintOverlay['units'][number] {
+   *  [row, row + 1], so a row unit is a wide flat rect and a box a square one.
+   *  Geometry only — the caller decides whether the change lands in the unit
+   *  (see the `units` field). */
+  private unitRect(cells: number[]): Omit<HintOverlay['units'][number], 'changed'> {
     let minRow = 9;
     let maxRow = -1;
     let minCol = 9;

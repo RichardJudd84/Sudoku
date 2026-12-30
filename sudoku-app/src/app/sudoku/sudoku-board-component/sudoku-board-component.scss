@@ -62,13 +62,21 @@
       height: 100%;
       pointer-events: none;
 
-      /* A unit the technique reasons about: a dashed rounded border inside the
-         grid lines. */
+      /* A unit the technique reasons about: a sheer wash over its cells — no
+         border. A shade never competes with the shapes drawn inside the cells
+         (a dashed line under a circle or a strike muddies both); it just says
+         "this row/column/box". The hint blue by default — the claim's scope;
+         the cells it changes (a placement or an elimination lands inside)
+         wear the placement green instead. Sheerer than the placement disc
+         (0.2), so a placement or a spotlight mark on top still reads as its
+         own layer. */
       .hint__unit {
-        fill: none;
-        stroke: var(--hintColor);
-        stroke-width: 0.1;
-        stroke-dasharray: 0.32 0.2;
+        fill: var(--hintColor);
+        fill-opacity: 0.15;
+
+        &.changed {
+          fill: var(--hintPlaceColor);
+        }
       }
 
       /* A run along which values are eliminated. */
@@ -94,8 +102,9 @@
       }
 
       /* The corner-to-corner cross on a cell the arrows rule out — dashed
-         tighter than the unit border. No round caps: they would stretch each
-         dash across the gap and blur the cross back into a solid. */
+         tight, so it reads as a ruled-out mark rather than a solid. No round
+         caps: they would stretch each dash across the gap and blur the cross
+         back into a solid. */
       .hint__cross {
         stroke: var(--hintColor);
         stroke-width: 0.07;
@@ -107,8 +116,7 @@
         fill: var(--hintColor);
       }
 
-      /* A cell of the technique's pattern — dashed tighter than the unit
-         border. */
+      /* A cell of the technique's pattern — dashed tight. */
       .hint__ring {
         fill: none;
         stroke: var(--hintColor);
@@ -119,8 +127,8 @@
       /* The placement's ring — filled with a sheer wash of the placement
          colour (white was invisible against the lightyellow board), stroked
          in the same colour: the one ring that says "this cell takes this
-         digit". It fills the cell and overlaps the dashed unit border by
-         design — the wash is sheer, so the blue dashes still read through it. */
+         digit". It fills the cell and layers over its unit's sheer wash by
+         design — ring and digit read as their own layer on top. */
       .hint__place {
         fill: var(--hintPlaceColor);
         fill-opacity: 0.2;
@@ -141,13 +149,95 @@
       color: var(--hintPlaceColor);
     }
 
+    /* The candidate digit a locked-candidates technique (pointing, claiming)
+       reasons about — the pencil-mark idiom as a single digit at the cell's
+       centre. The pointer candidates — the live candidates the technique
+       confirms — wear the digit in the placement green inside a green circle,
+       the elimination red's yes-twin; a dead cell (a placed peer rules the
+       digit out) wears the strike-through in the hint colour; a cell the step
+       itself eliminates wears the elimination red — a circle with a slash.
+       Click-through: a hint never intercepts the player's taps. */
+    .hint__mark {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: calc((var(--boardSide) / 9) * 0.3);
+      color: var(--possibleValueColor);
+
+      /* The pointer candidates: a green digit — the hint language's yes
+         colour, the placement green — inside a green circle, the same shape
+         as the elimination red's circle (dashed, roomy): the drawn "yes"
+         answering the "no". */
+      &.pointer {
+        color: var(--hintPlaceColor);
+
+        &::before {
+          content: '';
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          width: 1.8em;
+          height: 1.8em;
+          transform: translate(-50%, -50%);
+          border: max(1.5px, calc(var(--boardSide, 300px) * 0.006)) dashed
+            var(--hintPlaceColor);
+          border-radius: 50%;
+        }
+      }
+
+      /* A dead cell — the digit is not a live candidate here (a placed peer
+         rules it out): the strike-through in the hint colour. */
+      &.struck::after {
+        content: '';
+        position: absolute;
+        left: -0.12em;
+        right: -0.12em;
+        top: 50%;
+        height: max(1.5px, calc(var(--boardSide, 300px) * 0.006));
+        background-color: var(--hintColor);
+        transform: rotate(-45deg);
+      }
+
+      /* A cell the step eliminates: a red circle around the digit and a red
+         slash across it — the universal "no" mark, in place of the elimination
+         bar the step would otherwise draw along the run. The circle is dashed
+         and roomy, so it reads as a drawn ring rather than a solid badge. The
+         pseudo-elements centre on the digit's box; the slash spans the
+         circle's diameter, so its ends land on the ring. */
+      &.crossed {
+        &::before {
+          content: '';
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          width: 1.8em;
+          height: 1.8em;
+          transform: translate(-50%, -50%);
+          border: max(1.5px, calc(var(--boardSide, 300px) * 0.006)) dashed
+            var(--hintElimColor);
+          border-radius: 50%;
+        }
+
+        &::after {
+          content: '';
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          width: 1.8em;
+          height: max(1.5px, calc(var(--boardSide, 300px) * 0.006));
+          background-color: var(--hintElimColor);
+          transform: translate(-50%, -50%) rotate(-45deg);
+        }
+      }
+    }
+
     /* The naked single's candidate picture: the cell's nine candidates as a
        3×3 grid exactly over the cell (left/top are the cell's top-left
        corner; a ninth of the board is one cell) — the pencil-mark idiom at
        the same size, so it reads as "the notes this cell keeps". The
        survivor wears the placement colour; the eliminated ones are struck
-       through in the hint colour, the same diagonal the hint draws across
-       the player's own pencil marks. Click-through: a hint never intercepts
+       through in the hint colour. Click-through: a hint never intercepts
        the player's taps. */
     .hint__candidates {
       position: absolute;

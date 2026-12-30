@@ -162,7 +162,7 @@ describe('conclusionFor', () => {
       ],
     };
     expect(conclusionFor(step)).toBe(
-      'Place 7 at r1c5; Remove 3 from r2c2, r3c2; Remove 5 from r2c2, r4c1',
+      'Place 7 at r1c5; Remove candidate 3 from r2c2, r3c2; Remove candidate 5 from r2c2, r4c1',
     );
   });
 
@@ -175,7 +175,9 @@ describe('conclusionFor', () => {
       ],
     };
     // digit 2 before digit 9; within digit 2, r9c9 before r1c1 (elimination order)
-    expect(conclusionFor(step)).toBe('Remove 2 from r9c9, r1c1; Remove 9 from r9c9');
+    expect(conclusionFor(step)).toBe(
+      'Remove candidate 2 from r9c9, r1c1; Remove candidate 9 from r9c9',
+    );
   });
 
   it('returns an empty string for a step with nothing to say', () => {

@@ -125,8 +125,10 @@ function conflictMessage(count: number): string {
 /**
  * The step's conclusion in one plain-language line — what the technique
  * *does*, as opposed to the guide's description of why it works: placements
- * first ("Place 7 at r4c5"), then eliminations grouped by digit ("Remove 3
- * from r2c2, r5c8"). Cell references are 1-based row/column (`r4c5`).
+ * first ("Place 7 at r4c5"), then eliminations grouped by digit ("Remove
+ * candidate 3 from r2c2, r5c8"). Every elimination removes a *candidate*
+ * from an empty cell — the word keeps it apart from a placed digit — and
+ * cell references are 1-based row/column (`r4c5`).
  */
 export function conclusionFor(step: TechniqueStep): string {
   const parts: string[] = [];
@@ -144,7 +146,7 @@ export function conclusionFor(step: TechniqueStep): string {
     }
   }
   for (const [digit, cells] of [...byDigit].sort((a, b) => a[0] - b[0])) {
-    parts.push(`Remove ${digit} from ${cells.map(cellRef).join(', ')}`);
+    parts.push(`Remove candidate ${digit} from ${cells.map(cellRef).join(', ')}`);
   }
 
   return parts.join('; ');

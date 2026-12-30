@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { SudokuBoardComponent } from './sudoku-board-component';
 import { SudokuCellComponent } from './sudoku-cell-component/sudoku-cell-component';
 import { CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
-import { ROWS, TechniqueStep } from '../domain/solver/board';
+import { BOXES, COLS, ROWS, TechniqueStep } from '../domain/solver/board';
 
 const noMarks = (): IPossibleValues => ({
   1: false,
@@ -34,6 +34,16 @@ function puzzleWith(digits: Record<string, CellValue>): SudokuPuzzle {
  *  (same row and box), plus one clean given far away. */
 function conflictingPuzzle(): SudokuPuzzle {
   return puzzleWith({ '0,0': '5', '0,1': '5', '8,8': '7' });
+}
+
+/** Pencils `digit` into the given cell indexes — baked into a freshly
+ *  constructed puzzle, before the cells ever render (gotcha 18: specs never
+ *  mutate a live cell object). */
+function pencilled(puzzle: SudokuPuzzle, digit: number, indexes: number[]): SudokuPuzzle {
+  for (const index of indexes) {
+    puzzle[Math.floor(index / 9)][index % 9].possibleValues[String(digit) as CellValue] = true;
+  }
+  return puzzle;
 }
 
 describe('SudokuBoardComponent validation', () => {
@@ -158,6 +168,22 @@ describe('SudokuBoardComponent edit events', () => {
     expect(emitted).not.toHaveBeenCalled();
   });
 
+  it('re-emits a cell tap to the consumer — editing or not', () => {
+    // the solve view closes its hint card on the player's first touch of the
+    // puzzle, so taps must pass through whether or not they change a value —
+    // the cell decides what a tap means; the board only carries it
+    fixture.componentRef.setInput('cells', puzzleWith({ '0,0': '5' }));
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.detectChanges();
+
+    const emitted = vi.fn();
+    fixture.componentInstance.clicked.subscribe(emitted);
+
+    cellComponents()[1].clicked.emit();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
   /** The 81 cell components in DOM order (row-major). */
   function cellComponents(): SudokuCellComponent[] {
     return fixture.debugElement
@@ -170,9 +196,9 @@ describe('SudokuBoardComponent edit events', () => {
  * The hint visualization (the solve view's hint feature): an SVG overlay in
  * board-grid units (viewBox 9×9, cell `index` centres at (col + 0.5, row +
  * 0.5)) drawing the technique's pattern cells, units, elimination runs,
- * reasoning arrows, crosses on the ruled-out cells and placements — plus
- * strike-throughs on the pencil marks its eliminations remove, fed to the
- * cells.
+ * reasoning arrows, crosses on the ruled-out cells and placements — while
+ * the player's pencil marks hide (a hint's shapes represent every
+ * elimination independently; the marks are never touched).
  */
 describe('SudokuBoardComponent hint overlay', () => {
   let fixture: ComponentFixture<SudokuBoardComponent>;
@@ -186,9 +212,10 @@ describe('SudokuBoardComponent hint overlay', () => {
   });
 
   /** A step exercising every shape the overlay draws: pattern cells, a unit
-   *  border, a multi-cell elimination run, a single-cell elimination dot, a
-   *  reasoning arrow, a placement, and eliminations on two cells (one marked,
-   *  one not). */
+   *  shade, a multi-cell elimination run, a single-cell elimination dot, a
+   *  reasoning arrow, a placement, and eliminations on two cells (only digit
+   *  spotlight steps read them — other techniques voice eliminations as the
+   *  lines, dots and crosses above). */
   function visualizationStep(): TechniqueStep {
     return {
       strategyId: 'hidden-single',
@@ -217,7 +244,7 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(fixture.nativeElement.querySelector('.hint__digit')).toBeNull();
   });
 
-  it('draws rings, the unit border, elimination lines, reasoning arrows and crosses, dots, and the placement ring and digit', () => {
+  it('draws rings, the unit shade, elimination lines, reasoning arrows and crosses, dots, and the placement ring and digit', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.componentRef.setInput('hint', visualizationStep());
     fixture.detectChanges();
@@ -234,13 +261,18 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(rings[0].getAttribute('r')).toBe('0.4');
     expect(rings[1].getAttribute('cx')).toBe('4.5');
     expect(rings[1].getAttribute('cy')).toBe('0.5');
-    // 0.4: the placement ring fills the cell, overlapping the dashed unit
-    // border by design — the green reads as its own layer over the blue
+    // 0.4: the placement ring fills the cell, layering over its unit's sheer
+    // wash by design — ring and digit read as their own layer on top
     expect(rings[1].getAttribute('r')).toBe('0.4');
     expect(rings[1].classList.contains('hint__place')).toBe(true);
 
-    // the unit border: row 0 — a wide flat rect inset inside the grid lines
+    // the unit shade: row 0 — a wide flat rect inset inside the grid lines,
+    // a sheer wash over the unit's cells (no border: a shade never competes
+    // with the shapes drawn inside the cells). Changed: the step's placement
+    // and eliminations land inside the row, so the shade wears the placement
+    // green instead of the hint blue.
     const unit = root.querySelector('rect.hint__unit')!;
+    expect(unit.classList.contains('changed')).toBe(true);
     expect(parseFloat(unit.getAttribute('x')!)).toBeCloseTo(0.09, 5);
     expect(parseFloat(unit.getAttribute('y')!)).toBeCloseTo(0.09, 5);
     expect(parseFloat(unit.getAttribute('width')!)).toBeCloseTo(8.82, 5);
@@ -267,7 +299,7 @@ describe('SudokuBoardComponent hint overlay', () => {
 
     // the arrow's target r1c7 is crossed out corner to corner, the diagonals
     // inset 3/16 of a cell from the corners (6.1875..6.8125 × 0.1875..0.8125)
-    // so their ends never touch the dashed unit border
+    // so their ends never touch the unit's shaded edge
     const crosses = root.querySelectorAll('line.hint__cross');
     expect(crosses).toHaveLength(2);
     expect(crosses[0].getAttribute('x1')).toBe('6.1875');
@@ -287,6 +319,9 @@ describe('SudokuBoardComponent hint overlay', () => {
     // the placement digit, inside its filled ring
     const digit = root.querySelector('.hint__digit')!;
     expect(digit.textContent).toContain('7');
+
+    // no reasoned digit without one in the context (this step has none)
+    expect(root.querySelector('.hint__mark')).toBeNull();
   });
 
   it('draws the candidate picture for a naked single — struck candidates, kept digit, blocker links', () => {
@@ -357,6 +392,127 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(parseFloat(arrows[1].getAttribute('y2')!)).toBeCloseTo(1.21213, 5);
   });
 
+  it('spotlights the reasoned digit for a locked-candidates technique — the digit on every empty cell of the units it reasons about, the cells it eliminates circled and slashed in red, the other dead cells struck, never reading the pencil marks', () => {
+    // Pointing: the 9s in box 0 are confined to r1c0/r2c0 (column 0); column
+    // 0 outside the box loses 9 — r3c0 and r4c0, one run. The step reports
+    // the pair it reasons about (the pattern's box and the claimed column)
+    // and the digit's live footprint. The spotlight is the solver's picture
+    // alone: every empty cell of the two units draws the 9; the live
+    // candidates — the pointers — wear the green circle, the elimination
+    // red's yes-twin; the two cells the step itself eliminates (r3c0, r4c0)
+    // wear the red circle + slash — in place of the elimination bar the step
+    // would draw along the run — while the other dead cells (a placed peer
+    // rules the 9 out) wear the plain pencil-mark strike. The placed 9 at
+    // r8c0 owns its cell (no mark); the pencilled 9s (r1c1, r2c2 inside the
+    // box — struck by the solver data anyway — and r8c8 outside both units)
+    // change nothing: the player's notes never feed the spotlight.
+    const step: TechniqueStep = {
+      strategyId: 'pointing',
+      context: {
+        cells: [9, 18],
+        digit: 9,
+        digitCells: [2, 9, 18, 27, 36, 80],
+        units: [BOXES[0], COLS[0]],
+        lines: [[27, 36]],
+      },
+      eliminations: [
+        { index: 27, digits: [9] },
+        { index: 36, digits: [9] },
+      ],
+    };
+    fixture.componentRef.setInput('cells', pencilled(puzzleWith({ '8,0': '9' }), 9, [10, 20, 80]));
+    fixture.componentRef.setInput('hint', step);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Fourteen pencil-mark digits — the reasoned one on every empty cell of
+    // box 0 (r0c0 through r2c2) and column 0 below it (r3c0 through r7c0);
+    // r8c0 holds a placed 9, so it draws nothing. The pencilled 9s add no
+    // mark of their own and duplicate none.
+    const marks = Array.from(root.querySelectorAll<HTMLElement>('.hint__mark'));
+    expect(marks).toHaveLength(14);
+    for (const mark of marks) {
+      expect(mark.textContent).toContain('9');
+    }
+
+    // the pair it reasons about, split by where the change lands: the
+    // pattern's box stays the hint blue — the confinement the technique
+    // reasons about, but nothing is placed or removed inside it — while the
+    // claimed column turns the placement green, holding the step's
+    // eliminations. The whole picture of the claim on the board.
+    const units = Array.from(root.querySelectorAll('rect.hint__unit'));
+    expect(units).toHaveLength(2);
+    // the box (3×3 cells less the inset) and the column (1 cell wide), in the
+    // order the step lists them
+    expect(parseFloat(units[0].getAttribute('width')!)).toBeCloseTo(2.82, 5);
+    expect(parseFloat(units[0].getAttribute('height')!)).toBeCloseTo(2.82, 5);
+    expect(parseFloat(units[1].getAttribute('width')!)).toBeCloseTo(0.82, 5);
+    expect(parseFloat(units[1].getAttribute('height')!)).toBeCloseTo(8.82, 5);
+    // the box is unchanged (blue); the column carries the eliminations (green)
+    expect(units[0].classList.contains('changed')).toBe(false);
+    expect(units[1].classList.contains('changed')).toBe(true);
+
+    /** The spotlight mark at a cell index, if any. */
+    const markAt = (index: number): HTMLElement | undefined => {
+      const left = (((index % 9) + 0.5) / 9) * 100;
+      const top = ((Math.floor(index / 9) + 0.5) / 9) * 100;
+      return marks.find(
+        (mark) =>
+          Math.abs(parseFloat(mark.style.left) - left) < 0.001 &&
+          Math.abs(parseFloat(mark.style.top) - top) < 0.001,
+      );
+    };
+
+    // Crossed: the cells the technique itself eliminates — the 9s the claim
+    // strips from column 0 outside the box: r3c0 and r4c0. They wear the red
+    // circle + slash, not the strike.
+    for (const index of [27, 36]) {
+      expect(markAt(index)?.classList.contains('crossed')).toBe(true);
+      expect(markAt(index)?.classList.contains('struck')).toBe(false);
+    }
+
+    // Struck: the other dead cells — the box cells with no live 9 (a placed
+    // peer rules it out): r0c0, r0c1, r1c1, r1c2, r2c1, r2c2; and the column
+    // cells below the box with no live 9: r5c0 through r7c0.
+    for (const index of [0, 1, 10, 11, 19, 20, 45, 54, 63]) {
+      expect(markAt(index)?.classList.contains('struck')).toBe(true);
+      expect(markAt(index)?.classList.contains('crossed')).toBe(false);
+    }
+
+    // Unstruck: the live candidates the step leaves alone — the pointers:
+    // the untouched box cell r0c2, and the pattern cells r1c0, r2c0. They
+    // wear the green circle, the elimination red's yes-twin.
+    for (const index of [2, 9, 18]) {
+      const mark = markAt(index)!;
+      expect(mark.classList.contains('struck')).toBe(false);
+      expect(mark.classList.contains('crossed')).toBe(false);
+      expect(mark.classList.contains('pointer')).toBe(true);
+    }
+
+    // No green circle on the dead or crossed cells — the strike and the
+    // red circle + slash are their treatments.
+    for (const index of [0, 1, 10, 11, 19, 20, 45, 54, 63, 27, 36]) {
+      expect(markAt(index)?.classList.contains('pointer')).toBe(false);
+    }
+
+    // No pattern rings: the step's pattern cells (r1c0, r2c0) are spotlit —
+    // their green circles carry the story, so the blue pattern ring is
+    // suppressed rather than drawn underneath.
+    expect(root.querySelectorAll('circle.hint__ring')).toHaveLength(0);
+
+    // No elimination bar: the step's run down column 0 would draw a blue
+    // line, but the red circle replaces it — the spotlight draws no line.
+    expect(root.querySelectorAll('line.hint__line')).toHaveLength(0);
+
+    // No mark on the placed 9's cell (r8c0), and none outside the units —
+    // including the pencilled r8c8 (a mark outside the units would mean the
+    // pencil marks leaked into the spotlight).
+    expect(markAt(72)).toBeUndefined();
+    expect(markAt(8)).toBeUndefined();
+    expect(markAt(80)).toBeUndefined();
+  });
+
   it('clears the overlay when the hint goes away — undefined or null alike', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.componentRef.setInput('hint', visualizationStep());
@@ -378,21 +534,25 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(fixture.nativeElement.querySelector('.hint__overlay')).toBeNull();
   });
 
-  it('strikes through only the pencil marks the hint eliminates', () => {
-    // cell 80 has a 3 marked, cell 0 does not — the step removes 3 from both
-    const puzzle = puzzleWith({});
-    puzzle[8][8].possibleValues['3'] = true;
+  it('hides the players pencil marks while a hint is up, and shows them again when it closes', () => {
+    // every empty cell renders its nine marks — the pencil marks are baked
+    // into a freshly constructed puzzle, before the cells ever render
+    // (gotcha 18)
+    const puzzle = pencilled(puzzleWith({}), 5, [0, 4, 10]);
     fixture.componentRef.setInput('cells', puzzle);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('.possible_value__container')).toHaveLength(81);
+
+    // a hint on screen: the overlay draws, the marks hide
     fixture.componentRef.setInput('hint', visualizationStep());
     fixture.detectChanges();
+    expect(root.querySelector('.hint__overlay')).not.toBeNull();
+    expect(root.querySelectorAll('.possible_value__container')).toHaveLength(0);
 
-    const cell80 = fixture.nativeElement.querySelectorAll('app-sudoku-cell')[80];
-    const struck = cell80.querySelector('.possible_value.struck');
-    expect(struck).not.toBeNull();
-    expect(struck!.textContent).toContain('3');
-
-    // cell 0 keeps no 3 marked, so there is nothing to strike through there
-    const cell0 = fixture.nativeElement.querySelectorAll('app-sudoku-cell')[0];
-    expect(cell0.querySelector('.possible_value.struck')).toBeNull();
+    // the hint closes: the marks render again, untouched
+    fixture.componentRef.setInput('hint', null);
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.possible_value__container')).toHaveLength(81);
   });
 });

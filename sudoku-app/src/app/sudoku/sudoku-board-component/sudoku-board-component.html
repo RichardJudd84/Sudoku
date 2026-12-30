@@ -10,8 +10,9 @@
               [(selectedValue)]="selectedValue"
               [inputMode]="inputMode"
               [conflicting]="conflicts().has(cell)"
-              [eliminated]="struckMarks().get(cell)"
+              [hideNotes]="overlay() !== null"
               (edited)="cellEdited()"
+              (clicked)="clicked.emit()"
             />
           }
         </div>
@@ -19,8 +20,11 @@
       <!-- The hint visualization (the solve view's hint feature): an overlay in
            board-grid units (viewBox 9×9, so one unit is one cell and cell
            `index` centres at (col + 0.5, row + 0.5)). Rings mark the
-           technique's pattern cells, dashed borders the units it reasons
-           about, lines the elimination runs (a lone eliminated cell is a
+           technique's pattern cells, a sheer shade over the units it
+           reasons about — green where the step's change lands (a placement or
+           elimination inside), blue elsewhere (no border — a shade never
+           competes with the shapes inside the cells), lines the elimination
+           runs (a lone eliminated cell is a
            dot), arrows the reasoning links — the hidden single's from each
            blocking clue to the cell it rules the digit out of, which gets
            crossed out corner to corner, the naked single's from each
@@ -28,7 +32,13 @@
            placement gets a filled ring with the digit on top, and the naked
            single gets its candidate picture: the cell's nine candidates as a
            3×3 grid (HTML, so it scales with --boardSide like the cell digits
-           do), the survivor highlighted and the eliminated struck through.
+           do), the survivor highlighted and the eliminated struck through;
+           locked-candidates techniques (pointing, claiming) get their digit
+           spotlight: the reasoned digit drawn on every empty cell inside the
+           units they reason about — the cells the technique eliminates
+           circled and slashed in red, the other dead cells struck through,
+           and the unit holding the eliminations shaded green (the claim's
+           target) while the pattern's unit stays blue.
            inset: 0 fills the padding box — exactly the 9×9 grid area inside
            the board's 4px border. -->
       @if (overlay(); as shapes) {
@@ -55,6 +65,7 @@
           @for (unit of shapes.units; track $index) {
             <rect
               class="hint__unit"
+              [class.changed]="unit.changed"
               [attr.x]="unit.x"
               [attr.y]="unit.y"
               [attr.width]="unit.width"
@@ -106,9 +117,9 @@
           <!-- The placement's own ring: filled with a sheer wash of the
                placement colour and stroked in the same colour, filling the
                cell — its outer edge (0.4 + half its 0.07 stroke = 0.435)
-               overlaps the dashed unit border by design: the green reads as
-               its own layer over the blue, and the wash is sheer enough that
-               the border still shows through. -->
+               layers over the unit's sheer wash by design: ring and digit
+               read as their own layer on top, and the wash is sheer enough
+               that the shade still shows through. -->
           @for (place of shapes.placements; track $index) {
             <circle
               class="hint__ring hint__place"
@@ -124,6 +135,26 @@
             [style.left.%]="(place.x / 9) * 100"
             [style.top.%]="(place.y / 9) * 100"
             >{{ place.digit }}</span
+          >
+        }
+        <!-- The digit spotlight of a locked-candidates technique (pointing,
+             claiming): a single pencil-mark digit at the cell's centre — on
+             every empty cell inside the units the technique reasons about.
+             The live candidates — the pointers the technique confirms — wear
+             a green circle, the elimination red's yes-twin; the cells the
+             technique itself eliminates wear a red circle with a red slash
+             (replacing the elimination bar they would sit under); the other
+             dead cells wear the pencil-mark strike. The solver's data alone
+             drives it — the player's pencil marks play no part. -->
+        @for (mark of shapes.digitMarks; track $index) {
+          <span
+            class="hint__mark"
+            [class.struck]="mark.struck"
+            [class.crossed]="mark.crossed"
+            [class.pointer]="mark.pointer"
+            [style.left.%]="(mark.x / 9) * 100"
+            [style.top.%]="(mark.y / 9) * 100"
+            >{{ mark.digit }}</span
           >
         }
         <!-- The naked single's candidate picture: a 3×3 grid exactly over the

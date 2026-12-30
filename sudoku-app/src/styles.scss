@@ -40,6 +40,15 @@ body {
      board. A near relative of the pencil marks' darkgreen, but the filled
      disc and the bold ring keep the two apart. */
   --hintPlaceColor: green;
+  /* The eliminated candidate's colour — a locked-candidates hint (pointing,
+     claiming) spotlights every candidate position of a digit inside the units
+     it reasons about, and marks the cells the technique itself eliminates
+     with a red circle and a red slash, in place of its elimination bar. Red
+     reads as "no" at a glance, even in a field of near-identical digits. The
+     same crimson as the conflict channel, but the two never share a screen:
+     conflicts are marked only while entering a puzzle, hints only while
+     solving one. */
+  --hintElimColor: crimson;
 
   margin: 0px;
   height: 100dvh;

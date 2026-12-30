@@ -126,9 +126,9 @@
 }
 
 /* The step's conclusion — what the technique does, in plain language
-   ("Place 7 at r4c5"; "Remove 3 from r2c2, r5c8"), in the hint colour so it
-   ties to the board's visualization. Always visible, collapsed or not: it is
-   what the player acts on. */
+   ("Place 7 at r4c5"; "Remove candidate 3 from r2c2, r5c8"), in the hint
+   colour so it ties to the board's visualization. Always visible, collapsed
+   or not: it is what the player acts on. */
 .hint__conclusion {
   margin: 6px 0 0;
   font-size: 13px;

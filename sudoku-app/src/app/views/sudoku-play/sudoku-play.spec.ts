@@ -107,8 +107,8 @@ describe('SudokuPlayComponent', () => {
   /**
    * The hint flow: the lightbulb button assesses the current board —
    * completion first, then validity, then every technique that can fire —
-   * and opens the card; the card closes via ✕, Escape, a board edit, a reset,
-   * or the button again.
+   * and opens the card; the card closes via ✕, Escape, a touch of the board,
+   * a board edit, a reset, or the button again.
    */
   describe('hint flow', () => {
     /** A valid completed grid (the cyclic pattern), every cell a readonly given. */
@@ -277,6 +277,20 @@ describe('SudokuPlayComponent', () => {
       // a real tap on the editable hole (gotcha 18: drive edits through events)
       const cells = fixture.nativeElement.querySelectorAll('app-sudoku-cell');
       (cells[40].querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(card()).toBeNull();
+    });
+
+    it('closes on a touch of the board — even a tap that edits nothing', async () => {
+      await rebuildWith(nearlySolvedPuzzle());
+      pressHint();
+      expect(card()).not.toBeNull();
+
+      // a tap on a readonly given: no value changes and no `edited` fires —
+      // but the player is touching the puzzle, so the card gets out of the way
+      const cells = fixture.nativeElement.querySelectorAll('app-sudoku-cell');
+      (cells[0].querySelector('button') as HTMLButtonElement).click();
       fixture.detectChanges();
 
       expect(card()).toBeNull();
