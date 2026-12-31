@@ -8,15 +8,15 @@ import {
 } from '../../sudoku/models/sudoku-models';
 
 const noMarks = (): IPossibleValues => ({
-  1: false,
-  2: false,
-  3: false,
-  4: false,
-  5: false,
-  6: false,
-  7: false,
-  8: false,
-  9: false,
+  1: null,
+  2: null,
+  3: null,
+  4: null,
+  5: null,
+  6: null,
+  7: null,
+  8: null,
+  9: null,
 });
 
 function puzzleWith(digits: Record<string, CellValue>): SudokuPuzzle {

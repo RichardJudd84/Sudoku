@@ -142,6 +142,144 @@
   line-height: 1.45;
 }
 
+/* What the player's own marks say about the step (notes on — Policy 1): one
+   line per confirmation or discrepancy, under the conclusion. A confirmation
+   wears the placement green (their deduction, validated); a discrepancy the
+   check amber (a note to reconcile — the same "needs a look" colour as a
+   flagged scan), never the conflict crimson (the board itself is fine). */
+.hint__annotations {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hint__annotation {
+  font-size: 12px;
+  line-height: 1.4;
+  padding-left: 14px;
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  &[data-kind='confirmed'] {
+    color: var(--hintPlaceColor);
+
+    &::before {
+      background-color: var(--hintPlaceColor);
+    }
+  }
+
+  &[data-kind='discrepancy'] {
+    color: var(--checkColor);
+
+    &::before {
+      background-color: var(--checkColor);
+    }
+  }
+}
+
+/* The chain card (notes off): the driver's chain of deductions as a numbered
+   list — each line a tappable button (technique name + the plain-language
+   conclusion), the selected line wearing the hint colour. When the chain ends
+   at a placement, the payoff (the last line) wears the placement green; when
+   it leads to no digit, an explanatory message sits under the head and no
+   line wears the payoff. The chain IS the content: no chevron, no expandable
+   body, no alternatives strip. Capped at ~4 lines and scrolled inside — big
+   enough to read the trail a few steps at a time (the numbered markers say
+   where the player is), never big enough to squeeze the board away: 320px
+   covers four lines on any viewport, 40vh keeps short screens from overflowing. */
+.hint__chain {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(40vh, 320px);
+  overflow-y: auto;
+}
+
+.hint__chain-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  background: white;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+
+  &.selected {
+    border-color: var(--hintColor);
+    background-color: rgb(65 105 225 / 0.08);
+  }
+
+  &.payoff {
+    .hint__chain-number {
+      border-color: var(--hintPlaceColor);
+      color: var(--hintPlaceColor);
+    }
+
+    .hint__chain-technique {
+      color: var(--hintPlaceColor);
+    }
+
+    &.selected {
+      border-color: var(--hintPlaceColor);
+      background-color: rgb(0 128 0 / 0.08);
+    }
+  }
+}
+
+/* The step number: a small circle, like a numbered trail marker. */
+.hint__chain-number {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border: 1px solid var(--hintColor);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hintColor);
+}
+
+.hint__chain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.hint__chain-technique {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hintColor);
+}
+
+.hint__chain-conclusion {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #444444;
+}
+
 /* The alternatives strip: every firing technique, as tier-coloured chips (the
    global .difficulty-chip pastels via data-tier) the player can pick from;
    the selected one wears the hint colour as its border. One row that scrolls

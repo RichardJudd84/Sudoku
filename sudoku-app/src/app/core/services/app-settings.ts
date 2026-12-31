@@ -10,17 +10,17 @@ import { Injectable, signal } from '@angular/core';
  */
 export interface AppSettingsModel {
   /** Notes (pencil marks) are active: the board shows them and the value/
-   *  notes mode toggle is reachable. Off (the default), the marks are hidden
-   *  and the board stays in value mode — entering a digit auto-removes it
-   *  from the digit's units regardless of {@link autoEliminate}. */
+   *  notes mode toggle is reachable. Off (the default), the page is closed:
+   *  marks are hidden and never touched, and the mode toggle is locked —
+   *  the notes-off hint carries the reasoning as a chain instead. */
   notesActive: boolean;
-  /** While notes are active, placing a digit also removes it from the
-   *  digit's row/column/box candidate sets automatically. Off by default —
-   *  the paper-like experience, where the player maintains their own notes.
-   *  Only meaningful while notes are on — with notes off the removal always
-   *  happens (the sets are maintained out of sight). Switching it on mid-game
-   *  also cleans the sets retroactively (the board's effect re-runs the
-   *  elimination pass over the digits already placed). */
+  /** While notes are active, placing a digit also strikes its written marks
+   *  out of the digit's row/column/box candidates automatically (blank slots
+   *  are never written into). Off by default — the paper-like experience,
+   *  where the player maintains their own notes. Only meaningful while notes
+   *  are on — with notes off the page is closed and nothing is ever struck.
+   *  Switching it on mid-game also cleans the sets retroactively (the board's
+   *  effect re-runs the elimination pass over the digits already placed). */
   autoEliminate: boolean;
 }
 

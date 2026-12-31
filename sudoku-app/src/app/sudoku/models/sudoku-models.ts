@@ -1,18 +1,26 @@
 export type CellValue = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type InputMode = 'VALUE' | 'POSSIBLE_VALUES' | 'PUZZLE';
 
-export type IPossibleValues = {
-  [key in CellValue]: boolean;
-};
-
 /**
- * The pencil-mark (candidate) sets. A slot is **alive** (`true`) while the
- * digit is still a candidate for the cell, and **eliminated** (`false`) once
- * ruled out — a fresh board carries every candidate alive, and eliminating
- * (marking off by hand, or auto-elimination when a digit is placed) is the
- * explicit act. Saves from before this flip carry all-false sets on untouched
- * cells; `migrateLegacyCandidates` restores them on load.
+ * One candidate slot of a cell's pencil-mark grid, on the paper model:
+ *
+ * - `null` — untouched: the player hasn't written anything there (the fresh-
+ *   board default; paper starts blank).
+ * - `true` — the player wrote the digit as a candidate.
+ * - `false` — the player struck the digit through (by hand, or by auto-
+ *   elimination when a digit is placed — which strikes written slots only,
+ *   never writes into blank ones).
+ *
+ * The tap cycle in notes mode walks `null → true → false → null`: write,
+ * strike, erase. `null` serialises to JSON fine, so the persisted shape needs
+ * no envelope change; saves from the boolean eras (all-false whitelist,
+ * all-alive) migrate on load via `migrateLegacyCandidates`.
  */
+export type CandidateMark = true | false | null;
+
+export type IPossibleValues = {
+  [key in CellValue]: CandidateMark;
+};
 
 export interface ISudokuCell {
   value?: CellValue | null;

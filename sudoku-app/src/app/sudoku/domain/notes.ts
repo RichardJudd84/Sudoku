@@ -1,35 +1,34 @@
-import { CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
+import { CandidateMark, CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
 import { cellValues } from '../models/sudoku-constants';
 
 /**
- * The pencil-mark (notes) rules.
+ * The pencil-mark (notes) rules — the paper model.
  *
- * Candidate semantics: a candidate slot is **alive** (`true`) while the digit
- * is still a candidate for the cell, and **eliminated** (`false`) once the
- * digit has been ruled out — so a fresh board carries every candidate alive,
- * and eliminating is the explicit act (a manual mark-off, or auto-elimination
- * when a digit is placed). These are pure rules — no Angular, no state.
+ * A candidate slot is tri-state: `null` (untouched — nothing written),
+ * `true` (the player wrote the digit as a candidate), `false` (the player
+ * struck it through). A fresh board is 81 blank mark grids, exactly like
+ * paper; writing and striking are the player's explicit acts. Auto-
+ * elimination strikes **written** (`true`) slots only — you never cross out
+ * a candidate you never wrote. These are pure rules — no Angular, no state.
  */
 
-/** Marks every candidate alive again — the fresh-board default. Mutates in
- *  place. */
-export function markAllCandidates(possibleValues: IPossibleValues): void {
+/** Blanks every candidate slot — the fresh-board and reset default (a fresh
+ *  page). Mutates in place. */
+export function clearAllMarks(possibleValues: IPossibleValues): void {
   for (const value of cellValues) {
-    possibleValues[value] = true;
+    possibleValues[value] = null;
   }
 }
 
-/** True when no candidate in the set is alive. */
-export function hasNoCandidates(possibleValues: IPossibleValues): boolean {
-  return cellValues.every((value) => !possibleValues[value]);
-}
-
-/** Removes `digit` from the candidate set of every cell in the row, column,
- *  and box that `(row, col)` occupies — a placed digit can never again be a
- *  candidate in a unit it occupies. The source cell itself is included: its
- *  own candidate list is meaningless while it holds a value, and dropping the
- *  digit there too keeps the board self-consistent if the value is cleared
- *  again. Mutates in place; malformed rows/cells are skipped, never thrown on. */
+/** Removes `digit` from the written candidate sets of every cell in the row,
+ *  column, and box that `(row, col)` occupies — a placed digit can never again
+ *  be a candidate in a unit it occupies. Only slots the player actually
+ *  wrote (`true`) are struck to `false`; untouched (`null`) slots are left
+ *  blank — the strike never writes into a cell the player never marked. The
+ *  source cell itself is included: its own candidate list is meaningless while
+ *  it holds a value, and striking there too keeps the board self-consistent if
+ *  the value is cleared again. Mutates in place; malformed rows/cells are
+ *  skipped, never thrown on. */
 export function eliminateDigitInUnits(
   puzzle: SudokuPuzzle,
   row: number,
@@ -38,7 +37,7 @@ export function eliminateDigitInUnits(
 ): void {
   const eliminate = (r: number, c: number): void => {
     const cell: ISudokuCell | undefined = puzzle[r]?.[c];
-    if (cell?.possibleValues) {
+    if (cell?.possibleValues && cell.possibleValues[digit] === true) {
       cell.possibleValues[digit] = false;
     }
   };
@@ -55,17 +54,33 @@ export function eliminateDigitInUnits(
   }
 }
 
-/** Restores the fresh candidate set (every candidate alive) on every empty
- *  cell whose candidates are all eliminated.
+/** True when every slot of the set carries a mark — `true` or `false`, never
+ *  `null`. A pure-boolean cell is either from a save written before the
+ *  tri-state model existed, or current-shape with every candidate written or
+ *  struck (no blank slots left); a cell with at least one `null` needs no
+ *  migration and is left alone. */
+function isLegacyBooleanSet(possibleValues: IPossibleValues): boolean {
+  return cellValues.every((value) => possibleValues[value] !== null);
+}
+
+/** Migrates saved candidate sets onto the tri-state paper model, in memory
+ *  (the play view's next autosave persists the new shape). Per empty cell:
  *
- *  Saves from before candidates defaulted on carry all-false sets on their
- *  untouched cells; under the new semantics that reads as "every candidate
- *  eliminated" — an impossible state for a cell the player never touched —
- *  so it is restored to a fresh set on load. Cells with a placed value are
- *  left alone (their candidate set is meaningless), and so are partially
- *  marked cells: under the old semantics a marked digit was `true` and under
- *  the new one an alive candidate is `true`, so a deliberate old-style
- *  shortlist survives the migration exactly as the player left it. */
+ *  - A set carrying at least one `null` is current-shape — untouched.
+ *  - An all-`false` set is an untouched cell — "nothing written" is what those
+ *    cells always meant (the whitelist era's blank grid) → all `null`.
+ *  - An all-`true` set is preserved as written: the whitelist era is the only
+ *    model that ever shipped, and there `true` was only ever set by the
+ *    player tapping a candidate — so an all-`true` cell means the player
+ *    wrote all nine candidates (the app allows it, and the migration must not
+ *    erase their work). A current-shape cell with all nine written is
+ *    indistinguishable from it — and means the same thing, so both survive.
+ *  - A mixed boolean set is a shortlist: `true → true` (the written candidates
+ *    survive), `false → null` (absence is "no opinion"; computed truth fills
+ *    it).
+ *
+ *  Cells with a placed value are left alone (their candidate set is
+ *  meaningless), and malformed boards are skipped, never thrown on. */
 export function migrateLegacyCandidates(puzzle: SudokuPuzzle): void {
   if (!Array.isArray(puzzle)) {
     return;
@@ -78,8 +93,20 @@ export function migrateLegacyCandidates(puzzle: SudokuPuzzle): void {
       if (!cell || cell.value != null || !cell.possibleValues) {
         continue;
       }
-      if (hasNoCandidates(cell.possibleValues)) {
-        markAllCandidates(cell.possibleValues);
+      if (!isLegacyBooleanSet(cell.possibleValues)) {
+        continue;
+      }
+      const marks: CandidateMark[] = cellValues.map((value) => cell.possibleValues[value]);
+      if (!marks.includes(true)) {
+        // all-false: an untouched cell — "nothing written", blank the grid
+        clearAllMarks(cell.possibleValues);
+      } else if (!marks.includes(false)) {
+        // all-true: every candidate written — the player's work, preserved
+      } else {
+        // a shortlist: written candidates survive, absence becomes "no opinion"
+        for (const value of cellValues) {
+          cell.possibleValues[value] = cell.possibleValues[value] === true ? true : null;
+        }
       }
     }
   }

@@ -1,0 +1,249 @@
+# Notes & Hints — the paper model
+
+This document records the design decisions for reworking pencil marks toward a
+paper-like experience, and the hint system built on top of the new model. It is
+the full record of a design conversation (Dec 2026); the decisions below are
+**settled** and all three phases have **shipped** (see the phasing section).
+This supersedes the all-alive candidate model shipped in `38865be`.
+
+The idea started from an observation about real solvers: people don't reach for
+pencil marks until they *have to* — usually when several eliminations must land
+before a naked single appears. That moment is measurable (how many technique
+applications precede the next placement), and the hint system is built around
+it: **the notes-off hint shows the whole path to the next digit; the notes-on
+hint shows the next step, in the language of the player's own notes.**
+
+## The product goal
+
+> **Keep the app as close to a paper puzzle as possible unless the user
+> chooses otherwise.**
+
+On paper you write your own notes: you start with *nothing* written, write
+candidates down as pencil marks, and strike them through with the same pencil.
+Neither candidate model the app has had expresses that:
+
+- **Legacy all-false (whitelist)** — an untouched cell looked identical to a
+  cell whose candidates were all ruled out; "nothing written yet" was
+  inexpressible, which is why `migrateLegacyCandidates` exists at all.
+- **All-alive (current)** — every unmarked digit is implicitly a candidate.
+  That fixed the first problem but made "everything is a candidate" the default
+  state, which is the anti-paper stance: paper starts blank. It also forced the
+  hidden auto-tracking described below, machinery that exists only to keep the
+  implicit sets tidy.
+
+## Decision 1 — tri-state candidate marks
+
+A candidate slot is `null | true | false`:
+
+| State  | Meaning                          | Paper equivalent        | Rendering                  |
+| ------ | -------------------------------- | ----------------------- | -------------------------- |
+| `null` | untouched — the player hasn't looked | nothing written there   | blank                      |
+| `true` | the player wrote it as a candidate | written down            | the small number           |
+| `false`| the player struck it through       | crossed out with pencil | the small number, struck   |
+
+- Type: `CandidateMark = true | false | null`; `ISudokuCell.possibleValues`
+  becomes `{1..9: CandidateMark}`. JSON serialises `null` fine — the persisted
+  shape needs no envelope change.
+- **A fresh board is 81 blank mark grids**, not 81 grids of implicit candidates.
+  A fresh page is blank, exactly like paper.
+- **Reset is a fresh page**: every mark returns to `null` (today: "all alive").
+- **Tap cycle** (notes mode, the selected digit): `null → true → false → null`
+  — write, strike, erase. This replaces the boolean flip and is what a pencil
+  does with a candidate. (The current tap is
+  `possibleValues[value] = !possibleValues[value]` in
+  `sudoku-cell-component.ts`.)
+
+## Decision 2 — notes off means the page is closed
+
+With `notesActive` off:
+
+- Marks are **retained but never touched, always hidden** (the `hideNotes` flag
+  stays; a player who wrote marks and switched notes off finds them as they
+  left them when they switch back on).
+- The **hidden auto-tracking goes away**: the board no longer auto-eliminates
+  placed digits from candidate sets while notes are off. Nothing visible
+  depends on it — the solver ignores marks, the hint overlay draws its
+  eliminations independently, and the chain (Decision 4) is computed from
+  placed digits only. It was invisible bookkeeping for the all-alive model's
+  sake.
+- The mode toggle stays locked, and a stale `POSSIBLE_VALUES` input still
+  degrades to `VALUE`, as today.
+
+## Decision 3 — auto-elimination strikes what is written
+
+The `autoEliminate` setting (default **off**, unchanged) now governs the
+notes-on world only, and the tri-state makes it paper-like:
+
+- When a digit is placed, auto-elimination flips that digit's **`true` slots**
+  to `false` in the digit's row/column/box — it strikes through candidates the
+  player actually wrote — and **leaves `null` cells alone**. You do not cross
+  out a candidate you never wrote.
+- The wholesale pass (a loaded/scan/replaced board) and the `autoEliminate`
+  off→on retroactive transition both reduce to one operation: *strike the
+  written marks of every placed digit*. (The transition pass shipped in
+  `38865be`; same shape, less state.)
+- Switching auto-elimination back off does **not** undo removals — strikes are
+  deliberate and stay, as today.
+
+## Decision 4 — hints with notes off: the chain
+
+When notes are off and the player asks for a hint, the card shows **the path to
+the next digit**, not a single technique:
+
+- **The chain** is a driver-faithful prefix: from the current position,
+  repeatedly apply the first firing technique (the registry's easiest, exactly
+  what `solve()` does) and collect the steps, stopping at the first step that
+  contains a **placement**. It reuses `applyStep` and the driver's own
+  legality/no-op checks — roughly the driver loop with a stopping condition.
+- **It degrades gracefully**: if a hidden or naked single fires right now, the
+  chain is one step long — today's card. Chains only get interesting when
+  scanning stalls, which is precisely the moment a real solver reaches for a
+  pencil. The degradation is gated on the chain **ending in a placement**: a
+  one-step chain that never places still renders as a chain (the next bullet).
+- **When the chain leads to no digit**: if the technique set runs out before
+  anything is placed (`end` is `'stuck'` or `'cap'`), the card shows the whole
+  dead-end trace — the head reads **"Deduction chain"** (not "Next digit") with
+  an explanatory line under it ("This chain of deductions leads to no digit —
+  the position is beyond the techniques in the guide…"), no line wears the
+  payoff highlight, and the first line is selected by default. The list is
+  scrollable (max-height ≈ four lines, `min(40vh, 320px)`) and every line is
+  numbered, so a long chain stays navigable. The shape is rare and hard to hit
+  with a *valid* board — a measured search over 4000 random thin boards found
+  276 no-payoff starts but **none unique** (technique-set stalling correlates
+  with ambiguity), and no pattern removal or isomorphic variant produced a
+  multi-step one — so the verified fixture is a **one-step** no-payoff chain
+  (an ALS-XZ elimination that exhausts the set, on a mid-trace position of the
+  curated Platinum Blonde pattern, unique). One step is exactly the edge the
+  presentation must not degrade.
+- **Presentation**: a numbered list — technique name plus the plain-language
+  conclusion (`conclusionFor`), the final placement highlighted as the payoff.
+  **Tapping a line draws that step's visualization** on the board through the
+  existing `hint` input (each line carries its `TechniqueStep`). The
+  alternatives strip drops out in chain mode — the chain *is* the path.
+- Computed **fresh on every press, never cached** (the existing idiom); every
+  close path (✕, Escape, toggle, board touch, board edit, reset) is unchanged
+  — plus one new one: **toggling the notes setting closes the card**, since
+  the setting decides which card shape the press should have produced (the
+  play view's settings effect dismisses it; in the zoneless app the dismissal
+  ends with `markForCheck()` — gotcha 9's idiom, or the template never
+  re-renders and the card stays visually open).
+- **The chain length is the notes-pressure signal**: the original measurement
+  idea ("how many technique applications before a value can be added"), now
+  computed contextually at the moment of need instead of baked into a rating.
+  It connects to the rating ladder's own pencil-mark boundary (SE 2.3→3.0:
+  naked single is the last technique that needs no pencil; naked pair the first
+  that does) — the chain shows that boundary *live, on this position*. The UI
+  never suggests notes; a long chain is information, and the player decides
+  whether to open the pencil. The decision to use notes stays entirely the
+  player's.
+
+## Decision 5 — hints with notes on: truth deduces, notes filter (Policy 1)
+
+With notes on, the card shows **the next step only** (as today), but the
+player's marks shape what it says:
+
+- **The deduction is always sound**: techniques fire on computed candidates —
+  the ground truth derived from placed digits. The solver never reasons *from*
+  the marks, so a wrong or incomplete note can never corrupt a hint into
+  confident wrong advice (the same failure class as a wrong scanned clue).
+- **The notes filter the presentation** (as implemented, all in the engine —
+  `sudoku-hints.ts`'s `notesForStep`, surfaced as `HintOption.conclusion` +
+  `HintOption.annotations`; the board's visualization always stays faithful to
+  the technique's full pattern, and the `TechniqueStep` is never mutated):
+  - An elimination the player has already struck (`false`) is **never
+    re-taught** — it drops out of the conclusion line, so the hint shows only
+    what is new relative to their notes.
+  - The naked single's candidate picture on the board stays drawn from
+    **computed truth** (superseding the earlier "draw it against the player's
+    marks" plan): under Policy 1 truth wins every contradiction, so the marks
+    engage only through the card's text, never through the visualization.
+  - **Confirmation**: when a placement step's cell holds exactly one written
+    candidate that matches it, the card confirms the player's own naked single
+    ("Confirmed — 9 is the only candidate you wrote at r5c5") — the notes are
+    part of the user's solution, and the solver validates it. The placement is
+    still stated; the confirmation sits under it.
+  - **Discrepancies are surfaced, not swallowed**: when a step rules out a
+    candidate the player wrote (`true`), or places a digit the player struck
+    (`false`), the card names the clash ("You wrote 5 at r3c7, but this
+    technique rules it out.") instead of silently contradicting or ignoring
+    the notes. The deduction is unchanged either way — the annotation is a
+    question to the player's notes, not a revision of the step.
+  - Untouched (`null`) slots are **no opinion**: they never annotate, and the
+    computed truth stands in for them.
+- **Rejected — notes deduce as truth** (the alternatives considered): reasoning
+  from the marks directly fails on incomplete notes (a cell with one digit
+  written because the player hasn't finished, not because it's a single,
+  becomes a false naked single), and trusting marks outright makes wrong
+  notes produce wrong hints. A future upgrade for phase C or later: verify any
+  *placement* against `countSolutions` before showing it (a bounded search —
+  milliseconds, the validity gate already works at this scale) and suppress the
+  hint if uniqueness dies. Not in phase C's scope.
+
+## Decision 6 — migration
+
+Migration stays where it is: `SudokuDataProvider.read()`, in memory, persisted
+by the play view's next autosave. As implemented (`notes.ts`'s
+`migrateLegacyCandidates`), it is a **per-cell shape heuristic** — the cell's
+own shape says which era wrote it, no envelope version needed (superseding the
+era-based table this document first proposed):
+
+| Cell shape (empty cells only; valued cells are left alone) | Migrates to |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Any slot is `null` | already tri-state — untouched |
+| All `false` (whitelist-era untouched)             | all `null` — "nothing written" is what those cells always meant                                       |
+| All `true`  (the player wrote all nine)           | **preserved as written** — the whitelist era is the only model that ever shipped, and there `true` was only ever set by the player tapping a candidate; blanking would erase their work. A current-shape cell with all nine written is indistinguishable — and means the same thing, so both survive |
+| Mixed booleans (a shortlist from either era)      | `true → true` (written), `false → null` (absence is "no opinion"; computed truth fills it)            |
+
+The all-alive model (`38865be`) is dev-only and never deployed, so no shipped
+save carries its shape; the whitelist era is the only producer of legacy cells,
+and its `true` is the player's own handwriting — which is why the all-`true`
+case preserves rather than blanks. Malformed boards are skipped, never thrown
+on.
+
+## What the tri-state unlocks
+
+Beyond the paper-like defaults, the third state is what makes the rest
+possible:
+
+- Auto-elimination that never writes into blank cells (Decision 3).
+- Knowing **where the player has an opinion** — `null` means "no opinion,
+  reason freely"; `true`/`false` mean "respect this" (Decision 5).
+- Confirming the player's own deductions instead of only deriving new ones.
+- A future **audit** of the notes against truth (detecting wrongly struck
+  candidates — a "check my notes" feature) is now representable; not scheduled.
+- The chain-length pressure signal (Decision 4).
+
+## Phasing
+
+Each phase shipped independently (all three complete):
+
+- **A — Tri-state model.** ✅ `CandidateMark` type, rendering (written / struck /
+  blank), the tap cycle, reset → all `null`, the migrations above, a
+  `notes.ts` rework (`eliminateDigitInUnits` strikes `true` slots only; the
+  all-alive helpers go), and the auto-elimination semantics of Decision 3 —
+  A must carry those, or `autoEliminate` would scribble `false` across every
+  cell of a unit. No solver or hint changes.
+- **B — Chain hints + the simplification.** ✅ `stepsToNextPlacement()` in the
+  solver's `solve.ts` (the driver loop with a stopping condition), the tappable
+  chain card in the play view, and removing the hidden auto-tracking from the
+  notes-off path (Decision 2 — the board's `autoEliminates` gate is now
+  `VALUE mode && notesActive && autoEliminate`).
+- **C — Notes-aware hints.** ✅ Policy 1 filtering, confirmation, and
+  discrepancy surfacing — all engine-side in `sudoku-hints.ts`
+  (`notesForStep`, `HintOption.conclusion`, `HintOption.annotations`), rendered
+  by the play card's annotation list. The board visualization stays truth-driven
+  (Decision 5).
+
+A changes the persisted shape, but C's semantics were settled by this document
+(Policy 1), and `null | true | false` carries everything Policy 1 needs — so A
+was safe to build first.
+
+## What does not change
+
+- Notes off: toggle locked, marks hidden, paper-like solve view.
+- Readonly cells never take marks; marks on a cell persist when a value is
+  placed over it and return when the value is cleared, as today.
+- The solve view stays paper-like: no win check, no live validation, no
+  timer — the hint button remains its only on-demand solver pass.
+- Notes and auto-elimination default **off**; the app is paper sudoku unless
+  the player opts in.

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { rateTier } from './sudoku-difficulty';
 import { solve } from '../../sudoku/domain/solver/solve';
-import { SudokuPuzzle, ISudokuCell, CellValue } from '../../sudoku/models/sudoku-models';
+import {
+  SudokuPuzzle,
+  ISudokuCell,
+  CellValue,
+  IPossibleValues,
+} from '../../sudoku/models/sudoku-models';
 import { cellValues } from '../../sudoku/models/sudoku-constants';
 
 /**
@@ -52,9 +57,9 @@ const SAMPLE_4: number[][] = [
   [0, 0, 0, 0, 0, 2, 0, 6, 4],
 ];
 
-function emptyPossibleValues() {
-  const values = {} as Record<CellValue, boolean>;
-  for (const v of cellValues) values[v] = false;
+function emptyPossibleValues(): IPossibleValues {
+  const values = {} as IPossibleValues;
+  for (const v of cellValues) values[v] = null;
   return values;
 }
 

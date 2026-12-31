@@ -26,64 +26,126 @@
      button again, any touch of the board (editing or not), or a reset. -->
 @if (hint) {
   <div class="hint__card" role="status">
-    <div class="hint__head" [class.expandable]="activeOption !== null" (click)="toggleHintBody()">
-      @if (activeOption) {
-        <span class="hint__name">{{ activeOption.technique.name }}</span>
-        <span
-          class="difficulty-chip"
-          [attr.data-tier]="activeOption.technique.difficulty.tier"
-          >{{ activeOption.technique.difficulty.tier }} ·
-          {{ activeOption.technique.difficulty.rating }}</span
-        >
-      } @else {
-        <span class="hint__name">Hint</span>
-      }
-      <span class="hint__actions">
-        @if (activeOption) {
+    @if (hint.chain) {
+      <!-- The chain card (notes off — the page is closed): the driver's chain
+           of deductions, numbered, each line a technique plus its plain-language
+           conclusion. Tapping a line draws that step's visualization on the
+           board (the board's `hint` input follows `activeOption`). When the
+           chain ends at a placement, the last line is the payoff — highlighted
+           in the placement green under the "Next digit" head; when the chain
+           leads to no digit (the technique set ran out), the head becomes
+           "Deduction chain", an explanatory message sits under it, and no
+           line wears the payoff. The chain IS the content: no chevron, no
+           expandable body, no alternatives strip — and it scrolls inside its
+           ~4-line cap, so a long chain never squeezes the board. -->
+      <div class="hint__head">
+        <span class="hint__name">{{ chainHead }}</span>
+        <span class="hint__actions">
           <button
             type="button"
-            class="hint__toggle"
-            [attr.aria-expanded]="hintExpanded"
-            [attr.aria-label]="hintExpanded ? 'collapse the hint' : 'expand the hint'"
-            (click)="$event.stopPropagation(); toggleHintBody()"
+            class="hint__close"
+            aria-label="dismiss the hint"
+            (click)="dismissHint()"
           >
-            <fa-icon [icon]="hintExpanded ? faChevronUp : faChevronDown"></fa-icon>
+            &#10005;
           </button>
-        }
-        <button
-          type="button"
-          class="hint__close"
-          aria-label="dismiss the hint"
-          (click)="$event.stopPropagation(); dismissHint()"
-        >
-          &#10005;
-        </button>
-      </span>
-    </div>
-    @if (activeOption) {
-      <p class="hint__conclusion">{{ conclusion(activeOption.step) }}</p>
-    } @else {
-      <p class="hint__message">{{ hint.message }}</p>
-    }
-    @if (hintExpanded && activeOption) {
-      <div class="hint__body">
-        <p class="hint__description">{{ activeOption.technique.description }}</p>
-        @if (hint.options && hint.options.length > 1) {
-          <div class="hint__alternatives" aria-label="Techniques that fire on this board">
-            @for (option of hint.options; track option.strategyId) {
-              <button
-                type="button"
-                class="difficulty-chip hint__alternative"
-                [attr.data-tier]="option.technique.difficulty.tier"
-                [class.selected]="option === activeOption"
-                (click)="chooseHint(option)"
-              >
-                {{ option.technique.name }}
-              </button>
-            }
-          </div>
-        }
+        </span>
       </div>
+      @if (hint.message) {
+        <p class="hint__message">{{ hint.message }}</p>
+      }
+      <ol class="hint__chain">
+        @for (option of chain; track $index) {
+          <li>
+            <button
+              type="button"
+              class="hint__chain-line"
+              [class.selected]="option === activeOption"
+              [class.payoff]="isChainPayoff($index)"
+              (click)="chooseHint(option)"
+            >
+              <span class="hint__chain-number">{{ $index + 1 }}</span>
+              <span class="hint__chain-body">
+                <span class="hint__chain-technique">{{ option.technique.name }}</span>
+                <span class="hint__chain-conclusion">{{ option.conclusion }}</span>
+              </span>
+            </button>
+          </li>
+        }
+      </ol>
+    } @else {
+      <div class="hint__head" [class.expandable]="activeOption !== null" (click)="toggleHintBody()">
+        @if (activeOption) {
+          <span class="hint__name">{{ activeOption.technique.name }}</span>
+          <span
+            class="difficulty-chip"
+            [attr.data-tier]="activeOption.technique.difficulty.tier"
+            >{{ activeOption.technique.difficulty.tier }} ·
+            {{ activeOption.technique.difficulty.rating }}</span
+          >
+        } @else {
+          <span class="hint__name">Hint</span>
+        }
+        <span class="hint__actions">
+          @if (activeOption) {
+            <button
+              type="button"
+              class="hint__toggle"
+              [attr.aria-expanded]="hintExpanded"
+              [attr.aria-label]="hintExpanded ? 'collapse the hint' : 'expand the hint'"
+              (click)="$event.stopPropagation(); toggleHintBody()"
+            >
+              <fa-icon [icon]="hintExpanded ? faChevronUp : faChevronDown"></fa-icon>
+            </button>
+          }
+          <button
+            type="button"
+            class="hint__close"
+            aria-label="dismiss the hint"
+            (click)="$event.stopPropagation(); dismissHint()"
+          >
+            &#10005;
+          </button>
+        </span>
+      </div>
+      @if (activeOption) {
+        <p class="hint__conclusion">{{ activeOption.conclusion }}</p>
+        <!-- What the player's own marks say about this step (notes on —
+             Policy 1): confirmations of their deductions and discrepancies
+             between the step and their notes. Absent when the marks are
+             silent about the step. -->
+        @if (activeOption.annotations && activeOption.annotations.length > 0) {
+          <ul class="hint__annotations" aria-label="Your notes on this step">
+            @for (annotation of activeOption.annotations; track $index) {
+              <li class="hint__annotation" [attr.data-kind]="annotation.kind">
+                {{ annotation.message }}
+              </li>
+            }
+          </ul>
+        }
+      } @else {
+        <p class="hint__message">{{ hint.message }}</p>
+      }
+      @if (hintExpanded && activeOption) {
+        <div class="hint__body">
+          <p class="hint__description">{{ activeOption.technique.description }}</p>
+          @if (hint.options && hint.options.length > 1) {
+            <div class="hint__alternatives" aria-label="Techniques that fire on this board">
+              @for (option of hint.options; track option.strategyId) {
+                <button
+                  type="button"
+                  class="difficulty-chip hint__alternative"
+                  [attr.data-tier]="option.technique.difficulty.tier"
+                  [class.selected]="option === activeOption"
+                  (click)="chooseHint(option)"
+                >
+                  {{ option.technique.name }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
     }
   </div>
 }

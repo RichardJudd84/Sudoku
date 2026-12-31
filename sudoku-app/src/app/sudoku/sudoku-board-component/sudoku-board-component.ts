@@ -290,21 +290,24 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
 
   /** Whether the settings call for the board to rule placed digits out of
    *  candidate sets (auto-elimination): value mode only — puzzle entry
-   *  constructs a puzzle, it does not solve one — and, with notes on, the
-   *  `autoEliminate` setting decides. With notes off the removal is the
-   *  board's job by definition (the marks are maintained out of sight). */
+   *  constructs a puzzle, it does not solve one — and only with notes on,
+   *  where the `autoEliminate` setting decides. With notes off the page is
+   *  closed: the board never touches the marks (what the player wrote before
+   *  switching stays as they left it — the solver and the hint overlay need
+   *  no hidden sets, and the notes-off hint carries the reasoning as a chain). */
   private get autoEliminates(): boolean {
     if (this.effectiveInputMode !== 'VALUE') {
       return false;
     }
-    return !(this.settings.notesActive && !this.settings.autoEliminate);
+    return this.settings.notesActive && this.settings.autoEliminate;
   }
 
   /** Auto-elimination on a single placed value: a digit placed in a cell can
-   *  never again be a candidate in its row, column, or box, so the digit
-   *  leaves those units' candidate sets (see `eliminateDigitInUnits`).
-   *  Clearing a value eliminates nothing — the removals are deliberate and
-   *  stay. */
+   *  never again be a candidate in its row, column, or box, so every written
+   *  (`true`) mark of that digit in those units is struck through (see
+   *  `eliminateDigitInUnits`) — untouched slots stay blank; the strike never
+   *  writes into a candidate the player never wrote. Clearing a value strikes
+   *  nothing — the strikes are deliberate and stay. */
   private eliminatePlacedValue(cell: ISudokuCell): void {
     if (!this.autoEliminates) {
       return;
@@ -320,14 +323,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     eliminateDigitInUnits(this.cells, Math.floor(index / 9), index % 9, digit);
   }
 
-  /** The wholesale-replacement half of auto-elimination: every placed digit
-   *  on a freshly-set board leaves its units' candidate sets. A loaded
-   *  puzzle's givens — and a reset, which restores every candidate to alive —
-   *  never fire a cell's `edited` event, so without this pass their digits
-   *  would linger as live candidates. The same pass runs retroactively when
-   *  auto-elimination is switched on mid-game (the constructor's effect):
-   *  the digits already placed never fired an edit either. Same gates as a
-   *  single edit (see `autoEliminates`). */
+  /** The wholesale-replacement half of auto-elimination: every written
+   *  candidate of every placed digit on a freshly-set board is struck. A
+   *  loaded puzzle's givens — and any wholesale replacement — never fire a
+   *  cell's `edited` event, so without this pass their digits' written marks
+   *  would linger. The same pass runs retroactively when auto-elimination is
+   *  switched on mid-game (the constructor's effect): the digits already
+   *  placed never fired an edit either. Same gates as a single edit (see
+   *  `autoEliminates`); untouched (`null`) slots are never written into. */
   private eliminateAllPlacedValues(): void {
     if (!this.autoEliminates) {
       return;

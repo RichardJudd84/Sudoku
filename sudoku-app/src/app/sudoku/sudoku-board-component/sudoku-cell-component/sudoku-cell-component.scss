@@ -70,6 +70,13 @@
     &.selected {
       font-weight: 700;
     }
+    /* A struck-through candidate: the digit stays (the player wrote it) with
+       a pencil line through it — the paper idiom for "ruled out, but I saw
+       it". Untouched (`null`) slots render nothing at all: a blank page. */
+    &.struck {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
   }
 
   /* The check picker: a mini number pad anchored next to the tapped cell.

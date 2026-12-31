@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { IPossibleValues, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { markAllCandidates } from '../../sudoku/domain/notes';
+import { clearAllMarks } from '../../sudoku/domain/notes';
 
 @Injectable({
   providedIn: 'root',
@@ -17,10 +17,10 @@ export class SudokuUtils {
     });
   }
 
-  /** Restores every candidate to alive — the fresh-board default. A reset
-   *  clears the player's work, including the eliminations they made by hand
-   *  or that auto-elimination made for them. */
+  /** Blanks every candidate slot — a reset is a fresh page: the player's work
+   *  (written candidates and strikes alike) is cleared, exactly like starting
+   *  from a blank puzzle sheet. */
   resetPossibleValues(possibleValues: IPossibleValues) {
-    markAllCandidates(possibleValues);
+    clearAllMarks(possibleValues);
   }
 }

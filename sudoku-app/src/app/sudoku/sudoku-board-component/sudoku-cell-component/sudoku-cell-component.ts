@@ -190,7 +190,13 @@ export class SudokuCellComponent implements OnDestroy {
       }
       case 'POSSIBLE_VALUES': {
         if (!this.cell.readonly) {
-          this.cell.possibleValues[value] = !this.cell.possibleValues[value];
+          // The paper cycle: write, strike, erase. An untouched slot (`null`)
+          // takes the selected digit as a written candidate (`true`); a
+          // written one is struck through (`false`); a struck one is erased
+          // back to blank (`null`).
+          const current = this.cell.possibleValues[value];
+          this.cell.possibleValues[value] =
+            current === null ? true : current === true ? false : null;
         }
         break;
       }

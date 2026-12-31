@@ -117,6 +117,82 @@ export function nextSteps(state: SolveState): Array<TechniqueStep> {
   return steps;
 }
 
+/** Why the driver's chain to the next placement stopped. Mirrors
+ *  {@link SolveResult.stopped}'s vocabulary. */
+export type ChainEnd = 'placement' | 'stuck' | 'cap';
+
+/** The driver's chain: the steps it applies (in order) and why it stopped. */
+export interface PlacementChain {
+  /** The applied steps, in the order the driver applies them. */
+  steps: TechniqueStep[];
+  /** `'placement'` — the chain ended at its first placement (the payoff);
+   *  `'stuck'` — the technique set was exhausted before any digit landed;
+   *  `'cap'` — the iteration safety valve. Only `'placement'` means the chain
+   *  leads to a value; the hint flow shows the whole chain plus an explanatory
+   *  message for the other two. */
+  end: ChainEnd;
+}
+
+/**
+ * The driver's chain to the next placement: from `state`, repeatedly apply
+ * the first firing technique (the registry's easiest, exactly as `solve()`
+ * does) and collect the steps, stopping after the first step that contains a
+ * **placement** — a digit lands. The driver loop with a stopping condition,
+ * reusing its own legality/no-op checks, so the chain is exactly the prefix
+ * of the driver's trace up to the next value.
+ *
+ * This is the notes-off hint card's content: the path to the next digit. The
+ * chain length is the notes-pressure signal — a one-step chain means the next
+ * digit is one technique away (the card degrades to a single step), while a
+ * long chain is the moment a real solver reaches for a pencil.
+ *
+ * The chain does not always lead somewhere: `end` reports why it stopped.
+ * `'stuck'` before any placement — elimination-only techniques firing until
+ * the registry runs dry — is the position the technique set cannot advance
+ * past (the "beyond Expert" verdict's shape mid-game); the hint flow shows
+ * those steps as a chain with a message, not as a payoff path. An empty
+ * `steps` with `'stuck'` means nothing fires at all (a blank or already-solved
+ * board) — the hint flow gates completion before it asks, so that case is
+ * the graceful message, not a crash.
+ *
+ * Pure: the input state is not mutated.
+ */
+export function stepsToNextPlacement(state: SolveState): PlacementChain {
+  const steps: TechniqueStep[] = [];
+  let current: SolveState = state;
+
+  for (let iteration = 0; !isSolved(current); iteration++) {
+    if (iteration >= MAX_ITERATIONS) {
+      return { steps, end: 'cap' }; // safety valve — never chase further than the driver would
+    }
+
+    let applied = false;
+    for (const technique of TECHNIQUES) {
+      const step = technique.find(current);
+      if (step === null) continue;
+
+      const next = applyStep(current, step);
+      if (next === null) continue; // illegal step — try the next technique
+      if (sameState(current, next)) continue; // no-op step — try the next technique
+
+      current = next;
+      steps.push(step);
+      applied = true;
+
+      if (step.placements && step.placements.length > 0) {
+        return { steps, end: 'placement' }; // stop at the first placement — the chain's payoff
+      }
+      break; // restart the scan with the easiest firing technique
+    }
+
+    if (!applied) {
+      return { steps, end: 'stuck' }; // the technique set is exhausted before a placement
+    }
+  }
+
+  return { steps, end: 'placement' }; // only reachable from an already-solved start (no steps)
+}
+
 /** True when two states have identical grids and candidates. */
 function sameState(a: SolveState, b: SolveState): boolean {
   for (let i = 0; i < 81; i++) {

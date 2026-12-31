@@ -10,7 +10,7 @@ import { cellValues } from '../../sudoku/models/sudoku-constants';
 
 function emptyPossibleValues(): IPossibleValues {
   const values = {} as IPossibleValues;
-  for (const v of cellValues) values[v] = false;
+  for (const v of cellValues) values[v] = null;
   return values;
 }
 

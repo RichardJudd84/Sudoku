@@ -29,10 +29,9 @@ export class SudokuBuilder {
       value: cellValue ?? null,
       readonly: !!cellValue,
       needsCheck: false,
-      // Every candidate starts alive: an unmarked digit is a candidate, and
-      // ruling one out — marking it off, or auto-elimination when a digit is
-      // placed — is the explicit act. (Saves from before this flip carry
-      // all-false sets and migrate in SudokuDataProvider.)
+      // A fresh page: every candidate slot starts blank (`null`) — the player
+      // writes candidates and strikes them through with the pencil. (Saves
+      // from the boolean eras migrate in SudokuDataProvider.)
       possibleValues: freshCandidates(),
     };
   }
@@ -41,7 +40,7 @@ export class SudokuBuilder {
 function freshCandidates(): IPossibleValues {
   const values = {} as IPossibleValues;
   for (const value of cellValues) {
-    values[value] = true;
+    values[value] = null;
   }
   return values;
 }

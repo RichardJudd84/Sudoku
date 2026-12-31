@@ -7,18 +7,19 @@ import { BOXES, COLS, ROWS, TechniqueStep } from '../domain/solver/board';
 import { AppSettings } from '../../core/services/app-settings';
 import { settle } from '../../testing/settle';
 
-/** A fresh cell's candidate set: every candidate alive (the new-board
- *  default). Eliminating — `false` — is the explicit act. */
+/** A fresh cell's candidate grid: every slot blank (`null`) — the paper
+ *  default, a fresh page. Writing a candidate (`true`) and striking it
+ *  through (`false`) are the player's explicit acts. */
 const freshCandidates = (): IPossibleValues => ({
-  1: true,
-  2: true,
-  3: true,
-  4: true,
-  5: true,
-  6: true,
-  7: true,
-  8: true,
-  9: true,
+  1: null,
+  2: null,
+  3: null,
+  4: null,
+  5: null,
+  6: null,
+  7: null,
+  8: null,
+  9: null,
 });
 
 function puzzleWith(digits: Record<string, CellValue>): SudokuPuzzle {
@@ -40,11 +41,21 @@ function conflictingPuzzle(): SudokuPuzzle {
   return puzzleWith({ '0,0': '5', '0,1': '5', '8,8': '7' });
 }
 
-/** Marks `digit` off — eliminated from the candidate set — in the given cell
- *  indexes: the player's pencil note that the digit is dead there (under the
- *  new semantics an alive candidate is `true`, so a note is an elimination,
- *  `false`). Baked into a freshly constructed puzzle, before the cells ever
- *  render (gotcha 18: specs never mutate a live cell object). */
+/** Writes `digit` as a candidate (`true`) in the given cell indexes — the
+ *  player's pencil mark that the digit IS a candidate there. Baked into a
+ *  freshly constructed puzzle, before the cells ever render (gotcha 18:
+ *  specs never mutate a live cell object). */
+function written(puzzle: SudokuPuzzle, digit: number, indexes: number[]): SudokuPuzzle {
+  for (const index of indexes) {
+    puzzle[Math.floor(index / 9)][index % 9].possibleValues[String(digit) as CellValue] = true;
+  }
+  return puzzle;
+}
+
+/** Strikes `digit` through (`false`) in the given cell indexes — the player's
+ *  pencil mark that the digit is NOT a candidate there (written, then crossed
+ *  out). Baked into a freshly constructed puzzle, before the cells ever
+ *  render (gotcha 18). */
 function markedOff(puzzle: SudokuPuzzle, digit: number, indexes: number[]): SudokuPuzzle {
   for (const index of indexes) {
     puzzle[Math.floor(index / 9)][index % 9].possibleValues[String(digit) as CellValue] = false;
@@ -61,18 +72,21 @@ function useSettings(patch: Record<string, boolean> = {}): void {
   localStorage.setItem('app_settings', JSON.stringify(patch));
 }
 
-/** The pencil digits currently VISIBLE in a cell's mark grid (the alive
- *  candidates — an eliminated digit renders as an empty slot, the cell
- *  template's `@if (item.value)`). Row-major cell index. */
-function visibleMarks(
+/** The rendered mark element for `digit` in a cell's mark grid (the slot
+ *  renders its digit when written or struck), or null when the slot is
+ *  untouched. Row-major cell index. */
+function markOf(
   fixture: ComponentFixture<SudokuBoardComponent>,
   cellIndex: number,
-): string[] {
+  digit: number,
+): HTMLElement | null {
   const root = fixture.nativeElement as HTMLElement;
   const host = root.querySelectorAll('app-sudoku-cell')[cellIndex] as Element;
-  return Array.from(host.querySelectorAll<HTMLElement>('.possible_value'))
-    .map((el) => (el.textContent ?? '').trim())
-    .filter((text) => text !== '');
+  return (
+    Array.from(host.querySelectorAll<HTMLElement>('.possible_value')).find(
+      (el) => (el.textContent ?? '').trim() === String(digit),
+    ) ?? null
+  );
 }
 
 /** A step exercising every shape the overlay draws: pattern cells, a unit
@@ -579,10 +593,13 @@ describe('SudokuBoardComponent hint overlay', () => {
 
 /**
  * The notes (pencil-mark) settings: `notesActive` decides whether the board
- * shows marks and offers pencil mode at all; with notes off, entering a digit
- * maintains the candidate sets out of sight (auto-elimination), and with notes
- * on the `autoEliminate` setting decides whether placing a digit also rules
- * the digit out of its units.
+ * shows marks and offers pencil mode at all, and with notes off the page is
+ * closed — the board never touches the marks (placing a digit strikes
+ * nothing, and a wholesale replacement leaves them alone). With notes on the
+ * `autoEliminate` setting decides whether placing a digit also strikes its
+ * written marks out of its units. Under the tri-state model a strike only
+ * ever touches a slot the player WROTE (`true` → `false`) — blank (`null`)
+ * slots stay blank: you never cross out a candidate you never wrote.
  */
 describe('SudokuBoardComponent notes settings', () => {
   let fixture: ComponentFixture<SudokuBoardComponent>;
@@ -609,63 +626,69 @@ describe('SudokuBoardComponent notes settings', () => {
     fixture.detectChanges();
   }
 
-  it('auto-eliminates the placed digit from its row, column, and box with notes off', () => {
-    mount({}); // notes off: the board maintains the sets out of sight
-    const puzzle = puzzleWith({});
+  it('leaves the marks alone with notes off — the page is closed', () => {
+    // notes off: the board never touches the marks. What the player wrote
+    // before switching stays exactly as they left it — hidden but retained,
+    // and the notes-off hint carries the reasoning as a chain instead, so no
+    // hidden sets are needed.
+    mount({});
+    const puzzle = written(puzzleWith({}), 1, [40, 36, 4, 30, 8]);
+    written(puzzle, 2, [36]); // a written 2 in the row — a different digit
+    // r2c2 (index 20) stays blank — never written
     fixture.componentRef.setInput('cells', puzzle);
     fixture.detectChanges();
 
     tapCell(40); // r4c4: row 4, column 4, box r3–5 × c3–5
 
     expect(puzzle[4][4].value).toBe('1');
-    // the placed digit leaves its own cell's set too — a cell holding a value
-    // has no meaningful candidates
-    expect(puzzle[4][4].possibleValues['1']).toBe(false);
-    // the row (r4c0), the column (r0c4), and the box (r3c3) lose it ...
-    expect(puzzle[4][0].possibleValues['1']).toBe(false);
-    expect(puzzle[0][4].possibleValues['1']).toBe(false);
-    expect(puzzle[3][3].possibleValues['1']).toBe(false);
-    // ... but nothing outside the units does (r0c8: row 0, column 8, box 0)
-    expect(puzzle[0][8].possibleValues['1']).toBe(true);
-    // other digits stay candidates everywhere
-    expect(puzzle[4][0].possibleValues['2']).toBe(true);
-  });
-
-  it('auto-eliminates with notes on when autoEliminate is on', () => {
-    mount({ notesActive: true, autoEliminate: true });
-    const puzzle = puzzleWith({});
-    fixture.componentRef.setInput('cells', puzzle);
-    fixture.detectChanges();
-
-    tapCell(40);
-
-    expect(puzzle[4][4].value).toBe('1');
-    expect(puzzle[4][0].possibleValues['1']).toBe(false);
-    expect(puzzle[0][8].possibleValues['1']).toBe(true);
-  });
-
-  it('leaves the candidate sets alone with notes on and autoEliminate off', () => {
-    mount({ notesActive: true, autoEliminate: false });
-    const puzzle = puzzleWith({});
-    fixture.componentRef.setInput('cells', puzzle);
-    fixture.detectChanges();
-
-    tapCell(40);
-
-    expect(puzzle[4][4].value).toBe('1');
-    // the player maintains their own notes: nothing is removed for them
+    // nothing is struck: the written 1s in the units stay written — the cell
+    // itself, the row (r4c0), the column (r0c4), and the box (r3c3) ...
     expect(puzzle[4][4].possibleValues['1']).toBe(true);
+    expect(puzzle[4][0].possibleValues['1']).toBe(true);
+    expect(puzzle[0][4].possibleValues['1']).toBe(true);
+    expect(puzzle[3][3].possibleValues['1']).toBe(true);
+    // ... the written 2 is a different digit — it stays written too
+    expect(puzzle[4][0].possibleValues['2']).toBe(true);
+    // and a blank slot is never written into — r2c2 stays untouched
+    expect(puzzle[2][2].possibleValues['1']).toBeNull();
+  });
+
+  it('strikes written marks with notes on when autoEliminate is on', () => {
+    mount({ notesActive: true, autoEliminate: true });
+    const puzzle = written(puzzleWith({}), 1, [36, 8]);
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.detectChanges();
+
+    tapCell(40);
+
+    expect(puzzle[4][4].value).toBe('1');
+    // the written 1 in the row is struck; the one outside the units stays
+    expect(puzzle[4][0].possibleValues['1']).toBe(false);
+    expect(puzzle[0][8].possibleValues['1']).toBe(true);
+  });
+
+  it('leaves the written marks alone with notes on and autoEliminate off', () => {
+    mount({ notesActive: true, autoEliminate: false });
+    const puzzle = written(puzzleWith({}), 1, [36]);
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.detectChanges();
+
+    tapCell(40);
+
+    expect(puzzle[4][4].value).toBe('1');
+    // the player maintains their own notes: nothing is struck for them
     expect(puzzle[4][0].possibleValues['1']).toBe(true);
   });
 
   it('cleans the sets retroactively when autoEliminate is switched on mid-game', async () => {
     mount({ notesActive: true, autoEliminate: false });
-    const puzzle = puzzleWith({});
+    const puzzle = written(puzzleWith({}), 1, [40, 36, 4, 30]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.detectChanges();
 
-    tapCell(40); // place a 1 at r4c4 — the player's own notes: nothing removed
-    expect(visibleMarks(fixture, 36)).toContain('1'); // r4c0 still shows it
+    tapCell(40); // place a 1 at r4c4 — the player's own notes: nothing struck
+    expect(puzzle[4][0].possibleValues['1']).toBe(true);
+    expect(markOf(fixture, 36, 1)?.classList.contains('struck')).toBe(false);
 
     // the player switches auto-removal on: the digit already placed never
     // fired an edit event, so the board re-runs the wholesale pass over it
@@ -676,27 +699,24 @@ describe('SudokuBoardComponent notes settings', () => {
     TestBed.inject(AppSettings).update({ autoEliminate: true });
     await settle(fixture);
 
-    // the placed 1 is ruled out of its units — the model: its own cell, the
-    // row (r4c0), the column (r0c4), and the box (r3c3) lose it ...
+    // the written 1s in the units are struck: the cell itself, the row
+    // (r4c0), the column (r0c4), and the box (r3c3) ...
     expect(puzzle[4][4].possibleValues['1']).toBe(false);
     expect(puzzle[4][0].possibleValues['1']).toBe(false);
     expect(puzzle[0][4].possibleValues['1']).toBe(false);
     expect(puzzle[3][3].possibleValues['1']).toBe(false);
-    // ... and nothing outside them does (r0c8)
-    expect(puzzle[0][8].possibleValues['1']).toBe(true);
-    // ... and the re-render reached the screen: r4c0's mark grid shows eight
-    // candidates, the 1 among the eliminated
-    expect(visibleMarks(fixture, 36)).not.toContain('1');
-    expect(visibleMarks(fixture, 36)).toHaveLength(8);
+    // ... and the re-render reached the screen: r4c0's written 1 now wears
+    // the strike-through
+    expect(markOf(fixture, 36, 1)?.classList.contains('struck')).toBe(true);
   });
 
   it('does not undo the removals when autoEliminate is switched off again', async () => {
     mount({ notesActive: true, autoEliminate: true });
-    const puzzle = puzzleWith({});
+    const puzzle = written(puzzleWith({}), 1, [36]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.detectChanges();
 
-    tapCell(40); // notes on + auto-removal on: the placed 1 leaves its units
+    tapCell(40); // notes on + auto-removal on: the written 1 leaves its units
     expect(puzzle[4][0].possibleValues['1']).toBe(false);
 
     TestBed.inject(AppSettings).update({ autoEliminate: false });
@@ -708,23 +728,23 @@ describe('SudokuBoardComponent notes settings', () => {
     expect(puzzle[4][0].possibleValues['1']).toBe(false);
   });
 
-  it('does not eliminate anything when a placed digit is cleared', () => {
-    mount({}); // notes off
-    const puzzle = puzzleWith({});
+  it('does not strike anything when a placed digit is cleared', () => {
+    mount({ notesActive: true, autoEliminate: true });
+    const puzzle = written(puzzleWith({}), 1, [36]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.detectChanges();
 
-    tapCell(40); // place a 1 at r4c4 — its units lose the 1
+    tapCell(40); // place a 1 at r4c4 — its units' written 1s are struck
     tapCell(40); // press the same digit again: the value clears
 
     expect(puzzle[4][4].value).toBeNull();
-    // the removals were deliberate and stay: the 1 does not spring back
+    // the strikes were deliberate and stay: the 1 does not spring back
     expect(puzzle[4][0].possibleValues['1']).toBe(false);
   });
 
   it('does not auto-eliminate while entering clues (puzzle mode)', () => {
-    mount({}); // notes off would otherwise auto-eliminate
-    const puzzle = puzzleWith({});
+    mount({ notesActive: true, autoEliminate: true });
+    const puzzle = written(puzzleWith({}), 1, [36]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.componentRef.setInput('inputMode', 'PUZZLE');
     fixture.detectChanges();
@@ -732,20 +752,25 @@ describe('SudokuBoardComponent notes settings', () => {
     tapCell(40);
 
     expect(puzzle[4][4].value).toBe('1');
-    // clue entry constructs a puzzle, it does not solve one: the sets stay
-    expect(puzzle[4][4].possibleValues['1']).toBe(true);
+    // clue entry constructs a puzzle, it does not solve one: the marks stay
     expect(puzzle[4][0].possibleValues['1']).toBe(true);
   });
 
-  it('eliminates every placed digit when the board is replaced wholesale (a load)', () => {
-    mount({}); // notes off: the board maintains the sets out of sight
-    const puzzle = puzzleWith({ '0,0': '5', '4,4': '7' });
+  it('strikes every placed digit\'s written marks when the board is replaced wholesale (a load)', () => {
+    mount({ notesActive: true, autoEliminate: true });
+    // the givens arrive with the player's written marks baked in: the 5 at
+    // r0c0 was written in its own cell, its row (r0c4), its column (r4c0),
+    // and its box (r2c2) — and, outside every unit, at r8c8
+    const puzzle = written(puzzleWith({ '0,0': '5', '4,4': '7' }), 5, [0, 4, 36, 20, 80]);
+    // the 7 at r4c4: written in its own cell and its box (r3c3); the 5's cell
+    // keeps a written 7 (different row, column, and box)
+    written(puzzle, 7, [40, 30, 0]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.detectChanges();
 
-    // the givens never fire an edit event — the wholesale pass rules their
-    // digits out of their units on the way in. The 5 at r0c0: its own cell,
-    // its row, its column, and its box (r0–2 × c0–2) ...
+    // the givens never fire an edit event — the wholesale pass strikes their
+    // digits' written marks in their units on the way in. The 5 at r0c0:
+    // its own cell, its row, its column, and its box (r0–2 × c0–2) ...
     expect(puzzle[0][0].possibleValues['5']).toBe(false);
     expect(puzzle[0][4].possibleValues['5']).toBe(false);
     expect(puzzle[4][0].possibleValues['5']).toBe(false);
@@ -755,31 +780,29 @@ describe('SudokuBoardComponent notes settings', () => {
     // the 7 at r4c4: its own cell and its box (r3–5 × c3–5) ...
     expect(puzzle[4][4].possibleValues['7']).toBe(false);
     expect(puzzle[3][3].possibleValues['7']).toBe(false);
-    // ... but the 5's cell keeps the 7 alive (different row, column, and box)
+    // ... but the 5's cell keeps its written 7 (different row, column, and box)
     expect(puzzle[0][0].possibleValues['7']).toBe(true);
   });
 
-  it('leaves the sets alone when the wholesale replacement happens in puzzle mode', () => {
-    mount({}); // notes off would otherwise auto-eliminate
-    const puzzle = puzzleWith({ '0,0': '5' });
+  it('leaves the marks alone when the wholesale replacement happens in puzzle mode', () => {
+    mount({ notesActive: true, autoEliminate: true });
+    const puzzle = written(puzzleWith({ '0,0': '5' }), 5, [4]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.componentRef.setInput('inputMode', 'PUZZLE');
     fixture.detectChanges();
 
-    // clue entry constructs a puzzle, it does not solve one: the sets stay
+    // clue entry constructs a puzzle, it does not solve one: the marks stay
     expect(puzzle[0][0].value).toBe('5');
-    expect(puzzle[0][0].possibleValues['5']).toBe(true);
     expect(puzzle[0][4].possibleValues['5']).toBe(true);
   });
 
-  it('leaves the sets alone when the wholesale replacement happens with notes on and autoEliminate off', () => {
+  it('leaves the marks alone when the wholesale replacement happens with notes on and autoEliminate off', () => {
     mount({ notesActive: true, autoEliminate: false });
-    const puzzle = puzzleWith({ '0,0': '5' });
+    const puzzle = written(puzzleWith({ '0,0': '5' }), 5, [4]);
     fixture.componentRef.setInput('cells', puzzle);
     fixture.detectChanges();
 
-    // the player maintains their own notes: nothing is removed for them
-    expect(puzzle[0][0].possibleValues['5']).toBe(true);
+    // the player maintains their own notes: nothing is struck for them
     expect(puzzle[0][4].possibleValues['5']).toBe(true);
   });
 
@@ -803,7 +826,8 @@ describe('SudokuBoardComponent notes settings', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.detectChanges();
 
-    // every empty cell carries its nine alive candidates
+    // every empty cell carries its blank mark grid — nine slots, ready for
+    // the player's pencil
     const containers = fixture.nativeElement.querySelectorAll('.possible_value__container');
     expect(containers).toHaveLength(81);
     const toggle = fixture.nativeElement.querySelector(
@@ -834,7 +858,7 @@ describe('SudokuBoardComponent notes settings', () => {
   });
 
   it('hides the players pencil marks while a hint is up, and shows them again when it closes', () => {
-    // every empty cell renders its nine marks — the pencil marks are baked
+    // every empty cell renders its mark grid — the struck marks are baked
     // into a freshly constructed puzzle, before the cells ever render
     // (gotcha 18). Notes must be active for the board to show them at all.
     mount({ notesActive: true });

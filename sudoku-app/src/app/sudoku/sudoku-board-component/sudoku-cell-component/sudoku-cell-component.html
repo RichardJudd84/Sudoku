@@ -4,8 +4,9 @@
       <div
         class="possible_value"
         [class.selected]="selectedValue.toString() === item.key"
+        [class.struck]="item.value === false"
       >
-        @if (item.value) {
+        @if (item.value !== null) {
           {{ item.key }}
         }
       </div>

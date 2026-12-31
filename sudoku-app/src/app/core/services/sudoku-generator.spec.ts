@@ -37,7 +37,7 @@ function toPuzzle(grid: number[][]): SudokuPuzzle {
 function emptyPossibleValues(): IPossibleValues {
   const values = {} as IPossibleValues;
   for (const value of cellValues) {
-    values[value] = false;
+    values[value] = null;
   }
   return values;
 }

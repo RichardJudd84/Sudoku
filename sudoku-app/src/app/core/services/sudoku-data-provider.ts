@@ -48,8 +48,9 @@ export class SudokuDataProvider {
 
   /** Reads the saved envelope. Saves from before the envelope existed are a bare
    *  9×9 array — they load as the puzzle itself, with no tier. Saves from
-   *  before candidates defaulted on carry all-false sets on their untouched
-   *  cells; those load with the fresh candidate set restored (see
+   *  before the tri-state candidate model carry boolean mark sets (the
+   *  whitelist era's all-false untouched cells, the all-alive model's
+   *  all-true ones); those load migrated onto `null | true | false` (see
    *  `migrateLegacyCandidates`) — the migration is in-memory, and the play
    *  view's next autosave persists it. */
   private read(): SavedPuzzle | undefined {

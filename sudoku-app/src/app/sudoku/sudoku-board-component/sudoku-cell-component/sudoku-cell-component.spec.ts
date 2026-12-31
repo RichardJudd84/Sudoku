@@ -3,18 +3,19 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SudokuCellComponent } from './sudoku-cell-component';
 import { CellValue, IPossibleValues } from '../../models/sudoku-models';
 
-/** A fresh cell's candidate set: every candidate alive (the new-board
- *  default). Eliminating — `false` — is the explicit act. */
+/** A fresh cell's candidate grid: every slot blank (`null`) — the paper
+ *  default, a fresh page. Writing a candidate (`true`) and striking it
+ *  through (`false`) are the player's explicit acts. */
 const freshCandidates = (): IPossibleValues => ({
-  1: true,
-  2: true,
-  3: true,
-  4: true,
-  5: true,
-  6: true,
-  7: true,
-  8: true,
-  9: true,
+  1: null,
+  2: null,
+  3: null,
+  4: null,
+  5: null,
+  6: null,
+  7: null,
+  8: null,
+  9: null,
 });
 
 describe('SudokuCellComponent', () => {
@@ -331,12 +332,31 @@ describe('SudokuCellComponent', () => {
 
       clickCell();
 
-      // the mark-off is an elimination — the digit leaves the candidate set
-      // (alive by default, ruled out on the tap)
-      expect(component.cell.possibleValues['1']).toBe(false);
+      // the tap writes the selected digit as a candidate — a blank slot takes
+      // it on (`null → true`)
+      expect(component.cell.possibleValues['1']).toBe(true);
       // a candidate is a suggestion, not a claim: never validated, never
       // announced
       expect(edited).not.toHaveBeenCalled();
+    });
+
+    it('walks the paper cycle — write, strike, erase', () => {
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      fixture.detectChanges();
+
+      clickCell();
+      expect(component.cell.possibleValues['1']).toBe(true);
+
+      // the second tap strikes the written candidate through
+      clickCell();
+      expect(component.cell.possibleValues['1']).toBe(false);
+
+      // the third erases it back to blank — and a fourth writes it again
+      clickCell();
+      expect(component.cell.possibleValues['1']).toBeNull();
+
+      clickCell();
+      expect(component.cell.possibleValues['1']).toBe(true);
     });
 
     it('announces clue edits in puzzle mode', () => {
@@ -442,8 +462,8 @@ describe('SudokuCellComponent', () => {
 
       clickCell();
 
-      // the tap marked the selected digit off — an elimination, still no edit
-      expect(component.cell.possibleValues['1']).toBe(false);
+      // the tap wrote the selected digit as a candidate — still no edit
+      expect(component.cell.possibleValues['1']).toBe(true);
       expect(clicked).toHaveBeenCalledTimes(1);
     });
 
@@ -478,27 +498,35 @@ describe('SudokuCellComponent', () => {
     }
 
     it('renders the pencil marks by default', () => {
-      // a fresh cell carries every candidate alive; one eliminated slot renders
-      // nothing, the alive ones their digit
+      // a written candidate renders its digit; a struck one renders the digit
+      // with the strike class; an untouched slot renders nothing — a blank page
       const marks = freshCandidates();
+      marks['3'] = true;
       marks['7'] = false;
       setCell(marks, false);
 
       // the keyvalue pipe renders the marks in 1..9 order, so index 2 is 3
       const digits = fixture.nativeElement.querySelectorAll('.possible_value');
       expect(digits[2].textContent).toContain('3');
-      // index 6 is 7 — eliminated, so its slot renders no digit
-      expect(digits[6].textContent).not.toContain('7');
+      expect(digits[2].classList.contains('struck')).toBe(false);
+      // index 6 is 7 — struck, so the digit renders with the strike class
+      expect(digits[6].textContent).toContain('7');
+      expect(digits[6].classList.contains('struck')).toBe(true);
+      // index 0 is 1 — untouched, so its slot renders no digit
+      expect(digits[0].textContent).not.toContain('1');
     });
 
     it('hides the pencil marks when the board hides them', () => {
-      setCell(freshCandidates(), true);
+      const marks = freshCandidates();
+      marks['5'] = true;
+      setCell(marks, true);
 
       expect(fixture.nativeElement.querySelector('.possible_value__container')).toBeNull();
     });
 
     it('shows the pencil marks again when the flag goes false', () => {
       const marks = freshCandidates();
+      marks['3'] = true;
       setCell(marks, true);
       setCell(marks, false);
 
