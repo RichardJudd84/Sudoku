@@ -62,18 +62,20 @@
       height: 100%;
       pointer-events: none;
 
-      /* A unit the technique reasons about: a sheer wash over its cells — no
-         border. A shade never competes with the shapes drawn inside the cells
-         (a dashed line under a circle or a strike muddies both); it just says
-         "this row/column/box". The hint blue by default — the claim's scope;
-         the cells it changes (a placement or an elimination lands inside)
-         wear the placement green instead. The wash is strong enough to read
-         clearly against the pale board on a phone screen — and sheer enough
-         that a placement disc layered on top still composes into its own
-         deeper layer (the ring and digit carry the badge regardless). */
+      /* A unit the technique reasons about: a wash over its cells — no border.
+         A shade never competes with the shapes drawn inside the cells (a dashed
+         line under a circle or a strike muddies both); it just says
+         "this row/column/box". The hint blue by default — the same blue the
+         hint card's rows wear when selected; a unit a placement lands inside
+         wears the placement green instead — green marks where a digit lands,
+         and an elimination alone never turns a unit green. The wash is opaque
+         enough to read clearly against the pale board on a phone screen (the
+         shapes draw on top in their own fuller strength, so they still stand
+         out), and the placement disc layered over it still composes into its
+         own deeper layer (the ring and digit carry the badge regardless). */
       .hint__unit {
         fill: var(--hintColor);
-        fill-opacity: 0.25;
+        fill-opacity: 0.5;
 
         &.changed {
           fill: var(--hintPlaceColor);
@@ -148,10 +150,13 @@
       pointer-events: none;
     }
 
-    /* A chain step that is not the selected one fades back: the selected
-       step reads at full strength, every other step recedes behind it — both
-       halves of the overlay wear the class, the SVG's <g> groups and the HTML
-       wrappers alike. */
+    /* A chain step that is neither the selected one nor the payoff fades back:
+       the selected step reads at full strength, the trail's intermediate steps
+       recede behind it — both halves of the overlay wear the class, the SVG's
+       <g> groups and the HTML wrappers alike. The payoff (the step that places
+       the digit) is exempt: it is the chain's destination, the dark-green badge
+       the whole trail leads to, so it stays at full strength whether it is the
+       selected step or not. */
     .dimmed {
       opacity: 0.3;
     }

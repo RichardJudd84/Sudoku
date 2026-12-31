@@ -141,12 +141,14 @@ technique:
   **The board draws the whole chain at once** (`hintChain` + `hintSelected`
   inputs — every step's shapes together, the selected step at full strength and
   every other faded back, so the player sees every deduction leading to the
-  next digit, not just the line they are reading); **tapping a line selects it**
-  and the selection swaps on the board (the placement stays drawn, dimmed with
-  its step), while the head's **chevron** expands the selected line's technique
-  description through the step card's floating body — a line tap selects without
-  opening, the chevron toggles. The alternatives strip drops out in chain mode
-  — the chain *is* the path.
+  next digit, not just the line they are reading — except the payoff: the step
+  that places the digit is exempt from the dimming, at full strength whether it
+  is selected or not, so the chain's destination always reads); **tapping a line
+  selects it** and the selection swaps on the board (the placement stays drawn,
+  never dimmed), while the head's **chevron** expands the selected line's
+  technique description through the step card's floating body — a line tap
+  selects without opening, the chevron toggles. The alternatives strip drops out
+  in chain mode — the chain *is* the path.
 - Computed **fresh on every press, never cached** (the existing idiom); every
   close path (✕, Escape, toggle, board touch, board edit, reset) is unchanged
   — plus one new one: **toggling the notes setting closes the card**, since

@@ -66,7 +66,10 @@
             </marker>
           </defs>
           @for (step of steps; track $index) {
-            <g class="hint__step" [class.dimmed]="!step.selected">
+            <!-- The payoff — the step that places a digit — is exempt from the
+                 dimming: it is the chain's destination, so it stays at full
+                 strength whether it is the selected step or not. -->
+            <g class="hint__step" [class.dimmed]="!step.selected && !step.payoff">
               @for (unit of step.units; track $index) {
                 <rect
                   class="hint__unit"
@@ -141,7 +144,7 @@
              over the grid, like the SVG), so a step's marks dim together with
              its shapes. -->
         @for (step of steps; track $index) {
-          <div class="hint__html" [class.dimmed]="!step.selected">
+          <div class="hint__html" [class.dimmed]="!step.selected && !step.payoff">
             @for (place of step.placements; track $index) {
               <span
                 class="hint__digit"

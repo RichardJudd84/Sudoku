@@ -61,9 +61,9 @@ interface HintOverlay {
   /** Rounded rects shading the units (rows, columns, boxes) it reasons about —
    *  a sheer wash, no border: a shade never competes with the shapes drawn
    *  inside the cells, it just says "this row/column/box". `changed` — the
-   *  unit holds one of the step's placements or eliminations, the cells the
-   *  hint changes: those wear the placement green, every other reasoned unit
-   *  the hint blue. */
+   *  unit holds one of the step's placements, where a digit lands: those wear
+   *  the placement green, every other reasoned unit the hint blue — an
+   *  elimination alone never turns a unit green. */
   units: Array<{ x: number; y: number; width: number; height: number; changed: boolean }>;
   /** Segments along which values are eliminated (multi-cell runs). */
   lines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
@@ -117,11 +117,15 @@ interface HintOverlay {
   };
 }
 
-/** One drawn step's overlay shapes, plus whether it is the selected step —
- *  full strength (`true`) or faded back (`false`: every other step of a
- *  multi-step chain; the single-`hint` path always selects its one step). */
+/** One drawn step's overlay shapes, plus how it renders in a chain:
+ *  `selected` — the step the player is reading (full strength) — and `payoff`
+ *  — the step that places the digit. The payoff is exempt from the dimming: it
+ *  is the chain's destination, the dark-green badge the whole trail leads to,
+ *  so it stays at full strength whether it is the selected step or not. The
+ *  single-`hint` path always selects its one step (so `payoff` is moot there). */
 interface HintStepOverlay extends HintOverlay {
   selected: boolean;
+  payoff: boolean;
 }
 
 @Component({
@@ -405,10 +409,16 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     if (chain && chain.length > 0) {
       const selected = Math.max(0, Math.min(chain.length - 1, this.hintSelected ?? 0));
       this.overlay.set(
-        chain.map((step, index) => ({
-          ...this.buildStepOverlay(step),
-          selected: index === selected,
-        })),
+        chain.map((step, index) => {
+          const overlay = this.buildStepOverlay(step);
+          return {
+            ...overlay,
+            selected: index === selected,
+            // The step that places a digit is the chain's payoff — exempt from
+            // the dimming, drawn at full strength whether it is selected or not.
+            payoff: overlay.placements.length > 0,
+          };
+        }),
       );
       return;
     }
@@ -419,7 +429,9 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       this.overlay.set(null);
       return;
     }
-    this.overlay.set([{ ...this.buildStepOverlay(step), selected: true }]);
+    // The single-hint path always selects its one step, so it is never dimmed
+    // and the payoff exemption is moot.
+    this.overlay.set([{ ...this.buildStepOverlay(step), selected: true, payoff: false }]);
   }
 
   /** Builds one step's overlay shapes — the geometry every rendering path
@@ -593,14 +605,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       };
     }
 
-    // The cells the step changes — its placements and its eliminations. A unit
-    // holding any of them wears the placement green (the change lands there);
-    // every other reasoned unit the hint blue (the claim's scope, nothing
-    // placed or removed inside it — pointing's box, claiming's line).
-    const changedCells = new Set<number>([
-      ...(step.placements ?? []).map((placement) => placement.index),
-      ...(step.eliminations ?? []).map((elimination) => elimination.index),
-    ]);
+    // The cells the step places into. Green belongs to a placement alone: a
+    // unit holding one wears the placement green (the digit lands there); a
+    // unit shaded for eliminations stays the hint blue — the claim's scope,
+    // the reasoning's trail (a pair's row and column, pointing's box,
+    // claiming's line). Green marks the destination, blue the deduction.
+    const changedCells = new Set<number>(
+      (step.placements ?? []).map((placement) => placement.index),
+    );
 
     return {
       rings,

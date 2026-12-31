@@ -342,8 +342,8 @@ describe('SudokuBoardComponent hint overlay', () => {
     // the unit shade: row 0 — a wide flat rect inset inside the grid lines,
     // a sheer wash over the unit's cells (no border: a shade never competes
     // with the shapes drawn inside the cells). Changed: the step's placement
-    // and eliminations land inside the row, so the shade wears the placement
-    // green instead of the hint blue.
+    // lands inside the row, so the shade wears the placement green instead of
+    // the hint blue — the eliminations alone would not turn it green.
     const unit = root.querySelector('rect.hint__unit')!;
     expect(unit.classList.contains('changed')).toBe(true);
     expect(parseFloat(unit.getAttribute('x')!)).toBeCloseTo(0.09, 5);
@@ -509,11 +509,12 @@ describe('SudokuBoardComponent hint overlay', () => {
       expect(mark.textContent).toContain('9');
     }
 
-    // the pair it reasons about, split by where the change lands: the
-    // pattern's box stays the hint blue — the confinement the technique
-    // reasons about, but nothing is placed or removed inside it — while the
-    // claimed column turns the placement green, holding the step's
-    // eliminations. The whole picture of the claim on the board.
+    // the pair it reasons about, both in the hint blue: the step places no
+    // digit — its eliminations never turn a unit green — so the confinement
+    // box and the claimed column stay the claim's scope, while the column's
+    // own marks (the spotlight digits, the red circles and slashes, the
+    // strikes) carry the eliminations. The whole picture of the claim on the
+    // board.
     const units = Array.from(root.querySelectorAll('rect.hint__unit'));
     expect(units).toHaveLength(2);
     // the box (3×3 cells less the inset) and the column (1 cell wide), in the
@@ -522,9 +523,10 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(parseFloat(units[0].getAttribute('height')!)).toBeCloseTo(2.82, 5);
     expect(parseFloat(units[1].getAttribute('width')!)).toBeCloseTo(0.82, 5);
     expect(parseFloat(units[1].getAttribute('height')!)).toBeCloseTo(8.82, 5);
-    // the box is unchanged (blue); the column carries the eliminations (green)
+    // both blue: no placement lands in either unit — green is a placement's
+    // alone
     expect(units[0].classList.contains('changed')).toBe(false);
-    expect(units[1].classList.contains('changed')).toBe(true);
+    expect(units[1].classList.contains('changed')).toBe(false);
 
     /** The spotlight mark at a cell index, if any. */
     const markAt = (index: number): HTMLElement | undefined => {
@@ -609,7 +611,7 @@ describe('SudokuBoardComponent hint overlay', () => {
 
   it('draws the whole chain at once — the selected step at full strength, every other faded back', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
-    fixture.componentRef.setInput('hintChain', [chainStepB(), visualizationStep()]);
+    fixture.componentRef.setInput('hintChain', [chainStepB(), chainStepB()]);
     fixture.componentRef.setInput('hintSelected', 1);
     fixture.detectChanges();
 
@@ -627,22 +629,48 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(wrappers[1].classList.contains('dimmed')).toBe(false);
 
     // every step's shapes draw together: the first step's ring + dot behind
-    // the second step's ring, placement, line, arrow and cross — the whole
-    // trace is on the board, not just the selected line
+    // the second step's ring and elimination dot — the whole trace is on the
+    // board, not just the selected line
     expect(steps[0].querySelectorAll('circle.hint__ring')).toHaveLength(1);
     expect(steps[0].querySelector('circle.hint__dot')).not.toBeNull();
-    expect(steps[1].querySelectorAll('circle.hint__ring')).toHaveLength(2); // pattern + the placement's own ring
-    expect(steps[1].querySelector('.hint__place')).not.toBeNull();
-    expect(steps[1].querySelector('line.hint__line')).not.toBeNull();
-    expect(steps[1].querySelector('line.hint__arrow')).not.toBeNull();
-    expect(root.querySelectorAll('line.hint__cross')).toHaveLength(2); // one cross, two diagonals
+    expect(steps[1].querySelectorAll('circle.hint__ring')).toHaveLength(1);
+    expect(steps[1].querySelector('circle.hint__dot')).not.toBeNull();
+    expect(steps[0].querySelector('circle.hint__dot')).not.toBeNull();
     // the arrowhead definition is drawn once, outside the per-step loop
     expect(root.querySelectorAll('#hint-arrowhead')).toHaveLength(1);
   });
 
-  it('selects the first chain step by default, clamps an out-of-range selection, and the chain outranks a single hint', () => {
+  it('keeps the payoff step at full strength whether selected or not — the chain\'s destination never fades', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.componentRef.setInput('hintChain', [chainStepB(), visualizationStep()]);
+    fixture.componentRef.setInput('hintSelected', 0); // the payoff is NOT selected
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const steps = root.querySelectorAll('g.hint__step');
+    expect(steps).toHaveLength(2);
+    // the selected first step stays at full strength; the payoff (the step
+    // that places the digit) stays at full strength too — the dark-green
+    // badge reads whether it is selected or not — and its HTML wrapper (the
+    // placement digit) with it
+    expect(steps[0].classList.contains('dimmed')).toBe(false);
+    expect(steps[1].classList.contains('dimmed')).toBe(false);
+    const wrappers = root.querySelectorAll('div.hint__html');
+    expect(wrappers[0].classList.contains('dimmed')).toBe(false);
+    expect(wrappers[1].classList.contains('dimmed')).toBe(false);
+
+    // select the payoff instead: it is selected AND the payoff — still full
+    // strength, and the first step now fades
+    fixture.componentRef.setInput('hintSelected', 1);
+    fixture.detectChanges();
+    const steps2 = root.querySelectorAll('g.hint__step');
+    expect(steps2[0].classList.contains('dimmed')).toBe(true);
+    expect(steps2[1].classList.contains('dimmed')).toBe(false);
+  });
+
+  it('selects the first chain step by default, clamps an out-of-range selection, and the chain outranks a single hint', () => {
+    fixture.componentRef.setInput('cells', puzzleWith({}));
+    fixture.componentRef.setInput('hintChain', [chainStepB(), chainStepB()]);
     // a single hint alongside the chain: the chain takes precedence while it
     // is non-empty
     fixture.componentRef.setInput('hint', visualizationStep());

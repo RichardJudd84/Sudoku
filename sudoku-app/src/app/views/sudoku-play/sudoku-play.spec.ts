@@ -370,8 +370,9 @@ describe('SudokuPlayComponent', () => {
       expect(steps[0].querySelectorAll('.hint__ring')).toHaveLength(2);
       expect(steps[0].querySelector('.hint__dot')).not.toBeNull();
       expect(steps[0].querySelector('.hint__unit')).not.toBeNull();
-      // the Hidden Single's placement faded back but is still drawn
-      expect(steps[1].classList.contains('dimmed')).toBe(true);
+      // the Hidden Single's placement stays at full strength too — it is the
+      // chain's payoff, exempt from the dimming — and still drawn
+      expect(steps[1].classList.contains('dimmed')).toBe(false);
       expect(steps[1].querySelector('.hint__place')).not.toBeNull();
     });
 
