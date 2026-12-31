@@ -190,8 +190,9 @@
 }
 
 /* The chain card (notes off): the driver's chain of deductions as a numbered
-   list — each line a tappable button (technique name + the plain-language
-   conclusion), the selected line wearing the hint colour. When the chain ends
+   list — each line a tappable button (technique name + its tier pill + the
+   plain-language conclusion), the selected line wearing the hint colour. When
+   the chain ends
    at a placement, the payoff (the last line) wears the placement green; when
    it leads to no digit, an explanatory message sits under the head and no
    line wears the payoff. The head's chevron expands the selected line's
@@ -268,6 +269,20 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+}
+
+/* The technique name and its difficulty pill share one line — the pill never
+   shrinks (the tier name is the point); the technique name gives way on the
+   narrowest phones. */
+.hint__chain-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+
+  .difficulty-chip {
+    flex: none;
+  }
 }
 
 .hint__chain-technique {

@@ -67,12 +67,13 @@
          (a dashed line under a circle or a strike muddies both); it just says
          "this row/column/box". The hint blue by default — the claim's scope;
          the cells it changes (a placement or an elimination lands inside)
-         wear the placement green instead. Sheerer than the placement disc
-         (0.2), so a placement or a spotlight mark on top still reads as its
-         own layer. */
+         wear the placement green instead. The wash is strong enough to read
+         clearly against the pale board on a phone screen — and sheer enough
+         that a placement disc layered on top still composes into its own
+         deeper layer (the ring and digit carry the badge regardless). */
       .hint__unit {
         fill: var(--hintColor);
-        fill-opacity: 0.15;
+        fill-opacity: 0.25;
 
         &.changed {
           fill: var(--hintPlaceColor);

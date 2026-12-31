@@ -30,8 +30,9 @@
   <div class="hint__card" role="status">
     @if (hint.chain) {
       <!-- The chain card (notes off — the page is closed): the driver's chain
-           of deductions, numbered, each line a technique plus its plain-language
-           conclusion. Tapping a line selects it — the board draws the WHOLE
+           of deductions, numbered, each line a technique — its name, its
+           difficulty tier's pill, and its plain-language conclusion. Tapping a
+           line selects it — the board draws the WHOLE
            chain at once, the selected step at full strength and every other
            faded back — and the chevron reveals that line's technique
            description (the same reading material the step card's body carries;
@@ -79,7 +80,14 @@
             >
               <span class="hint__chain-number">{{ $index + 1 }}</span>
               <span class="hint__chain-body">
-                <span class="hint__chain-technique">{{ option.technique.name }}</span>
+                <span class="hint__chain-title">
+                  <span class="hint__chain-technique">{{ option.technique.name }}</span>
+                  <span
+                    class="difficulty-chip"
+                    [attr.data-tier]="option.technique.difficulty.tier"
+                    >{{ option.technique.difficulty.tier }}</span
+                  >
+                </span>
                 <span class="hint__chain-conclusion">{{ option.conclusion }}</span>
               </span>
             </button>

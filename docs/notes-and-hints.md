@@ -135,8 +135,9 @@ technique:
   (an ALS-XZ elimination that exhausts the set, on a mid-trace position of the
   curated Platinum Blonde pattern, unique). One step is exactly the edge the
   presentation must not degrade.
-- **Presentation**: a numbered list — technique name plus the plain-language
-  conclusion (`conclusionFor`), the final placement highlighted as the payoff.
+- **Presentation**: a numbered list — technique name plus its difficulty tier's
+  pill plus the plain-language conclusion (`conclusionFor`), the final placement
+  highlighted as the payoff.
   **The board draws the whole chain at once** (`hintChain` + `hintSelected`
   inputs — every step's shapes together, the selected step at full strength and
   every other faded back, so the player sees every deduction leading to the

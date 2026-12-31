@@ -302,6 +302,14 @@ describe('SudokuPlayComponent', () => {
         Array.from(lines, (line) => line.querySelector('.hint__chain-technique')?.textContent),
       ).toEqual(['Naked Pair', 'Hidden Single']);
 
+      // every line carries its technique's difficulty pill — the same tier
+      // vocabulary as the difficulty row above the board
+      expect(
+        Array.from(lines, (line) =>
+          line.querySelector('.hint__chain-title .difficulty-chip')?.textContent?.trim(),
+        ),
+      ).toEqual(['Intermediate', 'Novice']);
+
       // the payoff — the placement the chain leads to — is the last line,
       // and the card opens on it
       const payoff = lines[1];
@@ -424,6 +432,12 @@ describe('SudokuPlayComponent', () => {
       expect(
         (lines[0] as HTMLElement).querySelector('.hint__chain-number')?.textContent,
       ).toBe('1');
+      // the dead-end step wears its tier pill too — ALS-XZ is Expert
+      expect(
+        (lines[0] as HTMLElement)
+          .querySelector('.hint__chain-title .difficulty-chip')
+          ?.textContent?.trim(),
+      ).toBe('Expert');
       // no line wears the payoff — there is no placement to highlight
       for (const line of Array.from(lines)) {
         expect(line.classList.contains('payoff')).toBe(false);
