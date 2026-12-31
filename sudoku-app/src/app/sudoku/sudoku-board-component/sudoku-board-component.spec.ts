@@ -114,6 +114,20 @@ function visualizationStep(): TechniqueStep {
   };
 }
 
+/** A second chain step for the whole-chain rendering: a ring on cell 80 and
+ *  an elimination dot on cell 72 — no placement, no unit — so the two steps'
+ *  shapes are tellable apart in the DOM. */
+function chainStepB(): TechniqueStep {
+  return {
+    strategyId: 'naked-pair',
+    context: {
+      cells: [80],
+      lines: [[72, 72]], // r9c9: a single cell — a dot
+    },
+    eliminations: [{ index: 80, digits: [3] }],
+  };
+}
+
 /** The 81 cell buttons in DOM order (row-major) — clicking one drives the
  *  cell through its real tap path (gotcha 18: never mutate a cell directly). */
 function cellButtons(fixture: ComponentFixture<SudokuBoardComponent>): HTMLButtonElement[] {
@@ -278,7 +292,10 @@ describe('SudokuBoardComponent edit events', () => {
  * 0.5)) drawing the technique's pattern cells, units, elimination runs,
  * reasoning arrows, crosses on the ruled-out cells and placements — while
  * the player's pencil marks hide (a hint's shapes represent every
- * elimination independently; the marks are never touched).
+ * elimination independently; the marks are never touched). A whole chain
+ * (`hintChain`) draws every step at once, per-step groups: the selected step
+ * (`hintSelected`) at full strength, every other faded back; a single `hint`
+ * renders as one selected group.
  */
 describe('SudokuBoardComponent hint overlay', () => {
   let fixture: ComponentFixture<SudokuBoardComponent>;
@@ -588,6 +605,70 @@ describe('SudokuBoardComponent hint overlay', () => {
     fixture.componentRef.setInput('hint', undefined);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.hint__overlay')).toBeNull();
+  });
+
+  it('draws the whole chain at once — the selected step at full strength, every other faded back', () => {
+    fixture.componentRef.setInput('cells', puzzleWith({}));
+    fixture.componentRef.setInput('hintChain', [chainStepB(), visualizationStep()]);
+    fixture.componentRef.setInput('hintSelected', 1);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const steps = root.querySelectorAll('g.hint__step');
+    expect(steps).toHaveLength(2);
+    // the unselected first step fades back; the selected one stays at full
+    // strength — and the HTML marks (digits, spotlights, candidate pictures)
+    // dim with their SVG shapes in the per-step wrapper
+    expect(steps[0].classList.contains('dimmed')).toBe(true);
+    expect(steps[1].classList.contains('dimmed')).toBe(false);
+    const wrappers = root.querySelectorAll('div.hint__html');
+    expect(wrappers).toHaveLength(2);
+    expect(wrappers[0].classList.contains('dimmed')).toBe(true);
+    expect(wrappers[1].classList.contains('dimmed')).toBe(false);
+
+    // every step's shapes draw together: the first step's ring + dot behind
+    // the second step's ring, placement, line, arrow and cross — the whole
+    // trace is on the board, not just the selected line
+    expect(steps[0].querySelectorAll('circle.hint__ring')).toHaveLength(1);
+    expect(steps[0].querySelector('circle.hint__dot')).not.toBeNull();
+    expect(steps[1].querySelectorAll('circle.hint__ring')).toHaveLength(2); // pattern + the placement's own ring
+    expect(steps[1].querySelector('.hint__place')).not.toBeNull();
+    expect(steps[1].querySelector('line.hint__line')).not.toBeNull();
+    expect(steps[1].querySelector('line.hint__arrow')).not.toBeNull();
+    expect(root.querySelectorAll('line.hint__cross')).toHaveLength(2); // one cross, two diagonals
+    // the arrowhead definition is drawn once, outside the per-step loop
+    expect(root.querySelectorAll('#hint-arrowhead')).toHaveLength(1);
+  });
+
+  it('selects the first chain step by default, clamps an out-of-range selection, and the chain outranks a single hint', () => {
+    fixture.componentRef.setInput('cells', puzzleWith({}));
+    fixture.componentRef.setInput('hintChain', [chainStepB(), visualizationStep()]);
+    // a single hint alongside the chain: the chain takes precedence while it
+    // is non-empty
+    fixture.componentRef.setInput('hint', visualizationStep());
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    let steps = root.querySelectorAll('g.hint__step');
+    expect(steps).toHaveLength(2);
+    // no hintSelected: the first step is the selected one
+    expect(steps[0].classList.contains('dimmed')).toBe(false);
+    expect(steps[1].classList.contains('dimmed')).toBe(true);
+
+    // an out-of-range selection clamps into range — the last step
+    fixture.componentRef.setInput('hintSelected', 9);
+    fixture.detectChanges();
+    steps = root.querySelectorAll('g.hint__step');
+    expect(steps[1].classList.contains('dimmed')).toBe(false);
+
+    // an empty chain falls through to the single `hint`: one overlay, drawn
+    // as the selected step (the step card and the degraded card's path)
+    fixture.componentRef.setInput('hintChain', []);
+    fixture.detectChanges();
+    steps = root.querySelectorAll('g.hint__step');
+    expect(steps).toHaveLength(1);
+    expect(steps[0].classList.contains('dimmed')).toBe(false);
+    expect(steps[0].querySelector('.hint__place')).not.toBeNull();
   });
 });
 

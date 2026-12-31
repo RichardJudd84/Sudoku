@@ -136,6 +136,25 @@
       }
     }
 
+    /* The HTML half of the overlay: one wrapper per step of a chain, filling
+       the board's padding box exactly like the SVG, so a step's placement
+       digits, spotlight marks and candidate pictures sit where the old flat
+       spans sat — and dim together with the step's shapes. Click-through: a
+       hint never intercepts the player's taps. */
+    .hint__html {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    /* A chain step that is not the selected one fades back: the selected
+       step reads at full strength, every other step recedes behind it — both
+       halves of the overlay wear the class, the SVG's <g> groups and the HTML
+       wrappers alike. */
+    .dimmed {
+      opacity: 0.3;
+    }
+
     /* The digit the technique would place, inside the filled ring — at the
        same size as a cell's own digits, in the placement colour, so it reads
        as the move to make rather than board state. */

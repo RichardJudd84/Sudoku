@@ -117,6 +117,13 @@ interface HintOverlay {
   };
 }
 
+/** One drawn step's overlay shapes, plus whether it is the selected step —
+ *  full strength (`true`) or faded back (`false`: every other step of a
+ *  multi-step chain; the single-`hint` path always selects its one step). */
+interface HintStepOverlay extends HintOverlay {
+  selected: boolean;
+}
+
 @Component({
   selector: 'app-sudoku-board',
   imports: [SudokuCellComponent, FontAwesomeModule],
@@ -150,6 +157,17 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  marks themselves are never touched) — as they are whenever the notes
    *  setting is off. `undefined` — the default — draws nothing. */
   @Input() hint?: TechniqueStep;
+  /** The whole chain of steps to visualize at once (the chain card's board
+   *  surface): every step's shapes are drawn together — the selected step
+   *  (`hintSelected`) at full strength, every other faded back — so the player
+   *  sees every deduction leading to the next digit, not just the line they
+   *  are reading. Takes precedence over `hint` when non-empty; the step card
+   *  and the one-step degraded card keep the single `hint` input. */
+  @Input() hintChain?: TechniqueStep[];
+  /** Which chain step (`hintChain`) is selected — drawn at full strength, the
+   *  rest dimmed. Clamped into the chain's range; 0 — the first step — by
+   *  default. */
+  @Input() hintSelected?: number;
 
   /** Re-emits the cells' placed-value edits (tap, key, or check-picker choice —
    *  never pencil-mark toggles, which emit nothing) so a consumer can react to
@@ -173,12 +191,16 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  cheap to cache incrementally). */
   protected readonly conflicts = signal<ReadonlyMap<ISudokuCell, CellConflicts>>(new Map());
 
-  /** The hint overlay's shapes for the active `hint` step, in grid units (see
-   *  `HintOverlay`). Recomputed whenever `hint` or `cells` changes; `null`
-   *  draws nothing — and while it is null no hint is up, so the template
-   *  hides the player's pencil marks (the hint's own shapes represent every
-   *  elimination independently; the marks are never touched). */
-  protected readonly overlay = signal<HintOverlay | null>(null);
+  /** The hint overlay's shapes for the steps on screen, in grid units (see
+   *  `HintStepOverlay`). A whole chain renders at once — every step's shapes
+   *  together, the selected step (`selected: true`) at full strength and the
+   *  others faded back — or a single `hint` step as one selected overlay.
+   *  Recomputed whenever `hint`/`hintChain`/`hintSelected`/`cells` changes;
+   *  `null` draws nothing — and while it is null no hint is up, so the
+   *  template hides the player's pencil marks (the hint's own shapes
+   *  represent every elimination independently; the marks are never
+   *  touched). */
+  protected readonly overlay = signal<HintStepOverlay[] | null>(null);
 
   private readonly host: HTMLElement;
   private readonly validator = inject(SudokuValidator);
@@ -370,10 +392,26 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     this.conflicts.set(byCell);
   }
 
-  /** Turns the active `hint` step into overlay shapes (rings, unit shades,
-   *  elimination lines/dots, placement digits). Recomputed on every `hint`/
-   *  `cells` change — cheap, and the hint is transient by design. */
+  /** Turns the active step(s) into overlay shapes (rings, unit shades,
+   *  elimination lines/dots, placement digits). Recomputed on every
+   *  `hint`/`hintChain`/`hintSelected`/`cells` change — cheap, and the hint is
+   *  transient by design. A whole chain (`hintChain`) renders at once: every
+   *  step's shapes together, the selected step (`hintSelected`, clamped into
+   *  the chain) at full strength and the rest faded back. A single `hint`
+   *  renders as one selected overlay — the step card and the one-step
+   *  degraded card keep that path. */
   private rebuildHint(): void {
+    const chain = this.hintChain;
+    if (chain && chain.length > 0) {
+      const selected = Math.max(0, Math.min(chain.length - 1, this.hintSelected ?? 0));
+      this.overlay.set(
+        chain.map((step, index) => ({
+          ...this.buildStepOverlay(step),
+          selected: index === selected,
+        })),
+      );
+      return;
+    }
     // A falsy step covers both `undefined` (the default) and the `null` a
     // template's `activeOption?.step` binding produces when no hint is active.
     const step = this.hint;
@@ -381,7 +419,16 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       this.overlay.set(null);
       return;
     }
+    this.overlay.set([{ ...this.buildStepOverlay(step), selected: true }]);
+  }
 
+  /** Builds one step's overlay shapes — the geometry every rendering path
+   *  (single `hint`, whole chain) shares. The naked single's candidate
+   *  picture takes its cell over completely; a locked-candidates step's digit
+   *  spotlight consults the *current* board's placed values (the chain's
+   *  steps carry intermediate states, but the spotlight is drawn on the page
+   *  the player is looking at). */
+  private buildStepOverlay(step: TechniqueStep): HintOverlay {
     const context = step.context ?? {};
     // The naked single's candidate picture takes its cell over completely:
     // the grid *is* the focus, so the cell gets neither the placement
@@ -555,7 +602,7 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       ...(step.eliminations ?? []).map((elimination) => elimination.index),
     ]);
 
-    this.overlay.set({
+    return {
       rings,
       units: (context.units ?? []).map((unit) => ({
         ...this.unitRect(unit),
@@ -568,7 +615,7 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       placements,
       digitMarks,
       candidates,
-    });
+    };
   }
 
   /** The bounding rect of a unit's cells, inset so the shade sits inside the

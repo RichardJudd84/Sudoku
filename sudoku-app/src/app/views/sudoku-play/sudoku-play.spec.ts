@@ -285,11 +285,12 @@ describe('SudokuPlayComponent', () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
-      // the chain card: a "Next digit" head and the numbered path — no
-      // technique name, no conclusion paragraph, no chevron, no alternatives
+      // the chain card: a "Next digit" head, the numbered path, and the
+      // chevron to the selected line's description (collapsed) — no technique
+      // name, no conclusion paragraph, no alternatives strip
       expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Next digit');
       expect(fixture.nativeElement.querySelector('.hint__conclusion')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__toggle')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__toggle')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
 
       const lines = chainLines();
@@ -315,23 +316,36 @@ describe('SudokuPlayComponent', () => {
         'Remove candidate 1 from r9c9',
       );
 
-      // the board visualizes the payoff: the placement ring and digit, and
-      // no locked-candidates spotlight (that is the elimination steps')
+      // the board draws the WHOLE chain at once: both steps' shapes together,
+      // the selected step (the payoff) at full strength and the other faded
+      // back — here the Naked Pair's rings + dot dimmed behind the Hidden
+      // Single's placement. No locked-candidates spotlight (that is the
+      // elimination steps' picture).
+      const steps = fixture.nativeElement.querySelectorAll('.hint__step');
+      expect(steps).toHaveLength(2);
+      expect(steps[0].classList.contains('dimmed')).toBe(true);
+      expect(steps[1].classList.contains('dimmed')).toBe(false);
+      expect(steps[0].querySelectorAll('.hint__ring')).toHaveLength(2);
+      expect(steps[0].querySelector('.hint__dot')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__digit')?.textContent).toBe('2');
       expect(fixture.nativeElement.querySelector('.hint__mark')).toBeNull();
     });
 
-    it('tapping a chain line swaps the board visualization to that step', async () => {
+    it('tapping a chain line selects it — the board swaps which step is at full strength', async () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
-      // the card opens on the payoff — the Hidden Single's placement ring
+      // the card opens on the payoff — the board draws the whole chain with
+      // the Hidden Single (the last step) at full strength
       expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
+      let steps = fixture.nativeElement.querySelectorAll('.hint__step');
+      expect(steps[0].classList.contains('dimmed')).toBe(true);
+      expect(steps[1].classList.contains('dimmed')).toBe(false);
 
-      // the first line: the Naked Pair — an elimination-only technique, drawn
-      // as the pattern rings + the eliminated cell's dot + the reasoned row's
-      // shade, not a placement
+      // the first line: the Naked Pair — tapping selects it (the elimination
+      // technique's picture comes to full strength; the placement fades back
+      // but stays on the board — the whole chain never disappears)
       (chainLines()[0] as HTMLButtonElement).click();
       fixture.detectChanges();
 
@@ -341,26 +355,51 @@ describe('SudokuPlayComponent', () => {
       // the payoff marker stays — it is a fact about the chain, not the selection
       expect(lines[1].classList.contains('payoff')).toBe(true);
 
-      // the Naked Pair's picture: rings on the pair's two cells, a dot on the
-      // eliminated cell, the reasoned row shaded — and the placement is gone
-      expect(fixture.nativeElement.querySelectorAll('.hint__ring')).toHaveLength(2);
-      expect(fixture.nativeElement.querySelector('.hint__dot')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__unit')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__place')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__digit')).toBeNull();
+      steps = fixture.nativeElement.querySelectorAll('.hint__step');
+      // the Naked Pair's picture is now at full strength: rings on the pair's
+      // two cells, a dot on the eliminated cell, the reasoned row shaded
+      expect(steps[0].classList.contains('dimmed')).toBe(false);
+      expect(steps[0].querySelectorAll('.hint__ring')).toHaveLength(2);
+      expect(steps[0].querySelector('.hint__dot')).not.toBeNull();
+      expect(steps[0].querySelector('.hint__unit')).not.toBeNull();
+      // the Hidden Single's placement faded back but is still drawn
+      expect(steps[1].classList.contains('dimmed')).toBe(true);
+      expect(steps[1].querySelector('.hint__place')).not.toBeNull();
     });
 
-    it('the chain card has no expandable body — tapping the head does nothing', async () => {
+    it('the chain card\'s chevron expands the selected line\'s description', async () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
-      // the chain IS the content: there is no body to expand, and the head
-      // carries no chevron to trigger one
-      (fixture.nativeElement.querySelector('.hint__head') as HTMLElement).click();
+      // collapsed to start: the numbered list IS the card's content — the
+      // description only exists once the chevron opens the body
+      expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
+
+      // the chevron reveals the SELECTED line's description — the payoff, the
+      // Hidden Single, by default
+      expandHint();
+      expect(fixture.nativeElement.querySelector('.hint__body')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
+        'A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell\'s other candidates can be removed.',
+      );
+      // no alternatives strip — the chain's own lines are the alternatives
+      expect(fixture.nativeElement.querySelector('.hint__alternative')).toBeNull();
+      // the list stays on screen while the body floats over the board
+      expect(chainLines()).toHaveLength(2);
+
+      // tapping another line selects it WITHOUT closing the body — and the
+      // body swaps to that line's description
+      (chainLines()[0] as HTMLButtonElement).click();
       fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.hint__body')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
+        'Two cells in the same unit share exactly the same two candidates. Those two digits must occupy those two cells, so both candidates can be removed from every other cell in the unit.',
+      );
+
+      // the chevron collapses again
+      expandHint();
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__body')).toBeNull();
-      expect(chainLines()).toHaveLength(2);
     });
 
     it('with notes off, shows the whole chain and explains it leads to no digit', async () => {
@@ -391,9 +430,13 @@ describe('SudokuPlayComponent', () => {
       }
 
       // the card opens on the first line — the story reads top-down — and the
-      // board visualizes that step
+      // board draws the whole (one-step) trace, the selected step at full
+      // strength
       expect((lines[0] as HTMLElement).classList.contains('selected')).toBe(true);
       expect(fixture.nativeElement.querySelector('.hint__overlay')).not.toBeNull();
+      const steps = fixture.nativeElement.querySelectorAll('.hint__step');
+      expect(steps).toHaveLength(1);
+      expect(steps[0].classList.contains('dimmed')).toBe(false);
     });
 
     it('with notes on, the hint is the next single step — not the chain', async () => {

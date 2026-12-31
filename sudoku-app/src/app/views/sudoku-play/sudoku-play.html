@@ -22,25 +22,38 @@
      description and the other firing techniques as a horizontally scrolling
      chip strip — which drops over the board as a floating panel (absolute,
      anchored to the card) instead of pushing the board down, so the head never
-     moves and the grid stays put beneath. Closes via ✕, Escape, the hint
+     moves and the grid stays put beneath. The chain card (notes off) expands
+     the same way through its chevron — the selected line's technique
+     description, no alternatives strip. Closes via ✕, Escape, the hint
      button again, any touch of the board (editing or not), or a reset. -->
 @if (hint) {
   <div class="hint__card" role="status">
     @if (hint.chain) {
       <!-- The chain card (notes off — the page is closed): the driver's chain
            of deductions, numbered, each line a technique plus its plain-language
-           conclusion. Tapping a line draws that step's visualization on the
-           board (the board's `hint` input follows `activeOption`). When the
-           chain ends at a placement, the last line is the payoff — highlighted
-           in the placement green under the "Next digit" head; when the chain
-           leads to no digit (the technique set ran out), the head becomes
-           "Deduction chain", an explanatory message sits under it, and no
-           line wears the payoff. The chain IS the content: no chevron, no
-           expandable body, no alternatives strip — and it scrolls inside its
-           ~4-line cap, so a long chain never squeezes the board. -->
+           conclusion. Tapping a line selects it — the board draws the WHOLE
+           chain at once, the selected step at full strength and every other
+           faded back — and the chevron reveals that line's technique
+           description (the same reading material the step card's body carries;
+           no alternatives strip — the chain's own lines are the alternatives).
+           When the chain ends at a placement, the last line is the payoff —
+           highlighted in the placement green under the "Next digit" head; when
+           the chain leads to no digit (the technique set ran out), the head
+           becomes "Deduction chain", an explanatory message sits under it, and
+           no line wears the payoff. The list scrolls inside its ~4-line cap, so
+           a long chain never squeezes the board. -->
       <div class="hint__head">
         <span class="hint__name">{{ chainHead }}</span>
         <span class="hint__actions">
+          <button
+            type="button"
+            class="hint__toggle"
+            [attr.aria-expanded]="hintExpanded"
+            [attr.aria-label]="hintExpanded ? 'collapse the hint' : 'expand the hint'"
+            (click)="toggleHintBody()"
+          >
+            <fa-icon [icon]="hintExpanded ? faChevronUp : faChevronDown"></fa-icon>
+          </button>
           <button
             type="button"
             class="hint__close"
@@ -73,6 +86,11 @@
           </li>
         }
       </ol>
+      @if (hintExpanded && activeOption) {
+        <div class="hint__body">
+          <p class="hint__description">{{ activeOption.technique.description }}</p>
+        </div>
+      }
     } @else {
       <div class="hint__head" [class.expandable]="activeOption !== null" (click)="toggleHintBody()">
         @if (activeOption) {
@@ -150,9 +168,16 @@
   </div>
 }
 <div class="board__container">
+  <!-- The board's visualization follows the card: in chain mode the WHOLE
+       chain renders at once (`hintChain` + `hintSelected` — the selected line
+       at full strength, the rest dimmed); the step card and the one-step
+       degraded card keep the single-step `hint` binding (`hintChain` is empty
+       there, so the board falls through to it). -->
   <app-sudoku-board
     [cells]="puzzle"
     [hint]="activeOption?.step"
+    [hintChain]="chainSteps"
+    [hintSelected]="selectedChainIndex"
     (edited)="onBoardEdited()"
     (clicked)="dismissHint()"
   />

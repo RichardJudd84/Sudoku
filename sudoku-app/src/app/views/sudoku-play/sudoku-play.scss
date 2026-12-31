@@ -194,11 +194,13 @@
    conclusion), the selected line wearing the hint colour. When the chain ends
    at a placement, the payoff (the last line) wears the placement green; when
    it leads to no digit, an explanatory message sits under the head and no
-   line wears the payoff. The chain IS the content: no chevron, no expandable
-   body, no alternatives strip. Capped at ~4 lines and scrolled inside — big
-   enough to read the trail a few steps at a time (the numbered markers say
-   where the player is), never big enough to squeeze the board away: 320px
-   covers four lines on any viewport, 40vh keeps short screens from overflowing. */
+   line wears the payoff. The head's chevron expands the selected line's
+   technique description (the floating .hint__body panel — no alternatives
+   strip: the chain's own lines are the alternatives). Capped at ~4 lines and
+   scrolled inside — big enough to read the trail a few steps at a time (the
+   numbered markers say where the player is), never big enough to squeeze the
+   board away: 320px covers four lines on any viewport, 40vh keeps short
+   screens from overflowing. */
 .hint__chain {
   list-style: none;
   margin: 8px 0 0;

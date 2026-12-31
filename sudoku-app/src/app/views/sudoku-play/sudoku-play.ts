@@ -14,6 +14,7 @@ import { Router } from '@angular/router';
 import { SaveOnNav } from '../../core/guards/save-on-nav-guard';
 import { assessHints, HintAssessment, HintOption } from '../../core/services/sudoku-hints';
 import { AppSettings } from '../../core/services/app-settings';
+import { TechniqueStep } from '../../sudoku/domain/solver/board';
 
 @Component({
   selector: 'app-sudoku-play',
@@ -47,14 +48,17 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  `hint.options` (registry order, the technique the driver would apply next)
    *  unless the player picked another from the alternatives strip; in chain
    *  mode, the selected line of `hint.chain` (the payoff — the placement the
-   *  chain leads to — unless the player tapped another). */
+   *  chain leads to — unless the player tapped another). The board draws the
+   *  whole chain at once (`hintChain`), this line at full strength and the
+   *  others dimmed (`hintSelected`). */
   activeOption: HintOption | null = null;
   /** Whether the card is expanded — showing the technique's description and
-   *  the alternatives strip. Starts collapsed: the head (name, tier chip) and
-   *  the step's conclusion are all the player needs to act on, and the board's
-   *  visualization stays visible beneath the compact card. A fresh assessment
-   *  always starts collapsed. Chain mode has no expandable body — the list IS
-   *  the content (see `toggleHintBody`). */
+   *  (step mode) the alternatives strip. Starts collapsed: the head (name,
+   *  tier chip) and the step's conclusion are all the player needs to act on,
+   *  and the board's visualization stays visible beneath the compact card. A
+   *  fresh assessment always starts collapsed. The chain card expands the same
+   *  way — its chevron reveals the selected line's technique description (no
+   *  alternatives strip: the chain's own lines are the alternatives). */
   hintExpanded = false;
   faChevronUp = faChevronUp;
   faChevronDown = faChevronDown;
@@ -146,18 +150,21 @@ export class SudokuPlayComponent implements SaveOnNav {
   /** The player picked another technique: in step mode, one from the
    *  alternatives strip; in chain mode, another line of the chain. The body
    *  stays as it is — picking another technique while browsing keeps the strip
-   *  on screen (and the chain's other lines are always on screen anyway). */
+   *  on screen (and the chain's other lines are always on screen anyway); when
+   *  the body is open it swaps to the new technique's description. A chain
+   *  line tap only selects — it never opens the body (the chevron does). */
   protected chooseHint(option: HintOption) {
     this.activeOption = option;
   }
 
   /** Expands or collapses the card's reading material: the technique's
-   *  description and the alternatives strip. The head and the conclusion are
-   *  always visible — this only controls the body. A no-op on the message
-   *  card (solved / conflicting / stuck): there is no technique to expand —
-   *  and on the chain card, whose list IS the content (no body to expand). */
+   *  description and (step mode) the alternatives strip. The head and the
+   *  conclusion are always visible — this only controls the body. A no-op on
+   *  the message card (solved / conflicting / stuck): there is no technique to
+   *  expand. Both card shapes expand through it — the chain card's chevron
+   *  reveals the selected line's description, its list staying on screen. */
   protected toggleHintBody() {
-    if (this.activeOption === null || this.hint?.chain !== undefined) {
+    if (this.activeOption === null) {
       return;
     }
     this.hintExpanded = !this.hintExpanded;
@@ -191,6 +198,24 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  card; the `@if (hint.chain)` guard decides which card renders). */
   protected get chain(): HintOption[] {
     return this.hint?.chain ?? [];
+  }
+
+  /** The chain's technique steps in board order (chain mode only) — what the
+   *  board draws as the whole-chain visualization: every step at once, the
+   *  selected one (`selectedChainIndex`) at full strength and the rest dimmed.
+   *  The card's list renders the `HintOption`s (name, conclusion); the board
+   *  needs the `TechniqueStep`s behind them. */
+  protected get chainSteps(): TechniqueStep[] {
+    return this.chain.map((option) => option.step);
+  }
+
+  /** Which chain line the board draws at full strength — the selected option's
+   *  position in `hint.chain` (the board fades every other step back). -1 when
+   *  no line is selected (the board clamps to the first); the step card never
+   *  reads it (its `hintChain` binding is empty). */
+  protected get selectedChainIndex(): number {
+    const lines = this.hint?.chain;
+    return lines !== undefined && this.activeOption !== null ? lines.indexOf(this.activeOption) : -1;
   }
 
   /** The chain card's head text: the placement payoff's promise ("Next digit")
