@@ -48,9 +48,11 @@ export type HintStatus = 'solved' | 'conflicting' | 'stuck' | 'hint';
  *    is closed, so the hint carries the reasoning the pencil would otherwise
  *    do — the driver-faithful chain of techniques up to the first placement.
  *    A one-step chain that places degrades to the `'step'` card (the next
- *    digit is one technique away — there is no path to show). A chain that
- *    never places is shown in full with a message: the deductions are real,
- *    the position is beyond what the guide's techniques can advance (see
+ *    digit is one technique away — there is no path to show), limited to the
+ *    techniques that end in a placement: notes off, the card's promise is the
+ *    next digit, so an elimination-only option would land no value. A chain
+ *    that never places is shown in full with a message: the deductions are
+ *    real, the position is beyond what the guide's techniques can advance (see
  *    `chainEnd`). */
 export type HintMode = 'step' | 'chain';
 
@@ -95,8 +97,9 @@ export interface HintAssessment {
   /** How many cells conflict (status `conflicting` only). */
   conflictCount?: number;
   /** Every technique that can fire, registry order (status `hint` in `'step'`
-   *  mode, and in `'chain'` mode when the chain is a single step that places —
-   *  the single-step card). */
+   *  mode), or — in `'chain'` mode when the chain is a single step that places
+   *  (the single-step card) — only the techniques whose step ends in a
+   *  placement: notes off, the options are the digits the player can land. */
   options?: HintOption[];
   /** The driver-faithful chain of steps (status `hint`, `'chain'` mode only,
    *  when the chain is not a single step that places): the steps in the order
@@ -160,16 +163,25 @@ export function assessHints(puzzle: SudokuPuzzle, mode: HintMode = 'step'): Hint
     // placement — or up to where the technique set runs out, when it never
     // places. Empty — nothing fires, the technique set is stuck. One step that
     // places — the next technique places immediately: there is no path to
-    // show, and the card degrades to the single-step one (the same options the
-    // driver would pick from). Notes are off on this surface (the page is
-    // closed), so the card is the plain, truth-only one — the marks are never
-    // consulted.
+    // show, and the card degrades to the single-step one (the options limited
+    // to techniques that end in a placement). Notes are off on this surface
+    // (the page is closed), so the card is the plain, truth-only one — the
+    // marks are never consulted.
     const { steps, end } = stepsToNextPlacement(state);
     if (steps.length === 0) {
       return { status: 'stuck', message: STUCK_MESSAGE };
     }
     if (end === 'placement' && steps.length === 1) {
-      return stepCard(nextSteps(state));
+      // The page is closed and the card's promise is the next digit, so the
+      // options are limited to the techniques that end in a placement — an
+      // elimination-only technique firing alongside the single would
+      // otherwise offer a hint that lands no value. The driver's own technique
+      // is always among them (it is the step that placed — that is why the
+      // chain is one step), so the card is never empty.
+      const placing = nextSteps(state).filter(
+        (step) => step.placements !== undefined && step.placements.length > 0,
+      );
+      return stepCard(placing);
     }
     const chainOptions = optionsFor(steps);
     if (chainOptions.length === 0) {

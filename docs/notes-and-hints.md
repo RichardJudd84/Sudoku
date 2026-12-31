@@ -100,6 +100,11 @@ the next digit**, not a single technique:
   scanning stalls, which is precisely the moment a real solver reaches for a
   pencil. The degradation is gated on the chain **ending in a placement**: a
   one-step chain that never places still renders as a chain (the next bullet).
+  The degraded card's options are **limited to techniques that end in a
+  placement** (notes off, the card's promise is the next digit — an
+  elimination-only option would land no value); the driver's own technique is
+  always among them, so the card is never empty. Step mode keeps every firing
+  technique — with notes on, elimination-only hints are what the player wants.
 - **When the chain leads to no digit**: if the technique set runs out before
   anything is placed (`end` is `'stuck'` or `'cap'`), the card shows the whole
   dead-end trace — the head reads **"Deduction chain"** (not "Next digit") with

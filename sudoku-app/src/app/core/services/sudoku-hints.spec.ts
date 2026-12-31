@@ -89,6 +89,25 @@ function noPayoffGrid(): number[][] {
   ];
 }
 
+/** A dense board (48 clues) where the whole registry lights up at once:
+ *  hidden-single and naked-single both fire AND place, while eighteen
+ *  elimination-only techniques (pointing, claiming, pairs, fish, wings, ...)
+ *  fire alongside. The one-step-degradation filter's fixture: with notes off
+ *  the degraded card offers only the placing techniques. */
+function mixedFireGrid(): number[][] {
+  return [
+    [1, 2, 3, 0, 5, 6, 7, 0, 0],
+    [4, 5, 6, 0, 8, 0, 0, 2, 3],
+    [0, 0, 0, 1, 0, 0, 4, 0, 0],
+    [2, 3, 0, 0, 6, 7, 8, 9, 1],
+    [5, 0, 7, 8, 0, 1, 0, 0, 4],
+    [8, 0, 1, 0, 3, 4, 0, 0, 7],
+    [3, 0, 5, 0, 0, 8, 0, 1, 2],
+    [6, 0, 8, 9, 1, 2, 3, 0, 5],
+    [9, 0, 2, 3, 4, 5, 0, 0, 0],
+  ];
+}
+
 describe('assessHints', () => {
   it('reports a solved board as solved — nothing left to hint', () => {
     const assessment = assessHints(toPuzzle(fullGrid()));
@@ -392,6 +411,26 @@ describe('assessHints — chain mode', () => {
     expect(chained.chain).toBeUndefined();
     expect(chained.options).toEqual(stepped.options);
     expect(chained.options![0].strategyId).toBe('hidden-single');
+  });
+
+  it('limits the degraded card to techniques that end in a placement', () => {
+    // the dense fixture fires eighteen elimination-only techniques alongside
+    // the two placing ones — notes off, the card's promise is the next digit,
+    // so an elimination-only option (which lands no value) is not offered
+    const puzzle = toPuzzle(mixedFireGrid());
+    const chained = assessHints(puzzle, 'chain');
+    expect(chained.status).toBe('hint');
+    expect(chained.chain).toBeUndefined();
+    expect(chained.options!.map((o) => o.strategyId)).toEqual(['hidden-single', 'naked-single']);
+    for (const option of chained.options!) {
+      expect(option.step.placements!.length).toBeGreaterThan(0);
+    }
+
+    // step mode is untouched: with notes on, every firing technique stays an
+    // option — elimination-only hints are exactly what the notes surface wants
+    const stepped = assessHints(puzzle, 'step');
+    expect(stepped.options!.length).toBeGreaterThan(chained.options!.length);
+    expect(stepped.options!.map((o) => o.strategyId)).toContain('pointing');
   });
 
   it('reports stuck when no technique fires — the chain cannot start', () => {
