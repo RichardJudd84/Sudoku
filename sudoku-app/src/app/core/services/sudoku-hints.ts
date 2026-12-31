@@ -1,9 +1,14 @@
 import strategiesJson from '../../sudoku/data/strategies.json';
-import { StrategiesData, Strategy } from '../../sudoku/models/strategy';
+import { BoardTier, StrategiesData, Strategy, StrategyTier } from '../../sudoku/models/strategy';
 import { CandidateMark, CellValue, ISudokuCell, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { findConflicts } from '../../sudoku/domain/validation';
 import { createSolveState, TechniqueStep } from '../../sudoku/domain/solver/board';
-import { ChainEnd, nextSteps, stepsToNextPlacement } from '../../sudoku/domain/solver/solve';
+import {
+  ChainEnd,
+  nextSteps,
+  shortestChainToPlacement,
+  stepsToNextPlacement,
+} from '../../sudoku/domain/solver/solve';
 
 /**
  * The hint engine behind the solve view's hint button: a pure gate over the
@@ -23,8 +28,10 @@ import { ChainEnd, nextSteps, stepsToNextPlacement } from '../../sudoku/domain/s
  * - **Hint** — depending on the mode (see `HintMode`), either one entry per
  *   technique that can fire, in registry order (easiest first): the first is
  *   the technique the driver would apply next, the rest are the player's
- *   alternatives — or the driver-faithful chain of techniques to the next
- *   placement, the path the pencil would otherwise carry.
+ *   alternatives — or the chain of techniques to the next placement: the
+ *   **shortest** chain the puzzle's tier allows when a tier is given (the
+ *   notes-off hint never teaches above the puzzle's band), falling back to the
+ *   driver-faithful chain when the search comes up empty.
  *
  * Pure functions only (no injectable) — like `rateTier`, hints are derived
  * state, computed from the board when the button is pressed and never cached.
@@ -46,14 +53,18 @@ export type HintStatus = 'solved' | 'conflicting' | 'stuck' | 'hint';
  *    that can fire, registry order, the first the driver would apply next.
  *  - `'chain'` — the path to the next digit (the notes-off surface): the page
  *    is closed, so the hint carries the reasoning the pencil would otherwise
- *    do — the driver-faithful chain of techniques up to the first placement.
- *    A one-step chain that places degrades to the `'step'` card (the next
- *    digit is one technique away — there is no path to show), limited to the
- *    techniques that end in a placement: notes off, the card's promise is the
- *    next digit, so an elimination-only option would land no value. A chain
- *    that never places is shown in full with a message: the deductions are
- *    real, the position is beyond what the guide's techniques can advance (see
- *    `chainEnd`). */
+ *    do — the chain of techniques up to the first placement. With a tier
+ *    (the saved puzzle's rating), the chain is the **shortest** path the tier
+ *    allows (`shortestChainToPlacement`): a hint never teaches a technique
+ *    above the puzzle's band, even when a shorter Expert route exists. Without
+ *    a tier — or when the search finds nothing within its bounds — the chain
+ *    is the driver-faithful one (`stepsToNextPlacement`). A one-step chain that
+ *    places degrades to the `'step'` card (the next digit is one technique away
+ *    — there is no path to show), limited to the techniques that end in a
+ *    placement: notes off, the card's promise is the next digit, so an
+ *    elimination-only option would land no value. A chain that never places is
+ *    shown in full with a message: the deductions are real, the position is
+ *    beyond what the guide's techniques can advance (see `chainEnd`). */
 export type HintMode = 'step' | 'chain';
 
 /** One technique that can fire on the board: its guide content and the step
@@ -99,11 +110,13 @@ export interface HintAssessment {
   /** Every technique that can fire, registry order (status `hint` in `'step'`
    *  mode), or — in `'chain'` mode when the chain is a single step that places
    *  (the single-step card) — only the techniques whose step ends in a
-   *  placement: notes off, the options are the digits the player can land. */
+   *  placement: notes off, the options are the digits the player can land
+   *  (capped to the tier's techniques when a tier is given). */
   options?: HintOption[];
-  /** The driver-faithful chain of steps (status `hint`, `'chain'` mode only,
-   *  when the chain is not a single step that places): the steps in the order
-   *  the driver applies them. Mutually exclusive with `options`. */
+  /** The chain of steps (status `hint`, `'chain'` mode only, when the chain is
+   *  not a single step that places): the shortest chain the tier allows when a
+   *  tier is given, the driver-faithful chain otherwise — in the order they
+   *  apply. Mutually exclusive with `options`. */
   chain?: HintOption[];
   /** Why the chain stopped (`chain` mode only): `'placement'` — it ended at
    *  its first placement, the payoff (the last line); `'stuck'` — the
@@ -123,8 +136,19 @@ export interface HintAssessment {
  * player's own deductions and surfaces discrepancies with their notes (see
  * `notesForStep`). `'chain'` mode (notes off — the page is closed) ignores the
  * marks entirely.
+ *
+ * `tier` — the saved puzzle's rating — caps the chain mode's search: the chain
+ * is the shortest path the tier's techniques allow, so a hint never teaches
+ * above the puzzle's band. `'Beyond Expert'` and a missing tier (a legacy save)
+ * leave the chain driver-faithful, uncapped. Step mode ignores the tier: its
+ * options are the player's explicit choice of alternatives, every firing
+ * technique included.
  */
-export function assessHints(puzzle: SudokuPuzzle, mode: HintMode = 'step'): HintAssessment {
+export function assessHints(
+  puzzle: SudokuPuzzle,
+  mode: HintMode = 'step',
+  tier?: BoardTier,
+): HintAssessment {
   if (puzzle.length === 0) {
     return { status: 'stuck', message: STUCK_MESSAGE };
   }
@@ -159,15 +183,22 @@ export function assessHints(puzzle: SudokuPuzzle, mode: HintMode = 'step'): Hint
   const state = createSolveState(puzzle);
 
   if (mode === 'chain') {
-    // The path to the next digit: the driver's own prefix up to the first
-    // placement — or up to where the technique set runs out, when it never
-    // places. Empty — nothing fires, the technique set is stuck. One step that
-    // places — the next technique places immediately: there is no path to
-    // show, and the card degrades to the single-step one (the options limited
-    // to techniques that end in a placement). Notes are off on this surface
-    // (the page is closed), so the card is the plain, truth-only one — the
-    // marks are never consulted.
-    const { steps, end } = stepsToNextPlacement(state);
+    // The path to the next digit. With a tier, the engine searches for the
+    // SHORTEST chain the tier's techniques allow — the hint never teaches above
+    // the puzzle's band, even when a shorter route runs through an Expert
+    // technique. Without a tier (a legacy save) — or beyond the ladder — or
+    // when the bounded search finds nothing, the chain is the driver's own
+    // prefix up to the first placement (or up to where the technique set runs
+    // out, when it never places). Empty — nothing fires, the technique set is
+    // stuck. One step that places — the next technique places immediately:
+    // there is no path to show, and the card degrades to the single-step one
+    // (the options limited to techniques that end in a placement, capped to
+    // the tier's). Notes are off on this surface (the page is closed), so the
+    // card is the plain, truth-only one — the marks are never consulted.
+    const allowed = tier === undefined || tier === 'Beyond Expert' ? undefined : allowedForTier(tier);
+    const found =
+      allowed === undefined ? null : shortestChainToPlacement(state, { allowed });
+    const { steps, end } = found ?? stepsToNextPlacement(state);
     if (steps.length === 0) {
       return { status: 'stuck', message: STUCK_MESSAGE };
     }
@@ -175,13 +206,16 @@ export function assessHints(puzzle: SudokuPuzzle, mode: HintMode = 'step'): Hint
       // The page is closed and the card's promise is the next digit, so the
       // options are limited to the techniques that end in a placement — an
       // elimination-only technique firing alongside the single would
-      // otherwise offer a hint that lands no value. The driver's own technique
+      // otherwise offer a hint that lands no value. The technique that placed
       // is always among them (it is the step that placed — that is why the
-      // chain is one step), so the card is never empty.
-      const placing = nextSteps(state).filter(
-        (step) => step.placements !== undefined && step.placements.length > 0,
-      );
-      return stepCard(placing);
+      // chain is one step), so the card is never empty. The tier cap trims the
+      // options to the band's techniques; only in the degenerate case where
+      // the cap empties the list (the driver's placing technique sits above
+      // the saved tier — a board the player has steered off the solution) does
+      // the uncapped list stand in.
+      const placing = nextSteps(state).filter(places);
+      const capped = allowed === undefined ? placing : placing.filter((s) => allowed.has(s.strategyId));
+      return stepCard(capped.length > 0 ? capped : placing);
     }
     const chainOptions = optionsFor(steps);
     if (chainOptions.length === 0) {
@@ -201,6 +235,33 @@ export function assessHints(puzzle: SudokuPuzzle, mode: HintMode = 'step'): Hint
   // discrepancies. The deductions themselves are unchanged: the solver still
   // reasons only from placed digits.
   return stepCard(nextSteps(state), puzzle);
+}
+
+/** The guide's tier order, easiest first — the cap's rank scale. Tiers are
+ *  bands over the technique ratings (pinned by `strategy-guide.spec.ts`), so
+ *  "tier ≤ T" and "rating ≤ the top of T's band" select the same techniques. */
+const TIER_ORDER: Record<StrategyTier, number> = {
+  Novice: 0,
+  Beginner: 1,
+  Intermediate: 2,
+  Advanced: 3,
+  Expert: 4,
+};
+
+/** The strategy ids a tier's cap allows: every technique in the tier or below
+ *  it — the techniques the puzzle's rating promises are enough. */
+function allowedForTier(tier: StrategyTier): ReadonlySet<string> {
+  const rank = TIER_ORDER[tier];
+  const allowed = new Set<string>();
+  for (const technique of data.techniques) {
+    if (TIER_ORDER[technique.difficulty.tier] <= rank) allowed.add(technique.id);
+  }
+  return allowed;
+}
+
+/** True when a step lands a digit — the chain mode's payoff filter. */
+function places(step: TechniqueStep): boolean {
+  return step.placements !== undefined && step.placements.length > 0;
 }
 
 /** The single-step card: every technique that can fire, registry order — the

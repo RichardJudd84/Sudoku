@@ -52,9 +52,10 @@ function nearlySolvedGrid(hole: number): number[][] {
 /** A synthetic multi-step board (the cyclic grid with most clues removed —
  *  not uniqueness-verified; the hint engine needs only that the technique set
  *  makes progress). No hidden or naked single fires on the position, so the
- *  chain walks elimination-only techniques before the first placement:
- *  pointing ×2 → claiming ×2 → naked-pair → hidden-single (placing 2 at r7c9,
- *  index 62). */
+ *  driver's chain walks elimination-only techniques before the first
+ *  placement: pointing ×2 → claiming ×2 → naked-pair → hidden-single (placing
+ *  2 at r7c9, index 62). The shortest-chain search finds a two-step path
+ *  through it instead — naked-pair → hidden-single, the same payoff. */
 function multiStepChainGrid(): number[][] {
   return [
     [0, 0, 3, 0, 0, 0, 0, 0, 9],
@@ -463,6 +464,100 @@ describe('assessHints — chain mode', () => {
     // elimination-only techniques first (registry order), not just the chain
     expect(assessment.options!.length).toBeGreaterThanOrEqual(2);
     expect(assessment.options![0].strategyId).toBe('pointing');
+  });
+});
+
+/**
+ * The tier cap: with the puzzle's saved tier, the chain-mode card is the
+ * **shortest** chain the tier's techniques allow — a hint never teaches above
+ * the puzzle's band, even when the driver's greedy trace (or a shorter
+ * above-tier route) would say otherwise. Without a tier (a legacy save) — or
+ * Beyond the ladder — the chain is the driver-faithful one, uncapped.
+ */
+describe('assessHints — chain mode tier cap', () => {
+  /** The guide's tier order, easiest first — the cap's rank scale. */
+  const RANK: Record<string, number> = {
+    Novice: 0,
+    Beginner: 1,
+    Intermediate: 2,
+    Advanced: 3,
+    Expert: 4,
+  };
+
+  it('caps the chain to the shortest path within the tier', () => {
+    // the multi-step board: the driver's trace is six steps, but the search
+    // finds the two-step path within the Intermediate band — a Naked Pair
+    // elimination unlocking the Hidden Single — to the same payoff
+    const assessment = assessHints(toPuzzle(multiStepChainGrid()), 'chain', 'Intermediate');
+    expect(assessment.status).toBe('hint');
+    expect(assessment.chain!.map((o) => o.strategyId)).toEqual(['naked-pair', 'hidden-single']);
+    expect(assessment.chainEnd).toBe('placement');
+    expect(assessment.message).toBeUndefined();
+    expect(assessment.chain![assessment.chain!.length - 1].step.placements).toEqual([
+      { index: 62, digit: 2 },
+    ]);
+    // every line is within the tier's band — the cap's promise
+    for (const option of assessment.chain!) {
+      expect(
+        RANK[option.technique.difficulty.tier],
+        option.strategyId,
+      ).toBeLessThanOrEqual(RANK['Intermediate']);
+    }
+  });
+
+  it('leaves the chain uncapped without a tier or beyond the ladder', () => {
+    // no tier (a legacy save) — the driver-faithful six-step trace; Beyond
+    // Expert rates above every guide band, so it stands in for "uncapped"
+    const untiered = assessHints(toPuzzle(multiStepChainGrid()), 'chain');
+    const beyond = assessHints(toPuzzle(multiStepChainGrid()), 'chain', 'Beyond Expert');
+    expect(untiered.chain!.map((o) => o.strategyId)).toEqual([
+      'pointing',
+      'pointing',
+      'claiming',
+      'claiming',
+      'naked-pair',
+      'hidden-single',
+    ]);
+    expect(beyond.chain).toEqual(untiered.chain);
+  });
+
+  it('falls back to the driver trace when the cap finds no path', () => {
+    // the no-payoff fixture under Intermediate: ALS-XZ — the only technique
+    // that fires — sits above the cap, the bounded search gives up, and the
+    // driver-faithful chain stands in so the card is never lost
+    const capped = assessHints(toPuzzle(noPayoffGrid()), 'chain', 'Intermediate');
+    const untiered = assessHints(toPuzzle(noPayoffGrid()), 'chain');
+    expect(capped.chain!.map((o) => o.strategyId)).toEqual(['als-xz']);
+    expect(capped.chainEnd).toBe('stuck');
+    expect(capped.message).toContain('leads to no digit');
+    expect(capped.chain).toEqual(untiered.chain);
+  });
+
+  it('caps the degraded one-step card to the tier placing techniques', () => {
+    // the dense fixture's placing techniques: hidden-single (Novice) and
+    // naked-single (Beginner) — a Novice tier offers only the first
+    const novice = assessHints(toPuzzle(mixedFireGrid()), 'chain', 'Novice');
+    expect(novice.status).toBe('hint');
+    expect(novice.chain).toBeUndefined();
+    expect(novice.options!.map((o) => o.strategyId)).toEqual(['hidden-single']);
+
+    // without a tier both stand
+    const untiered = assessHints(toPuzzle(mixedFireGrid()), 'chain');
+    expect(untiered.options!.map((o) => o.strategyId)).toEqual([
+      'hidden-single',
+      'naked-single',
+    ]);
+  });
+
+  it('step mode ignores the tier — every firing technique stays an option', () => {
+    // notes on, the card is the player's explicit choice of alternatives:
+    // the cap is a chain-mode concern only
+    const capped = assessHints(toPuzzle(mixedFireGrid()), 'step', 'Novice');
+    const untiered = assessHints(toPuzzle(mixedFireGrid()), 'step');
+    expect(capped.options!.map((o) => o.strategyId)).toEqual(
+      untiered.options!.map((o) => o.strategyId),
+    );
+    expect(capped.options!.length).toBeGreaterThan(2);
   });
 });
 

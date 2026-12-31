@@ -122,15 +122,15 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  current board — completion first, then validity, then the hint for the
    *  player's notes setting: with notes OFF the page is closed, so the card
    *  carries the reasoning the pencil would otherwise do — the chain of
-   *  techniques to the next placement (`'chain'`); with notes ON, the next
-   *  single step (`'step'`, today's card). */
+   *  techniques to the next placement (`'chain'`), the shortest the saved tier
+   *  allows; with notes ON, the next single step (`'step'`, today's card). */
   protected showHint() {
     if (this.hint !== null) {
       this.dismissHint();
       return;
     }
     const mode = this.settings.notesActive ? 'step' : 'chain';
-    this.hint = assessHints(this.puzzle, mode);
+    this.hint = assessHints(this.puzzle, mode, this.tier);
     // the chain card opens on the payoff — the placement the chain leads to —
     // or, when the chain leads to no digit, on its first line (the story reads
     // top-down); the step card opens on the first firing technique (registry

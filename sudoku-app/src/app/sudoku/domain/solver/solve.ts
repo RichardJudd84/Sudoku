@@ -156,6 +156,11 @@ export interface PlacementChain {
  * the graceful message, not a crash.
  *
  * Pure: the input state is not mutated.
+ *
+ * This is the driver's own path, redundancies included — when the hint engine
+ * has a tier to respect it prefers the shorter, cap-respecting path
+ * {@link shortestChainToPlacement} finds, and falls back to this chain when
+ * that search comes up empty.
  */
 export function stepsToNextPlacement(state: SolveState): PlacementChain {
   const steps: TechniqueStep[] = [];
@@ -191,6 +196,107 @@ export function stepsToNextPlacement(state: SolveState): PlacementChain {
   }
 
   return { steps, end: 'placement' }; // only reachable from an already-solved start (no steps)
+}
+
+/** Bounds for the shortest-chain search (see {@link shortestChainToPlacement}). */
+export interface ChainSearchOptions {
+  /** The strategy ids the search may use — the caller's tier cap. Steps of
+   *  techniques outside the set are never branched into, so a capped search
+   *  can only ever return a chain the cap allows. */
+  allowed: ReadonlySet<string>;
+  /** The maximum chain length in steps, the final placement included. Deeper
+   *  chains are not searched; the caller falls back when the search gives up. */
+  maxDepth?: number;
+  /** The maximum number of nodes the search may expand (one `nextSteps` scan
+   *  each) — the work cap that keeps a dense board from blowing the search up.
+   *  Running out returns `null`, never a partial chain. */
+  maxNodes?: number;
+}
+
+/** The search's default depth cap: the driver's own chains are typically a
+ *  handful of steps, and the shortest path is shorter still — six leaves ample
+ *  room while keeping the worst case bounded. */
+const SEARCH_MAX_DEPTH = 6;
+
+/** The search's default work cap. Each expanded node is one `nextSteps` scan
+ *  (up to 26 technique finds); the visited-state dedupe keeps dense boards far
+ *  below this, and a board that reaches it simply falls back to the driver. */
+const SEARCH_MAX_NODES = 300;
+
+/**
+ * The **shortest** chain of technique steps from `state` to the next placement:
+ * a breadth-first search over board states, branching into every technique that
+ * fires (restricted to `options.allowed`, the caller's tier cap), stopping at
+ * the first step that places a digit. Where the driver-faithful
+ * {@link stepsToNextPlacement} replays what the driver *would* do — greedy, and
+ * free of redundancies only by luck — this search asks the question the player
+ * actually would: what is the quickest sequence of real deductions that lands a
+ * value?
+ *
+ * Every step on the returned path is a technique that genuinely fires on the
+ * board it is applied to, applied in order — the path is sound by construction,
+ * a shortcut through the technique set, not a new deduction.
+ *
+ * The search is **bounded** (`maxDepth`, `maxNodes`) and returns `null` when it
+ * cannot find a chain within its limits — depth exhausted, work budget spent,
+ * or no placement reachable at all — so the caller falls back to the
+ * driver-faithful chain rather than losing the hint. It is a hint-side search
+ * only: the rating, the generator, and the uniqueness counter all keep the
+ * driver's trace, which this never touches.
+ *
+ * Among chains of equal length the scan favours the **easiest first step** —
+ * the frontier follows the registry's ascending order — but deeper steps are
+ * not scored against each other; the cap keeps the exotic techniques out where
+ * it matters.
+ *
+ * Pure: the input state is not mutated (every step is applied to a copy, as
+ * `applyStep` always does).
+ */
+export function shortestChainToPlacement(
+  state: SolveState,
+  options: ChainSearchOptions,
+): PlacementChain | null {
+  const maxDepth = options.maxDepth ?? SEARCH_MAX_DEPTH;
+  const maxNodes = options.maxNodes ?? SEARCH_MAX_NODES;
+  if (maxDepth < 1) return null;
+
+  // The visited set dedupes the board states the search reaches — different
+  // step orders converging on the same candidates. Elimination-only steps are
+  // monotone (candidates only leave, never join), so there are no cycles and
+  // the set is a pure optimisation, never a correctness requirement.
+  const visited = new Set<string>([stateKey(state)]);
+  let frontier: Array<{ state: SolveState; path: TechniqueStep[] }> = [
+    { state, path: [] },
+  ];
+  let nodes = 0;
+
+  for (let depth = 1; depth <= maxDepth; depth++) {
+    const next: Array<{ state: SolveState; path: TechniqueStep[] }> = [];
+    for (const node of frontier) {
+      if (++nodes > maxNodes) return null; // work budget spent — the caller falls back
+      for (const step of nextSteps(node.state)) {
+        if (!options.allowed.has(step.strategyId)) continue; // outside the cap
+        if (step.placements !== undefined && step.placements.length > 0) {
+          return { steps: [...node.path, step], end: 'placement' }; // the payoff
+        }
+        const child = applyStep(node.state, step);
+        if (child === null) continue; // illegal — nextSteps already filters, belt and braces
+        const key = stateKey(child);
+        if (visited.has(key)) continue;
+        visited.add(key);
+        next.push({ state: child, path: [...node.path, step] });
+      }
+    }
+    frontier = next;
+    if (frontier.length === 0) return null; // every path exhausted before a placement
+  }
+  return null; // nothing within the depth cap
+}
+
+/** A state's identity for the visited set: the placed grid and the candidate
+ *  masks, both in row-major order. */
+function stateKey(state: SolveState): string {
+  return state.grid.join('') + '|' + state.candidates.join(',');
 }
 
 /** True when two states have identical grids and candidates. */

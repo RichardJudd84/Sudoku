@@ -155,10 +155,12 @@ describe('SudokuPlayComponent', () => {
 
     /** A synthetic multi-step board (the cyclic grid with most clues removed —
      *  not uniqueness-verified; the hint engine needs only that the technique
-     *  set makes progress). No hidden or naked single fires on the position,
-     *  so the notes-off chain walks the elimination-only techniques before the
-     *  first placement: Pointing ×2 → Claiming ×2 → Naked Pair → Hidden
-     *  Single (placing 2 at r7c9). */
+     *  set makes progress). Neither a hidden nor a naked single fires on the
+     *  position, so the notes-off chain walks an elimination-only technique
+     *  before the first placement. The tier-capped search's shortest path is a
+     *  Naked Pair elimination (r9c9 loses 1 and 2) unlocking the Hidden Single
+     *  that places 2 at r7c9 — two steps, where the driver's own greedy trace
+     *  walked six (Pointing ×2 → Claiming ×2 → Naked Pair → Hidden Single). */
     function multiStepChainPuzzle(): SudokuPuzzle {
       const grid = [
         [0, 0, 3, 0, 0, 0, 0, 0, 9],
@@ -291,32 +293,27 @@ describe('SudokuPlayComponent', () => {
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
 
       const lines = chainLines();
-      expect(lines).toHaveLength(6);
+      expect(lines).toHaveLength(2);
       expect(Array.from(lines, (line) => line.querySelector('.hint__chain-number')?.textContent)).toEqual(
-        ['1', '2', '3', '4', '5', '6'],
+        ['1', '2'],
       );
       expect(
         Array.from(lines, (line) => line.querySelector('.hint__chain-technique')?.textContent),
-      ).toEqual([
-        'Pointing',
-        'Pointing',
-        'Claiming',
-        'Claiming',
-        'Naked Pair',
-        'Hidden Single',
-      ]);
+      ).toEqual(['Naked Pair', 'Hidden Single']);
 
       // the payoff — the placement the chain leads to — is the last line,
       // and the card opens on it
-      const payoff = lines[5];
+      const payoff = lines[1];
       expect(payoff.classList.contains('payoff')).toBe(true);
       expect(payoff.classList.contains('selected')).toBe(true);
       expect(payoff.querySelector('.hint__chain-conclusion')?.textContent).toContain(
         'Place 2 at r7c9',
       );
-      for (let i = 0; i < 5; i++) {
-        expect(lines[i].classList.contains('payoff')).toBe(false);
-      }
+      // the first line is the elimination that unlocks it — no payoff
+      expect(lines[0].classList.contains('payoff')).toBe(false);
+      expect(lines[0].querySelector('.hint__chain-conclusion')?.textContent).toContain(
+        'Remove candidate 1 from r9c9',
+      );
 
       // the board visualizes the payoff: the placement ring and digit, and
       // no locked-candidates spotlight (that is the elimination steps')
@@ -329,22 +326,26 @@ describe('SudokuPlayComponent', () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
-      // the first line: Pointing — a locked-candidates technique, drawn as a
-      // digit spotlight (the reasoned digit on every empty cell of the units
-      // it reasons about) instead of the payoff's placement treatment
+      // the card opens on the payoff — the Hidden Single's placement ring
+      expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
+
+      // the first line: the Naked Pair — an elimination-only technique, drawn
+      // as the pattern rings + the eliminated cell's dot + the reasoned row's
+      // shade, not a placement
       (chainLines()[0] as HTMLButtonElement).click();
       fixture.detectChanges();
 
       const lines = chainLines();
       expect(lines[0].classList.contains('selected')).toBe(true);
-      expect(lines[5].classList.contains('selected')).toBe(false);
+      expect(lines[1].classList.contains('selected')).toBe(false);
       // the payoff marker stays — it is a fact about the chain, not the selection
-      expect(lines[5].classList.contains('payoff')).toBe(true);
+      expect(lines[1].classList.contains('payoff')).toBe(true);
 
-      // the spotlight: pointers (green), crossed eliminations (red), and the
-      // struck dead cells — and the placement ring is gone
-      expect(fixture.nativeElement.querySelector('.hint__mark.pointer')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__mark.crossed')).not.toBeNull();
+      // the Naked Pair's picture: rings on the pair's two cells, a dot on the
+      // eliminated cell, the reasoned row shaded — and the placement is gone
+      expect(fixture.nativeElement.querySelectorAll('.hint__ring')).toHaveLength(2);
+      expect(fixture.nativeElement.querySelector('.hint__dot')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__unit')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__place')).toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__digit')).toBeNull();
     });
@@ -359,7 +360,7 @@ describe('SudokuPlayComponent', () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__body')).toBeNull();
-      expect(chainLines()).toHaveLength(6);
+      expect(chainLines()).toHaveLength(2);
     });
 
     it('with notes off, shows the whole chain and explains it leads to no digit', async () => {

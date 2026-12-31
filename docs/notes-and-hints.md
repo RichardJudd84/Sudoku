@@ -88,13 +88,24 @@ notes-on world only, and the tri-state makes it paper-like:
 ## Decision 4 — hints with notes off: the chain
 
 When notes are off and the player asks for a hint, the card shows **the path to
-the next digit**, not a single technique:
+the next digit the puzzle's tier allows** — the shortest one, not a single
+technique:
 
-- **The chain** is a driver-faithful prefix: from the current position,
+- **The chain** is the **shortest path to the next digit the saved tier
+  allows** — a hint never teaches above the player's band, even when a shorter
+  route runs through an Expert technique. With a tier, `shortestChainToPlacement()`
+  (solver's `solve.ts`) runs a breadth-first search over firing-technique
+  combinations, branching only into techniques in the tier's band
+  (`allowedForTier`, the `strategies.json` ratings), and stops at the first
+  step that contains a **placement**; registry order gives the easiest-first
+  tiebreak among equal-length chains. No tier (a legacy save) — or
+  **'Beyond Expert'**, above every band — leaves the chain driver-faithful:
   repeatedly apply the first firing technique (the registry's easiest, exactly
-  what `solve()` does) and collect the steps, stopping at the first step that
-  contains a **placement**. It reuses `applyStep` and the driver's own
-  legality/no-op checks — roughly the driver loop with a stopping condition.
+  what `solve()` does) and stop at the first step with a placement. When the
+  bounded search (depth cap 6, node budget 300, visited-state dedupe) finds
+  nothing within the band, the driver-faithful trace stands in rather than
+  losing the hint. The search is hint-only — `solve()`, `rateTier`, the
+  generator, and the solution counter keep the driver's trace untouched.
 - **It degrades gracefully**: if a hidden or naked single fires right now, the
   chain is one step long — today's card. Chains only get interesting when
   scanning stalls, which is precisely the moment a real solver reaches for a
@@ -102,9 +113,13 @@ the next digit**, not a single technique:
   one-step chain that never places still renders as a chain (the next bullet).
   The degraded card's options are **limited to techniques that end in a
   placement** (notes off, the card's promise is the next digit — an
-  elimination-only option would land no value); the driver's own technique is
-  always among them, so the card is never empty. Step mode keeps every firing
-  technique — with notes on, elimination-only hints are what the player wants.
+  elimination-only option would land no value) **and capped to the tier's
+  techniques** — the driver's own technique is always among them (only in the
+  degenerate case where the cap empties the list does the uncapped list stand
+  in, so the card is never empty). Step mode keeps every firing technique —
+  with notes on, elimination-only hints are what the player wants, and the
+  alternatives strip is the player's explicit choice, so the cap is a
+  chain-mode concern only.
 - **When the chain leads to no digit**: if the technique set runs out before
   anything is placed (`end` is `'stuck'` or `'cap'`), the card shows the whole
   dead-end trace — the head reads **"Deduction chain"** (not "Next digit") with
@@ -233,6 +248,12 @@ Each phase shipped independently (all three complete):
   chain card in the play view, and removing the hidden auto-tracking from the
   notes-off path (Decision 2 — the board's `autoEliminates` gate is now
   `VALUE mode && notesActive && autoEliminate`).
+- **B+ — The tier cap.** ✅ `shortestChainToPlacement()` — a bounded
+  breadth-first search over firing-technique combinations restricted to the
+  saved tier's band — feeding the chain card (notes off) and the degraded
+  one-step card's options cap, with the driver-faithful trace as the fallback
+  (no tier, Beyond Expert, or search exhaustion). Hint-only: the rating and
+  the generator keep the driver's trace.
 - **C — Notes-aware hints.** ✅ Policy 1 filtering, confirmation, and
   discrepancy surfacing — all engine-side in `sudoku-hints.ts`
   (`notesForStep`, `HintOption.conclusion`, `HintOption.annotations`), rendered

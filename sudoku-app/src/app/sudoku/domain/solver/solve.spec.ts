@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { solve, ratePuzzle, nextSteps, stepsToNextPlacement } from './solve';
+import {
+  solve,
+  ratePuzzle,
+  nextSteps,
+  stepsToNextPlacement,
+  shortestChainToPlacement,
+} from './solve';
 import { createSolveState, applyStep } from './board';
 import { TECHNIQUES } from './techniques/registry';
 import { SudokuPuzzle, ISudokuCell, CellValue, IPossibleValues } from '../../models/sudoku-models';
@@ -124,6 +130,45 @@ function fullGrid(): number[][] {
   }
   return grid;
 }
+
+/** A synthetic multi-step board (the cyclic grid with most clues removed — not
+ *  uniqueness-verified; the chain contract needs only that the technique set
+ *  makes progress). Neither a hidden nor a naked single fires on the position,
+ *  so the driver's chain walks the elimination-only techniques first:
+ *  Pointing ×2 → Claiming ×2 → Naked Pair → Hidden Single (placing 2 at r7c9).
+ *  The shortest-chain search finds a two-step path through it instead. */
+const MULTI_STEP_GRID = [
+  [0, 0, 3, 0, 0, 0, 0, 0, 9],
+  [4, 0, 0, 0, 0, 0, 0, 0, 3],
+  [7, 0, 9, 0, 0, 0, 0, 0, 6],
+  [2, 3, 4, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 4],
+  [0, 0, 0, 0, 0, 4, 0, 0, 7],
+  [0, 4, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 8, 0, 1, 2, 0, 0, 5],
+  [9, 0, 0, 0, 0, 5, 6, 7, 0],
+];
+
+/** A mid-trace position of the curated 'Platinum Blonde' Beyond Expert pattern:
+ *  unique, but the technique set fires exactly one technique — an ALS-XZ
+ *  elimination — and exhausts without landing a digit. The no-payoff fixture:
+ *  the sharpest no-payoff shape that exists (measured — see the
+ *  `stepsToNextPlacement` block). */
+const NO_PAYOFF_GRID = [
+  [0, 0, 0, 0, 0, 0, 0, 1, 2],
+  [0, 0, 0, 0, 0, 0, 0, 0, 3],
+  [0, 0, 2, 3, 0, 0, 4, 0, 0],
+  [0, 0, 1, 8, 0, 0, 0, 0, 5],
+  [0, 6, 0, 0, 7, 0, 8, 0, 0],
+  [0, 0, 0, 0, 0, 9, 0, 0, 0],
+  [0, 0, 8, 5, 0, 0, 0, 0, 0],
+  [9, 0, 0, 0, 4, 0, 5, 0, 0],
+  [4, 7, 5, 0, 0, 6, 0, 0, 0],
+];
+
+/** Every technique id — the uncapped search's allowed set (the registry covers
+ *  exactly the strategies.json ids, so the rating map's keys are the set). */
+const ALL_TECHNIQUES = new Set(Object.keys(RATINGS));
 
 /**
  * Asserts `solution` is a valid completion of `puzzle`: every cell filled,
@@ -338,23 +383,9 @@ describe('stepsToNextPlacement', () => {
   });
 
   it('walks the eliminations before the placement on a multi-step board', () => {
-    // A synthetic board (the cyclic grid with most clues removed — not a
-    // uniqueness-verified puzzle; the chain contract needs only that the
-    // technique set makes progress). No hidden or naked single fires on the
-    // position, so the chain walks the elimination-only techniques first and
-    // stops at the first placement: the driver's own trace prefix, measured.
-    const grid = [
-      [0, 0, 3, 0, 0, 0, 0, 0, 9],
-      [4, 0, 0, 0, 0, 0, 0, 0, 3],
-      [7, 0, 9, 0, 0, 0, 0, 0, 6],
-      [2, 3, 4, 0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0, 0, 0, 0, 4],
-      [0, 0, 0, 0, 0, 4, 0, 0, 7],
-      [0, 4, 0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 8, 0, 1, 2, 0, 0, 5],
-      [9, 0, 0, 0, 0, 5, 6, 7, 0],
-    ];
-    const puzzle = toPuzzle(grid);
+    // the driver's own trace prefix, measured — the shortest-chain search
+    // finds a two-step path through this same board instead (see below)
+    const puzzle = toPuzzle(MULTI_STEP_GRID);
     const { steps: chain, end } = stepsToNextPlacement(createSolveState(puzzle));
 
     expect(end).toBe('placement');
@@ -409,18 +440,7 @@ describe('stepsToNextPlacement', () => {
     // found no unique no-payoff position with a longer chain. The one step is
     // the edge the chain card must handle — a 1-step chain that does NOT end
     // in a placement still renders as a chain.
-    const grid = [
-      [0, 0, 0, 0, 0, 0, 0, 1, 2],
-      [0, 0, 0, 0, 0, 0, 0, 0, 3],
-      [0, 0, 2, 3, 0, 0, 4, 0, 0],
-      [0, 0, 1, 8, 0, 0, 0, 0, 5],
-      [0, 6, 0, 0, 7, 0, 8, 0, 0],
-      [0, 0, 0, 0, 0, 9, 0, 0, 0],
-      [0, 0, 8, 5, 0, 0, 0, 0, 0],
-      [9, 0, 0, 0, 4, 0, 5, 0, 0],
-      [4, 7, 5, 0, 0, 6, 0, 0, 0],
-    ];
-    const { steps: chain, end } = stepsToNextPlacement(createSolveState(toPuzzle(grid)));
+    const { steps: chain, end } = stepsToNextPlacement(createSolveState(toPuzzle(NO_PAYOFF_GRID)));
 
     expect(end).toBe('stuck');
     expect(chain).toHaveLength(1);
@@ -430,7 +450,7 @@ describe('stepsToNextPlacement', () => {
       expect(chain[i].placements ?? [], `step ${i}`).toHaveLength(0);
     }
     // the chain is the driver's whole trace — it stops where the driver stops
-    const result = solve(toPuzzle(grid));
+    const result = solve(toPuzzle(NO_PAYOFF_GRID));
     expect(result.stopped).toBe('stuck');
     expect(chain).toEqual(result.trace.map((e) => e.step));
   });
@@ -440,6 +460,90 @@ describe('stepsToNextPlacement', () => {
     const gridBefore = [...state.grid];
     const candidatesBefore = [...state.candidates];
     stepsToNextPlacement(state);
+    expect(state.grid).toEqual(gridBefore);
+    expect(state.candidates).toEqual(candidatesBefore);
+  });
+});
+
+/**
+ * `shortestChainToPlacement` — the notes-off hint's chain when the engine has a
+ * tier to respect: a breadth-first search over board states for the **shortest**
+ * sequence of firing techniques that lands a digit, branching only into
+ * techniques the caller's `allowed` set permits. Where `stepsToNextPlacement`
+ * replays the driver's greedy trace (redundancies included), this asks the
+ * question the player actually would — what is the quickest real deduction that
+ * places a value? It returns `null` when nothing is reachable within its bounds,
+ * so the caller falls back to the driver-faithful chain.
+ */
+describe('shortestChainToPlacement', () => {
+  it('finds the shortest chain, not the driver greedy trace', () => {
+    // the multi-step board: the driver walks six steps (Pointing ×2 →
+    // Claiming ×2 → Naked Pair → Hidden Single); the search finds the two-step
+    // path — a Naked Pair elimination unlocking the Hidden Single — to the same
+    // payoff (2 at r7c9)
+    const state = createSolveState(toPuzzle(MULTI_STEP_GRID));
+    const found = shortestChainToPlacement(state, { allowed: ALL_TECHNIQUES });
+
+    expect(found).not.toBeNull();
+    expect(found!.end).toBe('placement');
+    expect(found!.steps.map((s) => s.strategyId)).toEqual(['naked-pair', 'hidden-single']);
+    // the payoff is the same digit the driver lands
+    expect(found!.steps[found!.steps.length - 1].placements).toEqual([{ index: 62, digit: 2 }]);
+    // and it is strictly shorter than the driver's own chain
+    const driver = stepsToNextPlacement(state);
+    expect(found!.steps.length).toBeLessThan(driver.steps.length);
+  });
+
+  it('branches only into techniques the allowed set contains', () => {
+    // a proper subset that still contains the shortest path's two techniques:
+    // the result is unchanged, and every step is within the cap
+    const state = createSolveState(toPuzzle(MULTI_STEP_GRID));
+    const allowed = new Set(['naked-pair', 'hidden-single']);
+    const found = shortestChainToPlacement(state, { allowed });
+    expect(found).not.toBeNull();
+    for (const step of found!.steps) {
+      expect(allowed.has(step.strategyId)).toBe(true);
+    }
+  });
+
+  it('returns null when the cap excludes the only path', () => {
+    // hidden-single is the payoff technique, but it does not fire on the raw
+    // board (the Naked Pair elimination has to land first) — with it the only
+    // allowed technique, nothing fires and the search gives up
+    const state = createSolveState(toPuzzle(MULTI_STEP_GRID));
+    expect(
+      shortestChainToPlacement(state, { allowed: new Set(['hidden-single']) }),
+    ).toBeNull();
+  });
+
+  it('returns null when the technique set never places', () => {
+    // the Platinum Blonde no-payoff position: ALS-XZ fires but exhausts
+    // without landing a digit, so no chain to a placement exists
+    const state = createSolveState(toPuzzle(NO_PAYOFF_GRID));
+    expect(shortestChainToPlacement(state, { allowed: ALL_TECHNIQUES })).toBeNull();
+  });
+
+  it('gives up within the depth cap', () => {
+    // the shortest chain is two steps; a depth cap of one cannot reach a
+    // placement, and no single technique places on the raw board
+    const state = createSolveState(toPuzzle(MULTI_STEP_GRID));
+    expect(
+      shortestChainToPlacement(state, { allowed: ALL_TECHNIQUES, maxDepth: 1 }),
+    ).toBeNull();
+  });
+
+  it('gives up within the work budget', () => {
+    const state = createSolveState(toPuzzle(MULTI_STEP_GRID));
+    expect(
+      shortestChainToPlacement(state, { allowed: ALL_TECHNIQUES, maxNodes: 0 }),
+    ).toBeNull();
+  });
+
+  it('does not mutate the input state', () => {
+    const state = createSolveState(toPuzzle(GRIDS['sample-4']));
+    const gridBefore = [...state.grid];
+    const candidatesBefore = [...state.candidates];
+    shortestChainToPlacement(state, { allowed: ALL_TECHNIQUES });
     expect(state.grid).toEqual(gridBefore);
     expect(state.candidates).toEqual(candidatesBefore);
   });
