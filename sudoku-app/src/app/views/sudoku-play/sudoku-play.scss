@@ -200,14 +200,7 @@
   padding: 4px 13px;
   border: 0;
   background-color: var(--tierBg);
-  clip-path: polygon(
-    0 0,
-    calc(100% - 9px) 0,
-    100% 50%,
-    calc(100% - 9px) 100%,
-    0 100%,
-    9px 50%
-  );
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%);
   color: var(--tierFg);
   cursor: pointer;
   font-family: inherit;
@@ -267,6 +260,75 @@
   background-color: rgb(255 255 255 / 0.65);
   font-size: 11px;
   font-weight: 700;
+}
+
+/* The completion message: the board's verdict the moment the last value lands,
+   centered over the board square. Projected into the board's host (see the
+   template — the busy overlay's idiom), so it inherits --boardSide, sits
+   exactly over the grid square, and scales with it. The wrapper is out of the
+   flex flow and pointer-transparent; only the card itself takes pointer
+   events, so the celebration wave sweeps underneath and the player can still
+   tap cells around it (the "so close" note asks them to fix wrong entries).
+   Neutral paper for the honest note; a wash of the placement green for the
+   win, tying the message to the wave it announces. */
+.completion__overlay {
+  position: absolute;
+  left: var(--boardPadding, 8px);
+  top: var(--boardPadding, 8px);
+  width: var(--boardSide);
+  height: var(--boardSide);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.completion__pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  max-width: 86%;
+  padding: 0.4em 0.85em;
+  font-size: calc(var(--boardSide) * 0.07);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  color: black;
+  background-color: rgb(255 255 224 / 0.85);
+  border: max(1px, calc(var(--boardSide) * 0.004)) solid black;
+  border-radius: calc(var(--boardSide) * 0.035);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.35);
+
+  &.solved {
+    background-color: rgb(233 245 233 / 0.85);
+    border-color: var(--hintPlaceColor);
+  }
+}
+
+.completion__message {
+  min-width: 0;
+}
+
+/* The ✕: a round button scaled by the card's own font, so it grows with the
+   board like everything else on the card. */
+.completion__close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7em;
+  height: 1.7em;
+  font-size: 0.55em;
+  background: white;
+  border: 1px solid black;
+  border-radius: 50%;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #eeeeee;
+  }
 }
 
 .board__container {

@@ -87,9 +87,11 @@
                carry — then the rule behind it, in plain language. -->
           <div class="hint__detail">
             <span class="hint__detail-name">{{ activeOption.technique.name }}</span>
-            <span class="difficulty-chip" [attr.data-tier]="activeOption.technique.difficulty.tier">{{
-              activeOption.technique.difficulty.tier
-            }}</span>
+            <span
+              class="difficulty-chip"
+              [attr.data-tier]="activeOption.technique.difficulty.tier"
+              >{{ activeOption.technique.difficulty.tier }}</span
+            >
           </div>
           <p class="hint__detail-conclusion">{{ activeOption.conclusion }}</p>
           <p class="hint__description">{{ activeOption.technique.description }}</p>
@@ -123,9 +125,47 @@
   <app-sudoku-board
     [cells]="puzzle"
     [markWrong]="markWrong"
+    [celebrating]="celebrating"
     [hintChain]="chainSteps"
     [hintSelected]="selectedChainIndex"
     (edited)="onBoardEdited()"
     (clicked)="dismissHint()"
-  />
+  >
+    <!-- The completion message: what the board says the moment the last value
+         lands, centered over the board square — projected into the board's
+         host (the busy overlay's idiom), so it inherits --boardSide, scales
+         with the grid, and the celebration wave sweeps underneath it. The
+         wrapper is pointer-transparent except for the card itself, so the
+         player can still tap cells around it (a wrong-entries note leaves
+         them to fix the board). ✕ dismisses it, and the next placed-value edit
+         re-assesses the board afresh. -->
+    @if (completion) {
+      <div class="completion__overlay">
+        <div
+          class="completion__pill"
+          [class.solved]="completion.status === 'solved'"
+          role="status"
+        >
+          <span class="completion__message">{{ completion.message }}</span>
+          <button
+            type="button"
+            class="completion__close"
+            aria-label="dismiss the completion message"
+            (click)="dismissCompletion()"
+          >
+            &#10005;
+          </button>
+        </div>
+      </div>
+    }
+  </app-sudoku-board>
 </div>
+<!-- The celebration's escalation: fireworks across the whole viewport the
+     moment the board is solved. Mounted with the wave (the same `celebrating`
+     binding), so clearing the last cell disarms both and refilling replays
+     them together; ✕, a reset, or any edit that empties the board takes the
+     sky down mid-show. `prefers-reduced-motion` skips the show — the component
+     checks for itself. -->
+@if (celebrating) {
+  <app-fireworks />
+}

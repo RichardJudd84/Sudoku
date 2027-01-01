@@ -4,11 +4,13 @@ import { Injectable, signal } from '@angular/core';
  * Every user-facing setting the app persists, in one shape.
  *
  * The notes/auto-removal settings that once lived here were removed (notes
- * are always on; candidates are the player's own pencil work); the first
- * setting to return is {@link AppSettingsModel.markWrongEntries}. The load
- * path validates every known key, so a save from an older (or newer) version
- * fills in whatever is missing with its default, and a save carrying keys
- * this version no longer knows is dropped.
+ * are always on; candidates are the player's own pencil work); the settings
+ * that came back are {@link AppSettingsModel.markWrongEntries},
+ * {@link AppSettingsModel.celebrateCompletion}, and
+ * {@link AppSettingsModel.soundEffects}. The load path validates every known
+ * key, so a save from an older (or newer) version fills in whatever is
+ * missing with its default, and a save carrying keys this version no longer
+ * knows is dropped.
  */
 export interface AppSettingsModel {
   /** Marks placed entries that differ from the puzzle's solution in the
@@ -17,6 +19,16 @@ export interface AppSettingsModel {
    *  player asks for the check. An open hint card marks wrong entries
    *  regardless — it validates the board before it teaches. */
   markWrongEntries: boolean;
+  /** Validates the board the moment the last value lands and shows the
+   *  completion pill — the celebration wave and "Solved" message on a valid
+   *  finish, the honest "so close" note otherwise. On by default; off, the
+   *  die-hard way: the view never watches the board for completion and the
+   *  player checks their own solutions. */
+  celebrateCompletion: boolean;
+  /** The celebration's sound — the fanfare that rides with the completion
+   *  message. On by default; off, the celebration is silent (the wave and
+   *  the fireworks still play — this gates the sound alone). */
+  soundEffects: boolean;
 }
 
 /**
@@ -33,6 +45,8 @@ export class AppSettings {
 
   private static readonly DEFAULTS: AppSettingsModel = {
     markWrongEntries: false,
+    celebrateCompletion: true,
+    soundEffects: true,
   };
 
   readonly settings = signal<AppSettingsModel>(AppSettings.load());
@@ -70,15 +84,11 @@ export class AppSettings {
       const into = loaded as Record<string, unknown>;
       for (const key of Object.keys(AppSettings.DEFAULTS)) {
         const value = stored[key];
-        // the first typed setting brings its own type check: a wrong-typed
-        // value falls back to its default, like a missing one
-        if (key === 'markWrongEntries') {
-          if (typeof value === 'boolean') {
-            into[key] = value;
-          }
-          continue;
-        }
-        if (value !== undefined && value !== null) {
+        // every setting the model knows is a boolean toggle, so every stored
+        // value gets the same check (the first typed setting brought it, and
+        // every setting after it follows): a wrong-typed value is not a
+        // setting, it is noise — the default stands, exactly like a missing one
+        if (typeof value === 'boolean') {
           into[key] = value;
         }
       }

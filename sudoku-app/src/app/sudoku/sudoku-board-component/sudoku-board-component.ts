@@ -176,6 +176,11 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  rest dimmed. Clamped into the chain's range; 0 — the first step — by
    *  default. */
   @Input() hintSelected?: number;
+  /** True while the board celebrates a completed puzzle (the solve view's
+   *  automatic completion): every cell pulses once as a diagonal wave sweeps
+   *  from the top-left corner — the last digit placed lands the grid. Driven
+   *  by the solve view's completion assessment; off by default. */
+  @Input() celebrating = false;
 
   /** Re-emits the cells' placed-value edits (tap, key, or check-picker choice —
    *  never pencil-mark toggles, which emit nothing) so a consumer can react to

@@ -37,6 +37,26 @@
           aria-label="Mark wrong entries"
         />
       </label>
+      <label class="settings-menu__row">
+        <span class="settings-menu__label">Celebrate completion</span>
+        <input
+          type="checkbox"
+          class="settings-menu__toggle"
+          [checked]="settings.settings().celebrateCompletion"
+          (change)="onCelebrateCompletionChange($event)"
+          aria-label="Celebrate completion"
+        />
+      </label>
+      <label class="settings-menu__row">
+        <span class="settings-menu__label">Sound effects</span>
+        <input
+          type="checkbox"
+          class="settings-menu__toggle"
+          [checked]="settings.settings().soundEffects"
+          (change)="onSoundEffectsChange($event)"
+          aria-label="Sound effects"
+        />
+      </label>
     </div>
   }
 </div>

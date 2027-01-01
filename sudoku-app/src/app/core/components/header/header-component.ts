@@ -43,6 +43,24 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /** The menu's "celebrate completion" toggle: the same shape as the
+   *  mark-wrong-entries handler — a template event handler, so the write's
+   *  signal update re-renders the checkbox without any manual marking. */
+  protected onCelebrateCompletionChange(event: Event): void {
+    this.settings.update({
+      celebrateCompletion: (event.target as HTMLInputElement).checked,
+    });
+  }
+
+  /** The menu's "sound effects" toggle: the same shape as the others — a
+   *  template event handler, so the write's signal update re-renders the
+   *  checkbox without any manual marking. */
+  protected onSoundEffectsChange(event: Event): void {
+    this.settings.update({
+      soundEffects: (event.target as HTMLInputElement).checked,
+    });
+  }
+
   private outsideClick?: (event: MouseEvent) => void;
   private readonly host: HTMLElement;
 

@@ -87,16 +87,54 @@ describe('App', () => {
       ?.click();
     await settle(fixture);
 
-    // the model's first setting: one row, a label and a checkbox
+    // the model's first setting: a row, a label and a checkbox
     const menu = fixture.nativeElement.querySelector('.settings-menu');
     expect(menu).toBeTruthy();
     expect(menu.textContent).toContain('Mark wrong entries');
-    const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
       '.settings-menu__toggle',
-    ) as HTMLInputElement;
+    )[0] as HTMLInputElement;
     expect(toggle).toBeTruthy();
     // off by default: the solve view stays paper-like until asked
     expect(toggle.checked).toBe(false);
+  });
+
+  it('opens the settings menu with the celebrate-completion toggle, on by default', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    // the model's second setting: its own row, checked by default — a solved
+    // board celebrates unless the player turns it off
+    const menu = fixture.nativeElement.querySelector('.settings-menu');
+    expect(menu.textContent).toContain('Celebrate completion');
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__toggle',
+    )[1] as HTMLInputElement;
+    expect(toggle).toBeTruthy();
+    expect(toggle.checked).toBe(true);
+  });
+
+  it('opens the settings menu with the sound-effects toggle, on by default', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    // the model's third setting: its own row, checked by default — the
+    // celebration's fanfare rides along unless the player turns the sound off
+    const menu = fixture.nativeElement.querySelector('.settings-menu');
+    expect(menu.textContent).toContain('Sound effects');
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__toggle',
+    )[2] as HTMLInputElement;
+    expect(toggle).toBeTruthy();
+    expect(toggle.checked).toBe(true);
   });
 
   it('toggles mark wrong entries from the settings menu', async () => {
@@ -108,9 +146,9 @@ describe('App', () => {
     await settle(fixture);
 
     const settings = TestBed.inject(AppSettings);
-    const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
       '.settings-menu__toggle',
-    ) as HTMLInputElement;
+    )[0] as HTMLInputElement;
 
     // a real checkbox change event: the handler writes the signal and the
     // persisted settings (the zoneless app re-renders the box from the signal)
@@ -119,15 +157,69 @@ describe('App', () => {
     await settle(fixture);
 
     expect(settings.settings().markWrongEntries).toBe(true);
-    expect(
-      JSON.parse(localStorage.getItem('app_settings')!).markWrongEntries,
-    ).toBe(true);
+    expect(JSON.parse(localStorage.getItem('app_settings')!).markWrongEntries).toBe(true);
 
     toggle.checked = false;
     toggle.dispatchEvent(new Event('change'));
     await settle(fixture);
 
     expect(settings.settings().markWrongEntries).toBe(false);
+  });
+
+  it('toggles celebrate completion from the settings menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    const settings = TestBed.inject(AppSettings);
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__toggle',
+    )[1] as HTMLInputElement;
+
+    // on by default — the die-hard opt-out is a real write, not a default
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().celebrateCompletion).toBe(false);
+    expect(JSON.parse(localStorage.getItem('app_settings')!).celebrateCompletion).toBe(false);
+
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().celebrateCompletion).toBe(true);
+  });
+
+  it('toggles sound effects from the settings menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    const settings = TestBed.inject(AppSettings);
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__toggle',
+    )[2] as HTMLInputElement;
+
+    // on by default — the silent opt-out is a real write, not a default
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().soundEffects).toBe(false);
+    expect(JSON.parse(localStorage.getItem('app_settings')!).soundEffects).toBe(false);
+
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().soundEffects).toBe(true);
   });
 
   it('closes the settings menu on a tap outside it', async () => {

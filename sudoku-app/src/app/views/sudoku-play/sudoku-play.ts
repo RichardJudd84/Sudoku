@@ -8,11 +8,13 @@ import { SudokuUtils } from '../../core/services/sudoku-utils';
 import { ResetControlComponent } from '../../sudoku/sudoku-contols-component/controls/reset-control';
 import { NewControlComponent } from '../../sudoku/sudoku-contols-component/controls/new-control';
 import { HintControlComponent } from '../../sudoku/sudoku-contols-component/controls/hint-control';
+import { FireworksComponent } from './fireworks/fireworks';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChevronDown, faChevronUp } from '@fortawesome/free-solid-svg-icons';
 import { Router } from '@angular/router';
 import { SaveOnNav } from '../../core/guards/save-on-nav-guard';
 import { assessHints, HintAssessment, HintOption } from '../../core/services/sudoku-hints';
+import { assessCompletion, CompletionAssessment } from '../../core/services/sudoku-completion';
 import { findUniqueSolution } from '../../sudoku/domain/solver/solutions';
 import { AppSettings } from '../../core/services/app-settings';
 import { TechniqueStep } from '../../sudoku/domain/solver/board';
@@ -25,6 +27,7 @@ import { TechniqueStep } from '../../sudoku/domain/solver/board';
     ResetControlComponent,
     NewControlComponent,
     HintControlComponent,
+    FireworksComponent,
     FontAwesomeModule,
   ],
   templateUrl: './sudoku-play.html',
@@ -58,6 +61,17 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  are the alternatives — the chevron reveals the selected chip's reading
    *  material, no more. */
   hintExpanded = false;
+  /** The board's completion assessment — the solve view's automatic
+   *  celebration. `null` while the board is unfinished (nothing to show); set
+   *  the moment the last value lands: the celebration (`solved` — the board
+   *  plays its wave, the pill reads the win) or the honest note (`invalid` —
+   *  "so close", message only, no wrong-cell highlighting). Recomputed on every
+   *  placed-value edit and cleared by a reset or the pill's ✕, so clearing and
+   *  refilling the last cell replays the wave. The settings menu's
+   *  `celebrateCompletion` toggle (on by default) gates the whole check: off,
+   *  the field never leaves `null` through edits — the die-hard way, checking
+   *  one's own solutions. */
+  completion: CompletionAssessment | null = null;
   faChevronUp = faChevronUp;
   faChevronDown = faChevronDown;
 
@@ -86,6 +100,10 @@ export class SudokuPlayComponent implements SaveOnNav {
     // overlay over the fresh board
     this.puzzle = [...this.puzzle];
     this.dismissHint();
+    // a reset clears the board — the completion verdict goes with it (the
+    // wholesale replacement does not fire the board's `edited`, so nothing
+    // re-assesses for us)
+    this.completion = null;
   }
 
   newGame() {
@@ -176,9 +194,53 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  could fire have changed, so the card closes instead of showing a stale
    *  visualization. Pencil-mark toggles emit nothing here — but the tap that
    *  toggles them has already closed the card through the board's `clicked`
-   *  (any touch of the puzzle dismisses it, editing or not). */
+   *  (any touch of the puzzle dismisses it, editing or not). The same edit is
+   *  the completion check's trigger: the last digit landing is what the
+   *  celebration reacts to. */
   protected onBoardEdited() {
     this.dismissHint();
+    this.checkCompletion();
+  }
+
+  /** Re-assesses the board for completion after every placed-value edit — the
+   *  last digit landing is what triggers the celebration (or the "so close"
+   *  note), and clearing a cell re-opens the verdict so the wave can replay.
+   *  The settings menu's toggle gates the whole check: off — the die-hard
+   *  way — the view never watches the board for completion (a verdict from
+   *  before the toggle went off goes with it), and the player checks their
+   *  own solutions. The wrong-entry verdict compares against the stamped
+   *  solution, so it is derived lazily for saves that predate the field — the
+   *  same reference the wrong-entry marking uses — but only once the board is
+   *  full: an unfinished board has no completion verdict to render, and the
+   *  derivation is a search worth running only when it could change the
+   *  answer. */
+  private checkCompletion() {
+    if (!this.settings.settings().celebrateCompletion) {
+      this.completion = null;
+      return;
+    }
+    if (this.puzzle.every((row) => row.every((cell) => cell.value))) {
+      this.ensureSolutions();
+    }
+    this.completion = assessCompletion(this.puzzle);
+  }
+
+  /** Closes the completion pill (its ✕). The board's verdict is derived state —
+   *  the next placed-value edit re-assesses it — so dismissing only clears what
+   *  is on screen: the wave (if any) has already played, and the solved board
+   *  stays solved. */
+  protected dismissCompletion() {
+    this.completion = null;
+  }
+
+  /** Whether the board plays its celebration wave — the completion assessment
+   *  says `solved`. A template binding: the wave runs once per activation, and
+   *  clearing the last cell (verdict back to `null`) re-arms it for a replay.
+   *  The fireworks ride the same binding — one mount per activation, and the
+   *  sky comes down with the verdict (a ✕, a reset, or any edit that empties
+   *  the board). */
+  protected get celebrating(): boolean {
+    return this.completion?.status === 'solved';
   }
 
   /** Whether the board marks wrong entries: the settings menu's toggle, or an
@@ -238,7 +300,9 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  never reads it (its `hintChain` binding is empty). */
   protected get selectedChainIndex(): number {
     const lines = this.hint?.chain;
-    return lines !== undefined && this.activeOption !== null ? lines.indexOf(this.activeOption) : -1;
+    return lines !== undefined && this.activeOption !== null
+      ? lines.indexOf(this.activeOption)
+      : -1;
   }
 
   /** The chain card's head text: the chain's promise — the payoff's conclusion
@@ -259,10 +323,6 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  `'placement'`) highlights nothing: there is no payoff. */
   protected isChainPayoff(index: number): boolean {
     const lines = this.hint?.chain;
-    return (
-      lines !== undefined &&
-      this.hint?.chainEnd === 'placement' &&
-      index === lines.length - 1
-    );
+    return lines !== undefined && this.hint?.chainEnd === 'placement' && index === lines.length - 1;
   }
 }

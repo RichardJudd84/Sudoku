@@ -1,0 +1,17 @@
+/* The host is a fixed, pointer-transparent veil over the whole viewport: the
+   fireworks are a moment, not an interface — nothing underneath can be tapped,
+   and nothing here takes input. z-index 20 — above the page and the board,
+   below every shell-level layer (the update banner 30, the strategy guide 45,
+   the update modal 50). */
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.fireworks__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

@@ -1,6 +1,15 @@
 [
   {
     "date": "2027-01-01",
+    "title": "The board celebrates",
+    "notes": [
+      "The board now notices the moment you place the last digit: a correct finish sends a wave rippling across the grid, fireworks light up the screen, a fanfare rings out, and a card centered on the board says \"Well done!\".",
+      "A full board that isn't quite right gets an honest note instead — \"3 mistakes.\" — so you know exactly how many to fix, without the board marking them for you.",
+      "Prefer to check your own solutions? A new \"Celebrate completion\" toggle in Settings turns the whole feature off, and a \"Sound effects\" toggle mutes the fanfare alone while the wave and fireworks play on — both are on by default."
+    ]
+  },
+  {
+    "date": "2027-01-01",
     "title": "Wrong-move checking",
     "notes": [
       "A new \"Mark wrong entries\" toggle in Settings highlights any digit you place that doesn't match the puzzle's solution — off by default, so the board stays as clean as paper until you ask for the check.",

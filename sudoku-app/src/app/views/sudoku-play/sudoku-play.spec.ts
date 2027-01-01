@@ -99,7 +99,7 @@ describe('SudokuPlayComponent', () => {
     expect(chip()?.textContent).toBe('Intermediate');
   });
 
-  it('clears the player\'s pencil marks through a reset — a fresh page', () => {
+  it("clears the player's pencil marks through a reset — a fresh page", () => {
     // the player wrote a candidate outside every unit of the given (r8c8)
     puzzle[8][8].possibleValues['3'] = true;
 
@@ -133,7 +133,7 @@ describe('SudokuPlayComponent', () => {
       const board = new SudokuBuilder().getNewPuzzle();
       for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
-          board[r][c].value = String((3 * (r % 3) + Math.floor(r / 3) + c) % 9 + 1) as CellValue;
+          board[r][c].value = String(((3 * (r % 3) + Math.floor(r / 3) + c) % 9) + 1) as CellValue;
           board[r][c].readonly = true;
         }
       }
@@ -259,7 +259,9 @@ describe('SudokuPlayComponent', () => {
       // the hole is one technique away: the chain is a single chip — the same
       // card shape as a longer chain, no degradation. The head carries the
       // chain's promise — the payoff's conclusion — in place of a static label
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Place 9 at r5c5');
+      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe(
+        'Place 9 at r5c5',
+      );
       const chips = chainChips();
       expect(chips).toHaveLength(1);
       expect(chips[0].querySelector('.hint__chip-number')?.textContent).toBe('1');
@@ -302,9 +304,10 @@ describe('SudokuPlayComponent', () => {
 
       // every chip wears its technique's difficulty tier as its background
       // colour — the same palette as the difficulty row above the board
-      expect(
-        Array.from(chips, (chip) => (chip as HTMLElement).getAttribute('data-tier')),
-      ).toEqual(['Intermediate', 'Novice']);
+      expect(Array.from(chips, (chip) => (chip as HTMLElement).getAttribute('data-tier'))).toEqual([
+        'Intermediate',
+        'Novice',
+      ]);
 
       // the payoff — the placement the chain leads to — is the last chip,
       // and the card opens on it
@@ -385,11 +388,11 @@ describe('SudokuPlayComponent', () => {
       expect(
         fixture.nativeElement.querySelector('.hint__body .difficulty-chip')?.textContent?.trim(),
       ).toBe('Novice');
-      expect(fixture.nativeElement.querySelector('.hint__detail-conclusion')?.textContent).toContain(
-        'Place 2 at r7c9',
-      );
+      expect(
+        fixture.nativeElement.querySelector('.hint__detail-conclusion')?.textContent,
+      ).toContain('Place 2 at r7c9');
       expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
-        'A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell\'s other candidates can be removed.',
+        "A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell's other candidates can be removed.",
       );
       // no alternatives strip — the chain's own chips are the alternatives
       expect(fixture.nativeElement.querySelector('.hint__alternative')).toBeNull();
@@ -438,9 +441,7 @@ describe('SudokuPlayComponent', () => {
       const chips = chainChips();
       expect(chips).toHaveLength(1);
       // numbered, so the player can see where they are in the chain
-      expect((chips[0] as HTMLElement).querySelector('.hint__chip-number')?.textContent).toBe(
-        '1',
-      );
+      expect((chips[0] as HTMLElement).querySelector('.hint__chip-number')?.textContent).toBe('1');
       // the dead-end step wears its tier colour too — ALS-XZ is Expert
       expect((chips[0] as HTMLElement).getAttribute('data-tier')).toBe('Expert');
       // no chip wears the payoff — there is no placement to highlight
@@ -480,7 +481,7 @@ describe('SudokuPlayComponent', () => {
         'Hidden Single',
       );
       expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
-        'A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell\'s other candidates can be removed.',
+        "A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell's other candidates can be removed.",
       );
 
       // the chevron collapses it again
@@ -509,7 +510,9 @@ describe('SudokuPlayComponent', () => {
       board[0][1].readonly = true;
       for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
-          board[r][c].solution = String((3 * (r % 3) + Math.floor(r / 3) + c) % 9 + 1) as CellValue;
+          board[r][c].solution = String(
+            ((3 * (r % 3) + Math.floor(r / 3) + c) % 9) + 1,
+          ) as CellValue;
         }
       }
       await rebuildWith(board);
@@ -565,7 +568,9 @@ describe('SudokuPlayComponent', () => {
     it('closes on reset', async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
-      (fixture.nativeElement.querySelector('app-reset-control button') as HTMLButtonElement).click();
+      (
+        fixture.nativeElement.querySelector('app-reset-control button') as HTMLButtonElement
+      ).click();
       fixture.detectChanges();
       expect(card()).toBeNull();
     });
@@ -591,7 +596,7 @@ describe('SudokuPlayComponent', () => {
     /** The completed cyclic grid's digit at (row, col) — the same pattern the
      *  completed-board fixtures use, and the solution every cell carries. */
     function cyclicDigit(row: number, col: number): CellValue {
-      return String((3 * (row % 3) + Math.floor(row / 3) + col) % 9 + 1) as CellValue;
+      return String(((3 * (row % 3) + Math.floor(row / 3) + col) % 9) + 1) as CellValue;
     }
 
     /** A sparse board: three givens in row 1 (1, 2, 3) and one editable entry
@@ -718,6 +723,226 @@ describe('SudokuPlayComponent', () => {
       // the derived solution completes the board: the hole's digit is the one
       // the completed grid holds there
       expect(puzzle[4][4].solution).toBe(cyclicDigit(4, 4));
+    });
+  });
+
+  /**
+   * The completion contract: the moment the last value lands, the finished
+   * board is validated before anything is celebrated — a full valid grid
+   * celebrates (the board plays its wave, the card reads "Well done!" with a
+   * fanfare riding the message), a full grid carrying wrong entries gets the
+   * honest "N mistakes." note and nothing else (no wrong-cell highlighting).
+   * The card is message + ✕ only — no navigation way on. The verdict is
+   * re-assessed on every placed-value edit and cleared by a reset or the
+   * card's ✕, so clearing and refilling the last cell replays the wave. Two
+   * settings menu toggles ride along: `celebrateCompletion` (on by default)
+   * gates the whole check — off, the die-hard way, the view never watches the
+   * board for completion — and `soundEffects` (on by default) gates the
+   * fanfare alone, leaving the wave and the fireworks to play on.
+   */
+  describe('completion flow', () => {
+    // the sound test spies on the global HTMLMediaElement prototype: a failed
+    // assertion must not leak the spy into the rest of the file
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** The completed cyclic grid's digit at (row, col). */
+    function cyclicDigit(row: number, col: number): CellValue {
+      return String(((3 * (row % 3) + Math.floor(row / 3) + col) % 9) + 1) as CellValue;
+    }
+
+    /** The completed cyclic grid minus its editable hole at r5c5, with every
+     *  cell stamped with the cyclic solution — what the new-puzzle view's
+     *  Play leaves behind: a validated puzzle, solution stamped, one cell
+     *  left for the player. */
+    function nearlySolvedStamped(): SudokuPuzzle {
+      const board = new SudokuBuilder().getNewPuzzle();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          board[r][c].value = cyclicDigit(r, c);
+          board[r][c].solution = cyclicDigit(r, c);
+          board[r][c].readonly = true;
+        }
+      }
+      board[4][4].value = null;
+      board[4][4].readonly = false;
+      return board;
+    }
+
+    /** Rebuilds the fixture around a different saved puzzle. */
+    async function rebuildWith(newPuzzle: SudokuPuzzle) {
+      await TestBed.resetTestingModule();
+      puzzle = newPuzzle;
+      await configureWith('Intermediate');
+      fixture = TestBed.createComponent(SudokuPlayComponent);
+      fixture.detectChanges();
+    }
+
+    /** Places a digit through the cell's own keyboard handler (gotcha 18:
+     *  drive edits through events, never by mutating the cell object). */
+    function typeDigit(row: number, col: number, digit: string) {
+      const cells = fixture.nativeElement.querySelectorAll('app-sudoku-cell');
+      const button = cells[row * 9 + col].querySelector('button') as HTMLButtonElement;
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: digit }));
+      fixture.detectChanges();
+    }
+
+    function pill(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('.completion__pill');
+    }
+
+    function boardHasCelebrating(): boolean {
+      return fixture.nativeElement.querySelector('.board').classList.contains('celebrating');
+    }
+
+    it('celebrates when the last value lands — the wave and the pill', async () => {
+      await rebuildWith(nearlySolvedStamped());
+      typeDigit(4, 4, '9');
+
+      expect(pill()).not.toBeNull();
+      expect(pill()?.querySelector('.completion__message')?.textContent).toBe('Well done!');
+      // the card is message + ✕ only — no navigation way on
+      expect(pill()?.querySelector('.completion__new')).toBeNull();
+      expect(boardHasCelebrating()).toBe(true);
+    });
+
+    it('says so close on a full board with wrong entries — the note only', async () => {
+      await rebuildWith(nearlySolvedStamped());
+      // 4 where the stamp says 9 (and row 5 already holds a 4 at its last
+      // column): full, one wrong entry
+      typeDigit(4, 4, '4');
+
+      expect(pill()?.querySelector('.completion__message')?.textContent).toBe('1 mistake.');
+      // the honest note carries no way on, and the board does not play its
+      // wave — nor does it mark the wrong entry (message only)
+      expect(pill()?.querySelector('.completion__new')).toBeNull();
+      expect(boardHasCelebrating()).toBe(false);
+      expect(fixture.nativeElement.querySelectorAll('.conflicting')).toHaveLength(0);
+    });
+
+    it('dismisses the pill via the ✕', async () => {
+      await rebuildWith(nearlySolvedStamped());
+      typeDigit(4, 4, '9');
+      expect(pill()).not.toBeNull();
+
+      (pill()?.querySelector('.completion__close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(pill()).toBeNull();
+      // the verdict is derived state: with the pill gone the board stops
+      // celebrating too — the next edit re-assesses and brings it back
+      expect(boardHasCelebrating()).toBe(false);
+    });
+
+    it('replays the wave when the last cell is cleared and refilled', async () => {
+      await rebuildWith(nearlySolvedStamped());
+      typeDigit(4, 4, '9');
+      expect(boardHasCelebrating()).toBe(true);
+
+      // the same digit on the filled cell toggles it off (VALUE mode) — the
+      // board is unfinished again, the verdict back to null
+      typeDigit(4, 4, '9');
+      expect(pill()).toBeNull();
+      expect(boardHasCelebrating()).toBe(false);
+
+      // refilled: the last value lands again, the verdict returns
+      typeDigit(4, 4, '9');
+      expect(pill()?.querySelector('.completion__message')?.textContent).toBe('Well done!');
+      expect(boardHasCelebrating()).toBe(true);
+    });
+
+    it('clears the verdict on reset', async () => {
+      await rebuildWith(nearlySolvedStamped());
+      typeDigit(4, 4, '9');
+      expect(pill()).not.toBeNull();
+
+      (
+        fixture.nativeElement.querySelector('app-reset-control button') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(pill()).toBeNull();
+      expect(boardHasCelebrating()).toBe(false);
+    });
+
+    it('derives the solution lazily for a save that predates the field', async () => {
+      // a legacy save: no stamps anywhere. The hole's digit lands, the board
+      // is full — and the wrong-entry verdict needs the solution, so the view
+      // derives it (one bounded search) before assessing: the completed grid
+      // is its own solution, every entry matches → solved.
+      const board = new SudokuBuilder().getNewPuzzle();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          board[r][c].value = cyclicDigit(r, c);
+          board[r][c].readonly = true;
+        }
+      }
+      board[4][4].value = null;
+      board[4][4].readonly = false;
+      await rebuildWith(board);
+
+      typeDigit(4, 4, '9');
+
+      expect(puzzle.every((row) => row.every((cell) => cell.solution != null))).toBe(true);
+      expect(pill()?.querySelector('.completion__message')?.textContent).toBe('Well done!');
+    });
+
+    it('stays quiet when the celebrate-completion setting is off', async () => {
+      // the die-hard way: the player checks their own solutions, so the view
+      // never watches the board for completion — the last value lands, and
+      // nothing speaks
+      await rebuildWith(nearlySolvedStamped());
+      TestBed.inject(AppSettings).update({ celebrateCompletion: false });
+
+      typeDigit(4, 4, '9');
+
+      expect(pill()).toBeNull();
+      expect(boardHasCelebrating()).toBe(false);
+    });
+
+    it('clears the verdict when the setting is turned off mid-celebration', async () => {
+      // the pill is up — the player turns the feature off — and the next edit
+      // carries the verdict with it (the check is gated, and a stale verdict
+      // never outlives the toggle that disabled it)
+      await rebuildWith(nearlySolvedStamped());
+      typeDigit(4, 4, '9');
+      expect(pill()).not.toBeNull();
+
+      TestBed.inject(AppSettings).update({ celebrateCompletion: false });
+      // the same digit toggles the filled cell off — a placed-value edit, so
+      // the gated check runs and clears the verdict
+      typeDigit(4, 4, '9');
+
+      expect(pill()).toBeNull();
+      expect(boardHasCelebrating()).toBe(false);
+    });
+
+    it('plays the fanfare with the celebration, and stays silent when the setting is off', async () => {
+      // jsdom has no media engine — the global setup stubs play()/pause() —
+      // so the prototype spy is the witness of the fanfare
+      await rebuildWith(nearlySolvedStamped());
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      // sound effects on (the default): the last value lands and the
+      // fanfare rides with the message
+      typeDigit(4, 4, '9');
+      expect(pill()).not.toBeNull();
+      expect(play).toHaveBeenCalledTimes(1);
+      expect(boardHasCelebrating()).toBe(true);
+
+      // the toggle off: the celebration is silent — the card and the wave
+      // still come (the setting gates the fanfare alone)
+      await rebuildWith(nearlySolvedStamped());
+      TestBed.inject(AppSettings).update({ soundEffects: false });
+      play.mockClear();
+
+      typeDigit(4, 4, '9');
+      expect(pill()).not.toBeNull();
+      expect(play).not.toHaveBeenCalled();
+      expect(boardHasCelebrating()).toBe(true);
+
+      play.mockRestore();
     });
   });
 });

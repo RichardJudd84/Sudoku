@@ -205,8 +205,7 @@
           width: 1.8em;
           height: 1.8em;
           transform: translate(-50%, -50%);
-          border: max(1.5px, calc(var(--boardSide, 300px) * 0.006)) dashed
-            var(--hintPlaceColor);
+          border: max(1.5px, calc(var(--boardSide, 300px) * 0.006)) dashed var(--hintPlaceColor);
           border-radius: 50%;
         }
       }
@@ -239,8 +238,7 @@
           width: 1.8em;
           height: 1.8em;
           transform: translate(-50%, -50%);
-          border: max(1.5px, calc(var(--boardSide, 300px) * 0.006)) dashed
-            var(--hintElimColor);
+          border: max(1.5px, calc(var(--boardSide, 300px) * 0.006)) dashed var(--hintElimColor);
           border-radius: 50%;
         }
 
@@ -350,6 +348,36 @@
       }
     }
 
+    /* The celebration wave (the board's `celebrating` input — the solve view's
+       automatic completion): every cell pulses once, in a diagonal sweep from
+       the top-left corner to the bottom-right. Each axis contributes its own
+       delay — the row via a custom property on `.row`, the column via one on
+       `.cell` — and the animation sums the two, so the sweep's timing is pure
+       geometry and the wave reads as one connected pass. */
+    .board.celebrating {
+      .cell {
+        animation: celebrate-pulse 650ms ease-out;
+        animation-delay: calc(var(--wave-row, 0ms) + var(--wave-col, 0ms));
+      }
+
+      @for $i from 1 through 9 {
+        .row:nth-child(#{$i}) {
+          --wave-row: #{($i - 1) * 60}ms;
+        }
+        .cell:nth-child(#{$i}) {
+          --wave-col: #{($i - 1) * 60}ms;
+        }
+      }
+    }
+
+    /* A player who asks for reduced motion still gets the completion pill —
+       the grid simply does not pulse. */
+    @media (prefers-reduced-motion: reduce) {
+      .board.celebrating .cell {
+        animation: none;
+      }
+    }
+
     .value_selector__container {
       width: var(--boardSide);
       display: grid;
@@ -394,5 +422,23 @@
         }
       }
     }
+  }
+}
+
+/* The celebration wave's pulse (the board's `celebrating` input): one soft
+   green flash per cell — the placement green, the app's "a digit lands here"
+   colour — rising and fading as the diagonal wave passes over it. The same-hue
+   transparent endpoints (not `transparent`) keep the fade from greying through
+   black mid-animation. Runs once per `celebrating` activation; the wave's
+   stagger lives in the per-cell animation-delay (see `.board.celebrating`). */
+@keyframes celebrate-pulse {
+  0% {
+    background-color: rgb(0 150 0 / 0);
+  }
+  40% {
+    background-color: rgb(0 150 0 / 0.35);
+  }
+  100% {
+    background-color: rgb(0 150 0 / 0);
   }
 }
