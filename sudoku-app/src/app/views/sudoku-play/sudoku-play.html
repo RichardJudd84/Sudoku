@@ -14,30 +14,31 @@
     <span class="difficulty-chip" [attr.data-tier]="tier">{{ tier }}</span>
   </div>
 }
-<!-- The hint card: an expander sitting in its own space between the controls
-     and the board (16px above, 8px below — see the SCSS). Collapsed, the head
-     and the chain's conclusions are all the player needs to act on, and the
-     board's visualization stays fully visible. Tapping the chevron expands the
-     body — the selected line's technique description — which drops over the
-     board as a floating panel (absolute, anchored to the card) instead of
-     pushing the board down, so the head never moves and the grid stays put
-     beneath. Closes via ✕, Escape, the hint button again, any touch of the
+<!-- The hint card: a floating overlay anchored 8px below the header (the top
+     of this view — see the SCSS), covering the controls and the difficulty
+     row instead of taking space between them and the board: the card is out
+     of the flex flow, so the board never moves or shrinks, however long the
+     chain. Collapsed, the head — the chain's promise — and the chip strip
+     are all the player needs to act on. Tapping the chevron expands the
+     body — the selected chip's details and its technique description — which
+     drops over the board as a floating panel (absolute, anchored to the
+     card). Closes via ✕, Escape, the hint button again, any touch of the
      board (editing or not), or a reset. -->
 @if (hint) {
   <div class="hint__card" role="status">
     @if (hint.chain) {
-      <!-- The chain card: the driver's chain of deductions, numbered, each
-           line a technique — its name, its difficulty tier's pill, and its
-           plain-language conclusion. Tapping a line selects it — the board
-           draws the WHOLE chain at once, the selected step at full strength
-           and every other faded back — and the chevron reveals that line's
-           technique description (the chain's own lines are the alternatives).
-           When the chain ends at a placement, the last line is the payoff —
-           highlighted in the placement green under the "Next digit" head; when
-           the chain leads to no digit (the technique set ran out), the head
-           becomes "Deduction chain", an explanatory message sits under it, and
-           no line wears the payoff. The list scrolls inside its ~4-line cap, so
-           a long chain never squeezes the board. -->
+      <!-- The chain card: the driver's chain of deductions as a strip of
+           chevron chips — one per technique, numbered, its background the
+           technique's difficulty tier (the same palette as the difficulty
+           row). Tapping a chip selects it — the board draws the WHOLE chain
+           at once, the selected step at full strength and every other faded
+           back. The head carries the chain's promise: the payoff's conclusion
+           ("Place 6 at r7c8") when the chain ends at a placement, or an
+           honest "Deduction chain" plus a message when it leads to no digit
+           (then no chip wears the payoff). The chevron expands the selected
+           chip's details — name, tier, conclusion — and its technique
+           description in the floating panel; the chips' own conclusions live
+           there too, so the collapsed strip stays compact. -->
       <div class="hint__head">
         <span class="hint__name">{{ chainHead }}</span>
         <span class="hint__actions">
@@ -63,34 +64,34 @@
       @if (hint.message) {
         <p class="hint__message">{{ hint.message }}</p>
       }
-      <ol class="hint__chain">
+      <div class="hint__chain">
         @for (option of chain; track $index) {
-          <li>
-            <button
-              type="button"
-              class="hint__chain-line"
-              [class.selected]="option === activeOption"
-              [class.payoff]="isChainPayoff($index)"
-              (click)="chooseHint(option)"
-            >
-              <span class="hint__chain-number">{{ $index + 1 }}</span>
-              <span class="hint__chain-body">
-                <span class="hint__chain-title">
-                  <span class="hint__chain-technique">{{ option.technique.name }}</span>
-                  <span
-                    class="difficulty-chip"
-                    [attr.data-tier]="option.technique.difficulty.tier"
-                    >{{ option.technique.difficulty.tier }}</span
-                  >
-                </span>
-                <span class="hint__chain-conclusion">{{ option.conclusion }}</span>
-              </span>
-            </button>
-          </li>
+          <button
+            type="button"
+            class="hint__chip"
+            [class.selected]="option === activeOption"
+            [class.payoff]="isChainPayoff($index)"
+            [attr.data-tier]="option.technique.difficulty.tier"
+            [attr.aria-current]="option === activeOption ? 'step' : null"
+            [attr.aria-label]="'Step ' + ($index + 1) + ': ' + option.technique.name"
+            (click)="chooseHint(option)"
+          >
+            <span class="hint__chip-number">{{ $index + 1 }}</span>
+            <span class="hint__chip-name">{{ option.technique.name }}</span>
+          </button>
         }
-      </ol>
+      </div>
       @if (hintExpanded && activeOption) {
         <div class="hint__body">
+          <!-- The selected chip's full details — what the strip's chips can't
+               carry — then the rule behind it, in plain language. -->
+          <div class="hint__detail">
+            <span class="hint__detail-name">{{ activeOption.technique.name }}</span>
+            <span class="difficulty-chip" [attr.data-tier]="activeOption.technique.difficulty.tier">{{
+              activeOption.technique.difficulty.tier
+            }}</span>
+          </div>
+          <p class="hint__detail-conclusion">{{ activeOption.conclusion }}</p>
           <p class="hint__description">{{ activeOption.technique.description }}</p>
         </div>
       }

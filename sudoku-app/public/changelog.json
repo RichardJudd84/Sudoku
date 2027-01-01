@@ -1,6 +1,14 @@
 [
   {
     "date": "2027-01-01",
+    "title": "Floating hint card",
+    "notes": [
+      "The hint card now floats over the buttons and difficulty row at the top of the solve screen instead of pushing the puzzle down — the board keeps its full size, even when a hint runs to several steps.",
+      "The chain of techniques is now a compact string of connected chevrons — one per step, coloured by its difficulty tier — and the card's title says what the hint achieves, like \"Place 6 at r7c8\"; tap a chevron to see that step's full details and the rule behind it."
+    ]
+  },
+  {
+    "date": "2027-01-01",
     "title": "Notes always on",
     "notes": [
       "Pencil marks are always available now — the Settings toggle and the \"Remove candidates automatically\" option are gone, and the board never touches your marks: writing, striking, and erasing candidates are always your own doing.",

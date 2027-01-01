@@ -1,7 +1,10 @@
 /* Flex column, mirroring the new-puzzle view: the controls and the difficulty
    row are fixed-height, the board takes the rest. (The board host is
-   `height: 100%`, so it needs a definitively-sized flex item to fill.) */
+   `height: 100%`, so it needs a definitively-sized flex item to fill.) The
+   host is also the containing block for the floating hint card — it anchors
+   to the view's top edge, 8px under the app header. */
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -31,19 +34,23 @@
   color: #444444;
 }
 
-/* The hint card: an expander sitting in its own space between the controls and
-   the board. 16px below the controls (the difficulty row, when present, sits
-   between them) and 8px above the board. Collapsed it is just the head + the
-   chain's conclusions; the expanded body (see .hint__body) floats over the
-   board from here, so expanding never moves the head or pushes the grid down.
-   It is the dropdown's containing block (position: relative) and deliberately
-   carries no max-height/overflow of its own — those would clip the
-   absolutely-positioned panel. The border picks up the hint colour so the card
-   and the board's visualization read as one. */
+/* The hint card: a floating overlay, not a flex item — anchored 8px below the
+   top of the view (the app header's bottom edge) and 8px in from each side,
+   covering the controls and the difficulty row instead of taking space between
+   them and the board. Out of the flow, the board never moves or shrinks,
+   however long the chain (the chip strip scrolls horizontally inside). It is the
+   dropdown's containing block (absolute anchors it just as relative did) and
+   deliberately carries no max-height/overflow of its own — those would clip
+   the absolutely-positioned panel. z-index 10: above the board and the
+   controls, below every shell-level layer (the update banner 30, the strategy
+   guide 45, the update modal 50). The border picks up the hint colour so the
+   card and the board's visualization read as one. */
 .hint__card {
-  position: relative;
-  flex: none;
-  margin: 16px 8px 8px;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 10;
   padding: 8px 10px;
   background-color: #fcfcfc;
   border: 1px solid var(--hintColor);
@@ -72,8 +79,9 @@
   box-shadow: 0 4px 8px rgb(0 0 0 / 0.25);
 }
 
-/* The head row: the card's name ("Next digit" / "Deduction chain" / "Hint") +
-   the actions (chevron + ✕). */
+/* The head row: the card's name — the chain's promise ("Place 6 at r7c8"), or
+   "Deduction chain" / "Hint" for the other two cards — + the actions
+   (chevron + ✕). */
 .hint__head {
   display: flex;
   align-items: center;
@@ -114,6 +122,33 @@
   background-color: #eeeeee;
 }
 
+/* The expander's detail block: the selected chip's full details — everything
+   the strip's chips can't carry — name + tier pill on one line, its
+   plain-language conclusion beneath, then the rule behind them
+   (.hint__description). */
+.hint__detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  .difficulty-chip {
+    flex: none;
+  }
+}
+
+.hint__detail-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--hintColor);
+}
+
+.hint__detail-conclusion {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #444444;
+}
+
 .hint__description {
   margin: 6px 0 0;
   font-size: 13px;
@@ -126,112 +161,112 @@
   line-height: 1.45;
 }
 
-/* The chain card: the driver's chain of deductions as a numbered
-   list — each line a tappable button (technique name + its tier pill + the
-   plain-language conclusion), the selected line wearing the hint colour. When
-   the chain ends
-   at a placement, the payoff (the last line) wears the placement green; when
-   it leads to no digit, an explanatory message sits under the head and no
-   line wears the payoff. The head's chevron expands the selected line's
-   technique description (the floating .hint__body panel — no alternatives
-   strip: the chain's own lines are the alternatives). Capped at ~4 lines and
-   scrolled inside — big enough to read the trail a few steps at a time (the
-   numbered markers say where the player is), never big enough to squeeze the
-   board away: 320px covers four lines on any viewport, 40vh keeps short
-   screens from overflowing. */
+/* The chain strip: the driver's chain of deductions as a SINGLE row of
+   chevron chips — one per technique, numbered, its background the technique's
+   difficulty tier (the same pastel palette as the difficulty chips — the
+   tier arrives as data-tier, which sets --tierBg/--tierFg; see styles.scss).
+   The chevrons interlock — each chip's point sits in the next one's notch —
+   so the strip reads as one connected trail. It scrolls horizontally when the
+   chain outgrows the card — a single row never grows the card over the board,
+   however long the chain. Tapping a chip selects it (the board swaps which
+   step is at full strength): the selected chip wears a hint-blue glow and a
+   filled number badge — at its normal size, so the interlock gaps never
+   close. The payoff — the chip that places the digit — keeps a green-ringed
+   badge as its marker. */
 .hint__chain {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: min(40vh, 320px);
-  overflow-y: auto;
-}
-
-.hint__chain-line {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 8px;
-  background: white;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  text-align: left;
+  margin: 8px 0 0;
+  /* the glow's breathing room: the selected chip's drop-shadow reaches a
+     couple of pixels past its silhouette, and the strip clips at its own
+     padding box */
+  padding: 3px 4px;
+  overflow-x: auto;
+}
+
+/* One chip: a clip-path chevron (point right, notch left) in the technique's
+   tier colour. The interlock comes from the negative LEFT margin — every
+   chip but the first starts 7px inside the previous one, so the previous
+   chip's 9px-deep point shows in this one's 9px-deep notch with a 2px gap
+   between them. The overlap lives on the left so the LAST chip's border box
+   ends exactly at the strip's content edge — the whole trail stays reachable
+   in the scroll range (a negative right margin on the last chip would pull
+   its point's tip out of reach). */
+.hint__chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 13px;
+  border: 0;
+  background-color: var(--tierBg);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 50%,
+    calc(100% - 9px) 100%,
+    0 100%,
+    9px 50%
+  );
+  color: var(--tierFg);
   cursor: pointer;
   font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: filter 0.12s ease;
 
-  &.selected {
-    border-color: var(--hintColor);
-    background-color: rgb(65 105 225 / 0.08);
+  /* The interlock: pull this chip 7px into the previous one's point. */
+  &:not(:first-child) {
+    margin-left: -7px;
   }
 
-  &.payoff {
-    .hint__chain-number {
-      border-color: var(--hintPlaceColor);
-      color: var(--hintPlaceColor);
-    }
+  /* The glow follows the chevron's clipped silhouette (a filter applies after
+     the clip) — the same idiom for keyboard focus and selection. */
+  &:focus-visible {
+    filter: drop-shadow(0 0 2px var(--hintColor));
+  }
 
-    .hint__chain-technique {
-      color: var(--hintPlaceColor);
-    }
+  /* Selection is the glow + the filled number badge — deliberately NO size
+     change: a scaled chip would close the 2px interlock gaps around it (and
+     shift the strip's geometry under the player's thumb). */
+  &.selected {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 0 2px var(--hintColor)) drop-shadow(0 0 1px var(--hintColor));
 
-    &.selected {
-      border-color: var(--hintPlaceColor);
-      background-color: rgb(0 128 0 / 0.08);
+    .hint__chip-number {
+      background-color: var(--hintColor);
+      color: white;
     }
+  }
+
+  /* The payoff's marker: a green ring around the number badge — the placement
+     the chain leads to, whatever the selection. */
+  &.payoff .hint__chip-number {
+    box-shadow: 0 0 0 1.5px var(--hintPlaceColor);
+    color: var(--hintPlaceColor);
+  }
+
+  &.payoff.selected .hint__chip-number {
+    background-color: var(--hintPlaceColor);
+    box-shadow: none;
+    color: white;
   }
 }
 
 /* The step number: a small circle, like a numbered trail marker. */
-.hint__chain-number {
+.hint__chip-number {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  border: 1px solid var(--hintColor);
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
-  font-size: 12px;
+  background-color: rgb(255 255 255 / 0.65);
+  font-size: 11px;
   font-weight: 700;
-  color: var(--hintColor);
-}
-
-.hint__chain-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-/* The technique name and its difficulty pill share one line — the pill never
-   shrinks (the tier name is the point); the technique name gives way on the
-   narrowest phones. */
-.hint__chain-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-
-  .difficulty-chip {
-    flex: none;
-  }
-}
-
-.hint__chain-technique {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--hintColor);
-}
-
-.hint__chain-conclusion {
-  font-size: 12px;
-  line-height: 1.4;
-  color: #444444;
 }
 
 .board__container {

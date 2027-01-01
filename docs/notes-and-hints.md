@@ -319,6 +319,27 @@ pass simplified the app in the same direction this document was pushing:
 - **Decision 4's tier cap stays.** Hints still never teach above the
   puzzle's tier (`allowedForTier`), and a missing tier or 'Beyond Expert'
   still falls back to the driver-faithful trace.
+- **Decision 4's presentation was redesigned the same month** (the hint-card
+  redesign): the card is a **floating overlay** — anchored below the header,
+  covering the controls and the difficulty row, so the board keeps its full
+  size however long the chain — and the chain renders as a strip of
+  interlocking **chevron chips** instead of the numbered list: one chip per
+  technique, carrying only the sequence number and the technique's name, its
+  **background the technique's difficulty tier** (the `[data-tier]` rules in
+  `styles.scss` expose `--tierBg`/`--tierFg`, which the difficulty chips and
+  the hint chips share). The head carries the chain's **promise** — the
+  payoff's conclusion ("Place 6 at r7c8") — in place of a static label; a
+  no-payoff chain keeps its "Deduction chain" head and message. The payoff
+  chip wears a green-ringed number badge and is selected by default; tapping
+  a chip selects it (the board swaps which step is at full strength), and the
+  head's chevron expands the selected chip's **full details** (name, tier
+  pill, conclusion — the row content the compact chip no longer carries) plus
+  its technique description — at its normal size, so the interlock gaps
+  around it never close. The strip scrolls **horizontally in a single row**
+  (a long chain never grows the card over the board), replacing the list's
+  ≈four-line cap, and opening the card scrolls the selected chip into view
+  (the payoff is the last chip and the default selection — it can start
+  off-screen on an overflowing chain).
 - **The `AppSettings` service and the settings menu stay** as the extension
   point this document's "what the tri-state unlocks" section anticipated:
   the model is empty (a "No settings yet" placeholder row), and adding a

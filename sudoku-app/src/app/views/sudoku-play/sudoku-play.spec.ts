@@ -213,8 +213,8 @@ describe('SudokuPlayComponent', () => {
       return board;
     }
 
-    function chainLines(): NodeListOf<Element> {
-      return fixture.nativeElement.querySelectorAll('.hint__chain-line');
+    function chainChips(): NodeListOf<Element> {
+      return fixture.nativeElement.querySelectorAll('.hint__chip');
     }
 
     /** Rebuilds the fixture around a different saved puzzle. */
@@ -251,30 +251,25 @@ describe('SudokuPlayComponent', () => {
       );
     });
 
-    it('shows the one-step chain to the next digit — name, tier chip, conclusion — and visualizes it', async () => {
+    it('shows the one-step chain to the next digit — the payoff in the head, one chevron chip — and visualizes it', async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
 
-      // the hole is one technique away: the chain is a single line — the same
-      // card shape as a longer chain, no degradation
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Next digit');
-      const lines = chainLines();
-      expect(lines).toHaveLength(1);
-      expect(lines[0].querySelector('.hint__chain-technique')?.textContent).toBe('Hidden Single');
-      // the line carries its technique's difficulty pill — the same tier
-      // vocabulary as the difficulty row above the board
-      expect(
-        lines[0]
-          .querySelector('.hint__chain-title .difficulty-chip')
-          ?.textContent?.trim(),
-      ).toBe('Novice');
-      expect(lines[0].querySelector('.hint__chain-conclusion')?.textContent).toContain(
-        'Place 9 at r5c5',
-      );
-      // the single line is the payoff — the placement the chain leads to —
+      // the hole is one technique away: the chain is a single chip — the same
+      // card shape as a longer chain, no degradation. The head carries the
+      // chain's promise — the payoff's conclusion — in place of a static label
+      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Place 9 at r5c5');
+      const chips = chainChips();
+      expect(chips).toHaveLength(1);
+      expect(chips[0].querySelector('.hint__chip-number')?.textContent).toBe('1');
+      expect(chips[0].querySelector('.hint__chip-name')?.textContent).toBe('Hidden Single');
+      // the chip wears its technique's difficulty tier as its background
+      // colour — the same palette as the difficulty row above the board
+      expect((chips[0] as HTMLElement).getAttribute('data-tier')).toBe('Novice');
+      // the single chip is the payoff — the placement the chain leads to —
       // and the card opens on it
-      expect(lines[0].classList.contains('payoff')).toBe(true);
-      expect(lines[0].classList.contains('selected')).toBe(true);
+      expect(chips[0].classList.contains('payoff')).toBe(true);
+      expect(chips[0].classList.contains('selected')).toBe(true);
 
       // the board visualizes the step: the placement cell is ringed
       expect(fixture.nativeElement.querySelector('.hint__overlay')).not.toBeNull();
@@ -282,47 +277,41 @@ describe('SudokuPlayComponent', () => {
       expect(fixture.nativeElement.querySelector('.hint__digit')?.textContent).toBe('9');
     });
 
-    it('shows the chain to the next digit — the tier-capped path, numbered', async () => {
+    it('shows the chain to the next digit — the tier-capped path, as chevron chips', async () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
-      // the chain card: a "Next digit" head, the numbered path, and the
-      // chevron to the selected line's description (collapsed) — the chain's
-      // own lines are the card's content
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Next digit');
+      // the chain card: the payoff's promise in the head, the chevron chip
+      // strip, and the chevron to the selected chip's details (collapsed) —
+      // the chain's own chips are the card's content
+      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe(
+        'Place 2 at r7c9',
+      );
       expect(fixture.nativeElement.querySelector('.hint__toggle')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
 
-      const lines = chainLines();
-      expect(lines).toHaveLength(2);
-      expect(Array.from(lines, (line) => line.querySelector('.hint__chain-number')?.textContent)).toEqual(
-        ['1', '2'],
-      );
+      const chips = chainChips();
+      expect(chips).toHaveLength(2);
       expect(
-        Array.from(lines, (line) => line.querySelector('.hint__chain-technique')?.textContent),
+        Array.from(chips, (chip) => chip.querySelector('.hint__chip-number')?.textContent),
+      ).toEqual(['1', '2']);
+      expect(
+        Array.from(chips, (chip) => chip.querySelector('.hint__chip-name')?.textContent),
       ).toEqual(['Naked Pair', 'Hidden Single']);
 
-      // every line carries its technique's difficulty pill — the same tier
-      // vocabulary as the difficulty row above the board
+      // every chip wears its technique's difficulty tier as its background
+      // colour — the same palette as the difficulty row above the board
       expect(
-        Array.from(lines, (line) =>
-          line.querySelector('.hint__chain-title .difficulty-chip')?.textContent?.trim(),
-        ),
+        Array.from(chips, (chip) => (chip as HTMLElement).getAttribute('data-tier')),
       ).toEqual(['Intermediate', 'Novice']);
 
-      // the payoff — the placement the chain leads to — is the last line,
+      // the payoff — the placement the chain leads to — is the last chip,
       // and the card opens on it
-      const payoff = lines[1];
+      const payoff = chips[1];
       expect(payoff.classList.contains('payoff')).toBe(true);
       expect(payoff.classList.contains('selected')).toBe(true);
-      expect(payoff.querySelector('.hint__chain-conclusion')?.textContent).toContain(
-        'Place 2 at r7c9',
-      );
-      // the first line is the elimination that unlocks it — no payoff
-      expect(lines[0].classList.contains('payoff')).toBe(false);
-      expect(lines[0].querySelector('.hint__chain-conclusion')?.textContent).toContain(
-        'Remove candidate 1 from r9c9',
-      );
+      // the first chip is the elimination that unlocks it — no payoff
+      expect(chips[0].classList.contains('payoff')).toBe(false);
 
       // the board draws the WHOLE chain at once: both steps' shapes together,
       // the selected step (the payoff) at full strength and the other faded
@@ -340,7 +329,7 @@ describe('SudokuPlayComponent', () => {
       expect(fixture.nativeElement.querySelector('.hint__mark')).toBeNull();
     });
 
-    it('tapping a chain line selects it — the board swaps which step is at full strength', async () => {
+    it('tapping a chain chip selects it — the board swaps which step is at full strength', async () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
@@ -351,17 +340,17 @@ describe('SudokuPlayComponent', () => {
       expect(steps[0].classList.contains('dimmed')).toBe(true);
       expect(steps[1].classList.contains('dimmed')).toBe(false);
 
-      // the first line: the Naked Pair — tapping selects it (the elimination
+      // the first chip: the Naked Pair — tapping selects it (the elimination
       // technique's picture comes to full strength; the placement fades back
       // but stays on the board — the whole chain never disappears)
-      (chainLines()[0] as HTMLButtonElement).click();
+      (chainChips()[0] as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      const lines = chainLines();
-      expect(lines[0].classList.contains('selected')).toBe(true);
-      expect(lines[1].classList.contains('selected')).toBe(false);
+      const chips = chainChips();
+      expect(chips[0].classList.contains('selected')).toBe(true);
+      expect(chips[1].classList.contains('selected')).toBe(false);
       // the payoff marker stays — it is a fact about the chain, not the selection
-      expect(lines[1].classList.contains('payoff')).toBe(true);
+      expect(chips[1].classList.contains('payoff')).toBe(true);
 
       steps = fixture.nativeElement.querySelectorAll('.hint__step');
       // the Naked Pair's picture is now at full strength: rings on the pair's
@@ -376,31 +365,50 @@ describe('SudokuPlayComponent', () => {
       expect(steps[1].querySelector('.hint__place')).not.toBeNull();
     });
 
-    it('the chain card\'s chevron expands the selected line\'s description', async () => {
+    it("the chain card's chevron expands the selected chip's details and description", async () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
-      // collapsed to start: the numbered list IS the card's content — the
-      // description only exists once the chevron opens the body
+      // collapsed to start: the chip strip IS the card's content — the
+      // details and description only exist once the chevron opens the body
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
 
-      // the chevron reveals the SELECTED line's description — the payoff, the
-      // Hidden Single, by default
+      // the chevron reveals the SELECTED chip's details — the payoff, the
+      // Hidden Single, by default — name, tier pill, and conclusion, above
+      // the rule behind it
       expandHint();
       expect(fixture.nativeElement.querySelector('.hint__body')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__detail-name')?.textContent).toBe(
+        'Hidden Single',
+      );
+      expect(
+        fixture.nativeElement.querySelector('.hint__body .difficulty-chip')?.textContent?.trim(),
+      ).toBe('Novice');
+      expect(fixture.nativeElement.querySelector('.hint__detail-conclusion')?.textContent).toContain(
+        'Place 2 at r7c9',
+      );
       expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
         'A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell\'s other candidates can be removed.',
       );
-      // no alternatives strip — the chain's own lines are the alternatives
+      // no alternatives strip — the chain's own chips are the alternatives
       expect(fixture.nativeElement.querySelector('.hint__alternative')).toBeNull();
-      // the list stays on screen while the body floats over the board
-      expect(chainLines()).toHaveLength(2);
+      // the chips stay on screen while the body floats over the board
+      expect(chainChips()).toHaveLength(2);
 
-      // tapping another line selects it WITHOUT closing the body — and the
-      // body swaps to that line's description
-      (chainLines()[0] as HTMLButtonElement).click();
+      // tapping another chip selects it WITHOUT closing the body — and the
+      // body swaps to that chip's details and description
+      (chainChips()[0] as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.hint__body')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__detail-name')?.textContent).toBe(
+        'Naked Pair',
+      );
+      expect(
+        fixture.nativeElement.querySelector('.hint__body .difficulty-chip')?.textContent?.trim(),
+      ).toBe('Intermediate');
+      expect(
+        fixture.nativeElement.querySelector('.hint__detail-conclusion')?.textContent,
+      ).toContain('Remove candidate 1 from r9c9');
       expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
         'Two cells in the same unit share exactly the same two candidates. Those two digits must occupy those two cells, so both candidates can be removed from every other cell in the unit.',
       );
@@ -418,6 +426,7 @@ describe('SudokuPlayComponent', () => {
       await rebuildWith(noPayoffPuzzle());
       pressHint();
 
+      // no placement to promise: the head stays the honest "Deduction chain"
       expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe(
         'Deduction chain',
       );
@@ -425,51 +434,50 @@ describe('SudokuPlayComponent', () => {
         'leads to no digit',
       );
 
-      const lines = chainLines();
-      expect(lines).toHaveLength(1);
+      const chips = chainChips();
+      expect(chips).toHaveLength(1);
       // numbered, so the player can see where they are in the chain
-      expect(
-        (lines[0] as HTMLElement).querySelector('.hint__chain-number')?.textContent,
-      ).toBe('1');
-      // the dead-end step wears its tier pill too — ALS-XZ is Expert
-      expect(
-        (lines[0] as HTMLElement)
-          .querySelector('.hint__chain-title .difficulty-chip')
-          ?.textContent?.trim(),
-      ).toBe('Expert');
-      // no line wears the payoff — there is no placement to highlight
-      for (const line of Array.from(lines)) {
-        expect(line.classList.contains('payoff')).toBe(false);
+      expect((chips[0] as HTMLElement).querySelector('.hint__chip-number')?.textContent).toBe(
+        '1',
+      );
+      // the dead-end step wears its tier colour too — ALS-XZ is Expert
+      expect((chips[0] as HTMLElement).getAttribute('data-tier')).toBe('Expert');
+      // no chip wears the payoff — there is no placement to highlight
+      for (const chip of Array.from(chips)) {
+        expect(chip.classList.contains('payoff')).toBe(false);
       }
 
-      // the card opens on the first line — the story reads top-down — and the
+      // the card opens on the first chip — the story reads top-down — and the
       // board draws the whole (one-step) trace, the selected step at full
       // strength
-      expect((lines[0] as HTMLElement).classList.contains('selected')).toBe(true);
+      expect((chips[0] as HTMLElement).classList.contains('selected')).toBe(true);
       expect(fixture.nativeElement.querySelector('.hint__overlay')).not.toBeNull();
       const steps = fixture.nativeElement.querySelectorAll('.hint__step');
       expect(steps).toHaveLength(1);
       expect(steps[0].classList.contains('dimmed')).toBe(false);
     });
 
-    it('starts collapsed — the head and the chain, not the body', async () => {
+    it('starts collapsed — the head and the chip strip, not the body', async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
 
-      // collapsed: the player acts on the head + the chain's lines alone
+      // collapsed: the player acts on the head + the chips alone
       expect(fixture.nativeElement.querySelector('.hint__name')).not.toBeNull();
-      expect(chainLines()).toHaveLength(1);
+      expect(chainChips()).toHaveLength(1);
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__body')).toBeNull();
     });
 
-    it('the chevron expands the line\'s description and collapses it again', async () => {
+    it("the chevron expands the chip's details and description and collapses them again", async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
 
-      // the chevron reveals the selected line's reading material
+      // the chevron reveals the selected chip's reading material
       expandHint();
       expect(fixture.nativeElement.querySelector('.hint__body')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__detail-name')?.textContent).toBe(
+        'Hidden Single',
+      );
       expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
         'A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell\'s other candidates can be removed.',
       );

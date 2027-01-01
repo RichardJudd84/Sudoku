@@ -1,4 +1,4 @@
-import { Component, HostListener } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener } from '@angular/core';
 import { SudokuBoardComponent } from '../../sudoku/sudoku-board-component/sudoku-board-component';
 import { SudokuControlsComponent } from '../../sudoku/sudoku-contols-component/sudoku-controls-component';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
@@ -42,18 +42,19 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  board may have changed) and cleared by ✕, Escape, a touch of the board, a
    *  board edit, or a reset. */
   hint: HintAssessment | null = null;
-  /** The technique the board is visualizing — the selected line of
+  /** The technique the board is visualizing — the selected chip of
    *  `hint.chain`: the payoff (the placement the chain leads to) unless the
-   *  player tapped another, or the first line when the chain leads to no digit.
-   *  The board draws the whole chain at once (`hintChain`), this line at full
+   *  player tapped another, or the first chip when the chain leads to no digit.
+   *  The board draws the whole chain at once (`hintChain`), this chip at full
    *  strength and the others dimmed (`hintSelected`). */
   activeOption: HintOption | null = null;
-  /** Whether the card is expanded — showing the selected line's technique
-   *  description. Starts collapsed: the head (name, tier chip) and the chain's
-   *  conclusions are all the player needs to act on, and the board's
-   *  visualization stays visible beneath the compact card. A fresh assessment
-   *  always starts collapsed. The chain's own lines are the alternatives — the
-   *  chevron reveals the selected line's description, no more. */
+  /** Whether the card is expanded — showing the selected chip's details (name,
+   *  tier, conclusion) and its technique description. Starts collapsed: the
+   *  head (the chain's promise) and the chip strip are all the player needs to
+   *  act on, and the board's visualization stays visible beneath the compact
+   *  card. A fresh assessment always starts collapsed. The chain's own chips
+   *  are the alternatives — the chevron reveals the selected chip's reading
+   *  material, no more. */
   hintExpanded = false;
   faChevronUp = faChevronUp;
   faChevronDown = faChevronDown;
@@ -62,6 +63,8 @@ export class SudokuPlayComponent implements SaveOnNav {
     private readonly dataProvider: SudokuDataProvider,
     private readonly utils: SudokuUtils,
     private readonly router: Router,
+    private readonly cdr: ChangeDetectorRef,
+    private readonly elementRef: ElementRef<HTMLElement>,
   ) {
     this.puzzle = this.dataProvider.getPuzzle() ?? [];
     this.tier = this.dataProvider.getTier();
@@ -99,7 +102,7 @@ export class SudokuPlayComponent implements SaveOnNav {
     }
     this.hint = assessHints(this.puzzle, this.tier);
     // the card opens on the payoff — the placement the chain leads to — or,
-    // when the chain leads to no digit, on its first line (the story reads
+    // when the chain leads to no digit, on its first chip (the story reads
     // top-down)
     this.activeOption = this.hint.chain
       ? this.hint.chainEnd === 'placement'
@@ -107,20 +110,39 @@ export class SudokuPlayComponent implements SaveOnNav {
         : this.hint.chain[0]
       : null;
     this.hintExpanded = false;
+    // render the card now, then bring the selected chip into view: the strip
+    // scrolls horizontally, and the payoff — the LAST chip, the default
+    // selection — can start off-screen on a chain wide enough to overflow.
+    this.cdr.detectChanges();
+    this.scrollSelectedChipIntoView();
   }
 
-  /** The player picked another line of the chain. The body stays as it is —
-   *  the chain's other lines are always on screen anyway; when the body is
-   *  open it swaps to the new technique's description. A chain line tap only
-   *  selects — it never opens the body (the chevron does). */
+  /** Scrolls the selected chip into view inside the strip's horizontal scroll:
+   *  the card opens on the payoff (the last chip), and a chain wide enough to
+   *  overflow starts it off-screen. `block: 'nearest'` keeps the page itself
+   *  still — the chip is vertically visible the moment the card renders — and
+   *  `inline: 'nearest'` moves the strip the least it can. A no-op when the
+   *  chip is already fully visible (a short chain) or when there is no chip
+   *  (the message card). jsdom has no `scrollIntoView` — the optional call
+   *  keeps the specs honest without a polyfill. */
+  private scrollSelectedChipIntoView() {
+    const chip = this.elementRef.nativeElement.querySelector<HTMLElement>('.hint__chip.selected');
+    chip?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /** The player picked another chip of the chain. The body stays as it is —
+   *  the chain's other chips are always on screen anyway; when the body is
+   *  open it swaps to the new technique's details and description. A chip tap
+   *  only selects — it never opens the body (the chevron does). */
   protected chooseHint(option: HintOption) {
     this.activeOption = option;
   }
 
-  /** Expands or collapses the card's reading material: the selected line's
-   *  technique description. The head and the chain's conclusions are always
-   *  visible — this only controls the body. A no-op on the message card
-   *  (solved / conflicting / stuck): there is no technique to expand. */
+  /** Expands or collapses the card's reading material: the selected chip's
+   *  details (name, tier, conclusion) and its technique description. The head
+   *  and the chip strip are always visible — this only controls the body. A
+   *  no-op on the message card (solved / conflicting / stuck): there is no
+   *  technique to expand. */
   protected toggleHintBody() {
     if (this.activeOption === null) {
       return;
@@ -151,9 +173,9 @@ export class SudokuPlayComponent implements SaveOnNav {
     this.dismissHint();
   }
 
-  /** The chain's lines — the card's numbered list. A getter so the template
-   *  never has to narrow `hint.chain` (empty = not a chain card; the
-   *  `@if (hint.chain)` guard decides which card renders). */
+  /** The chain's chips — the card's strip. A getter so the template never has
+   *  to narrow `hint.chain` (empty = not a chain card; the `@if (hint.chain)`
+   *  guard decides which card renders). */
   protected get chain(): HintOption[] {
     return this.hint?.chain ?? [];
   }
@@ -161,31 +183,37 @@ export class SudokuPlayComponent implements SaveOnNav {
   /** The chain's technique steps in board order — what the board draws as the
    *  whole-chain visualization: every step at once, the selected one
    *  (`selectedChainIndex`) at full strength and the rest dimmed. The card's
-   *  list renders the `HintOption`s (name, conclusion); the board needs the
+   *  chips render the `HintOption`s (name, conclusion); the board needs the
    *  `TechniqueStep`s behind them. */
   protected get chainSteps(): TechniqueStep[] {
     return this.chain.map((option) => option.step);
   }
 
-  /** Which chain line the board draws at full strength — the selected option's
+  /** Which chip the board draws at full strength — the selected option's
    *  position in `hint.chain` (the board fades every other step back). -1 when
-   *  no line is selected (the board clamps to the first); the message card
+   *  no chip is selected (the board clamps to the first); the message card
    *  never reads it (its `hintChain` binding is empty). */
   protected get selectedChainIndex(): number {
     const lines = this.hint?.chain;
     return lines !== undefined && this.activeOption !== null ? lines.indexOf(this.activeOption) : -1;
   }
 
-  /** The chain card's head text: the placement payoff's promise ("Next digit")
-   *  when the chain ends at a placement, the honest "Deduction chain" when it
-   *  leads to no digit and the card carries the explanatory message instead. */
+  /** The chain card's head text: the chain's promise — the payoff's conclusion
+   *  ("Place 6 at r7c8") when the chain ends at a placement, replacing a static
+   *  label with what the player actually gains — or the honest "Deduction
+   *  chain" when it leads to no digit and the card carries the explanatory
+   *  message instead. */
   protected get chainHead(): string {
-    return this.hint?.chainEnd === 'placement' ? 'Next digit' : 'Deduction chain';
+    const lines = this.hint?.chain;
+    if (this.hint?.chainEnd === 'placement' && lines !== undefined && lines.length > 0) {
+      return lines[lines.length - 1].conclusion;
+    }
+    return 'Deduction chain';
   }
 
-  /** Whether the chain line at `index` is the payoff — the placement the
-   *  chain leads to (always the last line). A chain that leads to no digit
-   *  (`chainEnd` not `'placement'`) highlights nothing: there is no payoff. */
+  /** Whether the chip at `index` is the payoff — the placement the chain leads
+   *  to (always the last chip). A chain that leads to no digit (`chainEnd` not
+   *  `'placement'`) highlights nothing: there is no payoff. */
   protected isChainPayoff(index: number): boolean {
     const lines = this.hint?.chain;
     return (

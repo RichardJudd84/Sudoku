@@ -66,45 +66,49 @@ body {
 }
 
 /* Difficulty chip: the strategy guide's tier colours, shared by the new-puzzle
-   and solve views' "Difficulty" row above the board. Pastel background with dark
-   text keeps every tier readable at the small chip size; the tier arrives as
-   data-tier. (Mirrors `.technique__tier` in strategy-guide.scss — kept separate
-   because the guide's chip is scoped to its own template.) */
+   and solve views' "Difficulty" row above the board and the hint card's
+   chevron chips. The tier arrives as data-tier, which sets the --tierBg/--tierFg
+   pair every tier-coloured surface consumes — one palette, one source. Pastel
+   background with dark text keeps every tier readable at the small chip size.
+   (Mirrors `.technique__tier` in strategy-guide.scss — kept separate because
+   the guide's chip is scoped to its own template.) */
 .difficulty-chip {
   padding: 2px 10px;
   border-radius: 999px;
   font-size: 12px;
   white-space: nowrap;
+  background-color: var(--tierBg);
+  color: var(--tierFg);
 }
 
-.difficulty-chip[data-tier='Novice'] {
-  background-color: #e0f2fe;
-  color: #0c4a6e;
+[data-tier='Novice'] {
+  --tierBg: #e0f2fe;
+  --tierFg: #0c4a6e;
 }
 
-.difficulty-chip[data-tier='Beginner'] {
-  background-color: #e4f2e4;
-  color: #14532d;
+[data-tier='Beginner'] {
+  --tierBg: #e4f2e4;
+  --tierFg: #14532d;
 }
 
-.difficulty-chip[data-tier='Intermediate'] {
-  background-color: #fbf0cf;
-  color: #713f12;
+[data-tier='Intermediate'] {
+  --tierBg: #fbf0cf;
+  --tierFg: #713f12;
 }
 
-.difficulty-chip[data-tier='Advanced'] {
-  background-color: #ffe3cc;
-  color: #7c2d12;
+[data-tier='Advanced'] {
+  --tierBg: #ffe3cc;
+  --tierFg: #7c2d12;
 }
 
-.difficulty-chip[data-tier='Expert'] {
-  background-color: #fbdce4;
-  color: #881337;
+[data-tier='Expert'] {
+  --tierBg: #fbdce4;
+  --tierFg: #881337;
 }
 
 /* Not a guide tier: the marker for a valid puzzle the technique set cannot
    finish — darkest of the chips, so "harder than Expert" reads at a glance. */
-.difficulty-chip[data-tier='Beyond Expert'] {
-  background-color: #3b0764;
-  color: #f3e8ff;
+[data-tier='Beyond Expert'] {
+  --tierBg: #3b0764;
+  --tierFg: #f3e8ff;
 }
