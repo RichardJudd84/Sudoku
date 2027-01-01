@@ -122,6 +122,7 @@
        so the board draws nothing. -->
   <app-sudoku-board
     [cells]="puzzle"
+    [markWrong]="markWrong"
     [hintChain]="chainSteps"
     [hintSelected]="selectedChainIndex"
     (edited)="onBoardEdited()"

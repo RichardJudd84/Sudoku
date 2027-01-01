@@ -18,7 +18,7 @@ import { faPenToSquare } from '@fortawesome/free-regular-svg-icons';
 import { faPencil, faPen } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { SudokuValidator } from '../../core/services/sudoku-validator';
-import { CellConflicts } from '../domain/validation';
+import { CellConflicts, isWrongEntry } from '../domain/validation';
 import { TechniqueStep } from '../domain/solver/board';
 
 /** A cell's centre in overlay grid units (the overlay's viewBox is 9×9, so one
@@ -143,6 +143,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  repeated in a row, column, or box). Off by default: the solve view stays
    *  paper-like; the new-puzzle view turns it on. */
   @Input() validate = false;
+  /** Marks the cells whose placed value differs from the stored solution
+   *  (wrong entries), with the same red tint the conflicts wear. Driven by
+   *  the solve view: the settings menu's toggle turns it on, and an open
+   *  hint card turns it on regardless (the hint validates the board before
+   *  it teaches). Off by default — the solve view stays paper-like. Cells
+   *  carry no solution (a save the solve view could not derive) are never
+   *  marked. */
+  @Input() markWrong = false;
   /** The technique step to visualize (the solve view's hint feature): rings
    *  around the step's pattern cells, a sheer shade over the units it reasons
    *  about — green where the change lands, blue elsewhere — elimination lines
@@ -190,6 +198,13 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  changes; the whole board is recomputed each time (~240 reads — far too
    *  cheap to cache incrementally). */
   protected readonly conflicts = signal<ReadonlyMap<ISudokuCell, CellConflicts>>(new Map());
+
+  /** The cells whose placed value differs from the stored solution (wrong
+   *  entries), marked while `markWrong` is on. Same recomputation triggers
+   *  as the conflicts: every placed-value edit, every wholesale replacement
+   *  (a reset), and every input change — the settings toggle arriving while
+   *  the board is on screen lands here through `ngOnChanges`. */
+  protected readonly wrong = signal<ReadonlySet<ISudokuCell>>(new Set());
 
   /** The hint overlay's shapes for the steps on screen, in grid units (see
    *  `HintStepOverlay`). A whole chain renders at once — every step's shapes
@@ -258,7 +273,15 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     this.edited.emit();
   }
 
+  /** Both live marks re-run together: every trigger (a placed-value edit, a
+   *  wholesale replacement, an input change — the settings toggle arriving
+   *  mid-session) re-evaluates conflicts and wrong entries in one pass. */
   private revalidate(): void {
+    this.revalidateConflicts();
+    this.revalidateWrong();
+  }
+
+  private revalidateConflicts(): void {
     if (!this.validate || this.cells.length === 0) {
       this.conflicts.set(new Map());
       return;
@@ -268,6 +291,26 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
       byCell.set(this.cells[Math.floor(index / 9)][index % 9], units);
     }
     this.conflicts.set(byCell);
+  }
+
+  /** The wrong entries: placed values that differ from the cell's stored
+   *  solution. Cheap enough to run on every trigger — a read per cell, no
+   *  search (the solution was computed once, when the puzzle was saved).
+   *  Off, or a board with no stored solutions, marks nothing. */
+  private revalidateWrong(): void {
+    if (!this.markWrong || this.cells.length === 0) {
+      this.wrong.set(new Set());
+      return;
+    }
+    const byCell = new Set<ISudokuCell>();
+    for (const row of this.cells) {
+      for (const cell of row) {
+        if (isWrongEntry(cell)) {
+          byCell.add(cell);
+        }
+      }
+    }
+    this.wrong.set(byCell);
   }
 
   /** Turns the active step(s) into overlay shapes (rings, unit shades,

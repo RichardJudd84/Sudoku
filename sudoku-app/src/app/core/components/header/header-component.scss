@@ -76,3 +76,13 @@
   font-size: 14px;
   color: black;
 }
+
+/* The menu's toggle: a comfortable target on touch screens, on the right
+   of its label (the row's space-between puts the text left, the box right —
+   the whole row is the label, so either half toggles it). */
+.settings-menu__toggle {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}

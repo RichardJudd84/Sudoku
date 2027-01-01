@@ -1,6 +1,15 @@
 [
   {
     "date": "2027-01-01",
+    "title": "Wrong-move checking",
+    "notes": [
+      "A new \"Mark wrong entries\" toggle in Settings highlights any digit you place that doesn't match the puzzle's solution — off by default, so the board stays as clean as paper until you ask for the check.",
+      "The hint button now checks the board before it teaches: with wrong entries on the board, the card tells you how many to resolve first — and while a hint is up, wrong entries are highlighted.",
+      "Puzzles you play now carry their unique solution in the save, so the check works instantly — and older saved games get theirs derived automatically the first time it's needed."
+    ]
+  },
+  {
+    "date": "2027-01-01",
     "title": "Floating hint card",
     "notes": [
       "The hint card now floats over the buttons and difficulty row at the top of the solve screen instead of pushing the puzzle down — the board keeps its full size, even when a hint runs to several steps.",

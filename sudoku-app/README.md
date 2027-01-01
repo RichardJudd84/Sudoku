@@ -18,18 +18,32 @@ commands.
   appears above the board as the clues land. A **wand button** generates a fresh
   puzzle at a tier you pick. Press **Play** to save the
   puzzle and start solving — conflicting clues block the way until they're resolved.
+  Saving also stamps the puzzle's unique solution onto its cells — the reference
+  wrong-entry checking on `/play` compares against.
 - **`/play` — solve the puzzle.** Fill cells with the selected number, toggle pencil
-  marks (possible values) with the board's mode button, and press **Reset** to clear
-  every non-given cell. The puzzle's difficulty tier is shown above the board.
-  Progress is auto-saved to `localStorage` (one saved game) and restored when you
-  return.
+  marks (possible values) with the board's mode button, press **Reset** to clear
+  every non-given cell, and press **Hint** (lightbulb) for the shortest chain of
+  techniques to the next digit — the hint checks the board first: a solved or
+  wrong-entry board gets a message instead of a hint — conflicts are wrong
+  entries, the solution being conflict-free, so one check covers both. The puzzle's
+  difficulty tier is shown above the board. Progress is auto-saved to `localStorage`
+  (one saved game) and restored when you return.
+- **Checking your work.** The settings menu (gear icon) carries a **Mark wrong
+  entries** toggle — **off by default**, keeping the solve view paper-like. Turn it
+  on and any entry that differs from the puzzle's solution is highlighted in red as
+  you play; an open hint card highlights wrong entries regardless, and marking
+  follows the setting alone once it closes. Entries are compared against the
+  solution stamped when the puzzle was saved — saves from before that derive it
+  lazily the first time the check is needed.
 - **The solving-strategy guide.** Every technique the solver knows, grouped by
   family with difficulty chips and citations, opened from the header's book icon
   as an overlay — it never navigates away from (or destroys) the board underneath.
 
-There is **no win detection** — the app rates the puzzle's
-difficulty and flags conflicts as you enter clues, but you still check your own
-solution.
+There is still **no win detection** — the app rates the puzzle's
+difficulty, flags conflicts as you enter clues, and can mark wrong entries
+against the stored solution when you ask for it, but nothing watches the board
+continuously: the hint button is the one place a finished board is checked, and
+it reports "solved" on demand.
 
 ## Scanning a photo
 

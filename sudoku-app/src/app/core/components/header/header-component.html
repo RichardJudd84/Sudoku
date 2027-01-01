@@ -22,13 +22,21 @@
   </button>
 
   @if (settingsOpen) {
-    <!-- The settings menu — kept as the foundation for future settings
-         (AppSettings is the persistence seam); it has no rows yet, so it
-         says so instead of opening an empty panel. -->
+    <!-- The settings menu: one row per setting. The row is a <label>, so
+         clicking the text toggles the checkbox too; the checkbox reads the
+         persisted setting and writes it back through AppSettings (a signal
+         write, so the zoneless app re-renders without any manual marking). -->
     <div class="settings-menu" role="menu" aria-label="Settings">
-      <div class="settings-menu__row">
-        <span class="settings-menu__label">No settings yet</span>
-      </div>
+      <label class="settings-menu__row">
+        <span class="settings-menu__label">Mark wrong entries</span>
+        <input
+          type="checkbox"
+          class="settings-menu__toggle"
+          [checked]="settings.settings().markWrongEntries"
+          (change)="onMarkWrongEntriesChange($event)"
+          aria-label="Mark wrong entries"
+        />
+      </label>
     </div>
   }
 </div>

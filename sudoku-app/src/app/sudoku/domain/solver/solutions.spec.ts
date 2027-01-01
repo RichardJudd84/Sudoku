@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countSolutions } from './solutions';
+import { countSolutions, findUniqueSolution } from './solutions';
 import { SudokuPuzzle, ISudokuCell, CellValue, IPossibleValues } from '../../models/sudoku-models';
 import { cellValues } from '../../models/sudoku-constants';
 
@@ -136,6 +136,56 @@ describe('countSolutions', () => {
     const puzzle = toPuzzle(SAMPLE_1);
     const before = JSON.stringify(puzzle);
     countSolutions(puzzle);
+    expect(JSON.stringify(puzzle)).toBe(before);
+  });
+});
+
+describe('findUniqueSolution', () => {
+  it('derives the unique completion of a unique puzzle', () => {
+    // sample-1: a real published puzzle, unique like all six acceptance grids
+    const solution = findUniqueSolution(toPuzzle(SAMPLE_1));
+    expect(solution).not.toBeNull();
+    // every row of the derived solution is a valid completion: distinct
+    // digits 1..9, and consistent with every given
+    for (let row = 0; row < 9; row++) {
+      expect([...solution![row]].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      for (let col = 0; col < 9; col++) {
+        const given = SAMPLE_1[row][col];
+        if (given !== 0) {
+          expect(solution![row][col]).toBe(given);
+        }
+      }
+    }
+    // and the derived grid completes the puzzle on its own: seeding it back
+    // in, the counter says exactly one (it is itself)
+    expect(countSolutions(toPuzzle(solution!))).toBe(1);
+  });
+
+  it('returns the stored solution grid for a completed puzzle', () => {
+    const solution = findUniqueSolution(toPuzzle(fullGrid()));
+    expect(solution).toEqual(fullGrid());
+  });
+
+  it('returns null for an ambiguous board', () => {
+    // more than one completion: there is no single solution worth storing
+    expect(findUniqueSolution(toPuzzle(AMBIGUOUS))).toBeNull();
+  });
+
+  it('returns null for an unsolvable board', () => {
+    expect(findUniqueSolution(toPuzzle(NO_SOLUTION))).toBeNull();
+  });
+
+  it('returns null for contradictory givens', () => {
+    const grid = blankGrid();
+    grid[0][0] = 5;
+    grid[0][1] = 5;
+    expect(findUniqueSolution(toPuzzle(grid))).toBeNull();
+  });
+
+  it('never mutates the puzzle it searches', () => {
+    const puzzle = toPuzzle(SAMPLE_1);
+    const before = JSON.stringify(puzzle);
+    findUniqueSolution(puzzle);
     expect(JSON.stringify(puzzle)).toBe(before);
   });
 });

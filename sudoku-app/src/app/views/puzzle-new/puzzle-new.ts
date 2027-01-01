@@ -16,6 +16,8 @@ import {
   checkCandidatesFor,
 } from '../../core/services/sudoku-scanner';
 import { assessPuzzle, MIN_CLUES, PuzzleAssessment } from '../../core/services/sudoku-validity';
+import { findUniqueSolution } from '../../sudoku/domain/solver/solutions';
+import { SudokuUtils } from '../../core/services/sudoku-utils';
 import {
   GenerateOptions,
   GENERATABLE_TIERS,
@@ -104,6 +106,7 @@ export class PuzzleNewComponent {
     private readonly dataProvider: SudokuDataProvider,
     private readonly builder: SudokuBuilder,
     private readonly scanner: SudokuScanner,
+    private readonly utils: SudokuUtils,
     private readonly router: Router,
   ) {
     this.puzzle = this.builder.getNewPuzzle();
@@ -243,7 +246,14 @@ export class PuzzleNewComponent {
    *  never blocked by its rating: `'Beyond Expert'` is a verdict about the
    *  technique set, not a defect — it saves like any other tier. The board
    *  already marks conflicts live (`validate` is on for this view), so the
-   *  toast is the explanation, not the first notice. */
+   *  toast is the explanation, not the first notice.
+   *
+   *  Before saving, the puzzle's unique solution is derived (the assessment
+   *  just proved it exists) and stamped onto every cell as its `solution` —
+   *  the correct value the solve view's wrong-entry marking compares entries
+   *  against, so the check never needs the solver mid-game. A board whose
+   *  solution cannot be derived (it should not happen behind the gate) saves
+   *  without stamps; the solve view tries lazily when it needs them. */
   protected play() {
     const assessment = assessPuzzle(this.puzzle);
     if (assessment.status === 'conflicting') {
@@ -254,6 +264,10 @@ export class PuzzleNewComponent {
       // the row already shows this note; the toast repeats it verbatim
       this.message = this.noteFor(assessment)?.text ?? null;
       return;
+    }
+    const solution = findUniqueSolution(this.puzzle);
+    if (solution) {
+      this.utils.stampSolution(this.puzzle, solution);
     }
     this.dataProvider.savePuzzle(this.puzzle, assessment.tier ?? undefined);
     this.router.navigate(['play']);

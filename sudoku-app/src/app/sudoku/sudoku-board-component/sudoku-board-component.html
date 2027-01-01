@@ -10,6 +10,7 @@
               [(selectedValue)]="selectedValue"
               [inputMode]="inputMode"
               [conflicting]="conflicts().has(cell)"
+              [wrong]="wrong().has(cell)"
               [hideNotes]="overlay() !== null"
               (edited)="cellEdited(cell)"
               (clicked)="clicked.emit()"

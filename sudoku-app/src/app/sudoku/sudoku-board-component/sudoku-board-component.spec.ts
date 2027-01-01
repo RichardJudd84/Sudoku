@@ -39,6 +39,15 @@ function conflictingPuzzle(): SudokuPuzzle {
   return puzzleWith({ '0,0': '5', '0,1': '5', '8,8': '7' });
 }
 
+/** One wrong entry: r1c1 holds a 5 where the stored solution says 4. Every
+ *  other cell carries no solution — nothing to compare against, nothing ever
+ *  marked (a save the solve view could not derive). */
+function wrongEntryPuzzle(): SudokuPuzzle {
+  const puzzle = puzzleWith({ '0,0': '5' });
+  puzzle[0][0].solution = '4';
+  return puzzle;
+}
+
 /** Strikes `digit` through (`false`) in the given cell indexes — the player's
  *  pencil mark that the digit is NOT a candidate there (written, then crossed
  *  out). Baked into a freshly constructed puzzle, before the cells ever
@@ -176,6 +185,109 @@ describe('SudokuBoardComponent validation', () => {
     fixture.detectChanges();
 
     expect(conflictingCells()).toHaveLength(2);
+  });
+});
+
+describe('SudokuBoardComponent wrong-entry marking', () => {
+  let fixture: ComponentFixture<SudokuBoardComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SudokuBoardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SudokuBoardComponent);
+  });
+
+  /** The 81 cell components in DOM order (row-major). */
+  function cellComponents(): SudokuCellComponent[] {
+    return fixture.debugElement
+      .queryAll(By.directive(SudokuCellComponent))
+      .map((element) => element.componentInstance as SudokuCellComponent);
+  }
+
+  function markedCells(): NodeListOf<Element> {
+    return fixture.nativeElement.querySelectorAll('.conflicting');
+  }
+
+  it('marks wrong entries when markWrong is on', () => {
+    fixture.componentRef.setInput('cells', wrongEntryPuzzle());
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.componentRef.setInput('markWrong', true);
+    fixture.detectChanges();
+
+    // the 5 where the solution says 4 wears the conflict tint (the cell
+    // template binds `conflicting || wrong`)
+    expect(markedCells()).toHaveLength(1);
+    expect(cellComponents()[0].wrong).toBe(true);
+    // every other cell carries no stored solution — nothing to compare
+    // against, so nothing is ever marked
+    expect(cellComponents()[80].wrong).toBe(false);
+  });
+
+  it('leaves the board unmarked when markWrong is off (the default)', () => {
+    fixture.componentRef.setInput('cells', wrongEntryPuzzle());
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    // `markWrong` defaults to false: solving stays paper-like until the
+    // player asks for the check
+    fixture.detectChanges();
+
+    expect(markedCells()).toHaveLength(0);
+    expect(cellComponents().every((cell) => !cell.wrong)).toBe(true);
+  });
+
+  it('marks wrong entries the moment the input turns on mid-session', () => {
+    // the settings toggle arriving while the board is on screen: no edit and
+    // no wholesale replacement — the input change alone must revalidate
+    fixture.componentRef.setInput('cells', wrongEntryPuzzle());
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.detectChanges();
+    expect(markedCells()).toHaveLength(0);
+
+    fixture.componentRef.setInput('markWrong', true);
+    fixture.detectChanges();
+
+    expect(markedCells()).toHaveLength(1);
+  });
+
+  it('revalidates when a cell reports an edit', () => {
+    const puzzle = wrongEntryPuzzle();
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.componentRef.setInput('markWrong', true);
+    fixture.detectChanges();
+    expect(markedCells()).toHaveLength(1);
+
+    // the player corrects the entry to the solution: the mark must lift
+    puzzle[0][0].value = '4';
+    cellComponents()[0].edited.emit();
+    fixture.detectChanges();
+
+    expect(markedCells()).toHaveLength(0);
+
+    // ... and a new wrong entry lands immediately (in-place mutation + the
+    // edited emit — the same idiom the conflict tests use)
+    puzzle[4][4].solution = '7';
+    puzzle[4][4].value = '3';
+    cellComponents()[40].edited.emit();
+    fixture.detectChanges();
+
+    expect(markedCells()).toHaveLength(1);
+  });
+
+  it('revalidates when the cells input is replaced wholesale (a reset)', () => {
+    fixture.componentRef.setInput('cells', wrongEntryPuzzle());
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.componentRef.setInput('markWrong', true);
+    fixture.detectChanges();
+    expect(markedCells()).toHaveLength(1);
+
+    // reset clears the player's entries (and every candidate grid): the wrong
+    // mark goes with them
+    fixture.componentRef.setInput('cells', puzzleWith({}));
+    fixture.detectChanges();
+
+    expect(markedCells()).toHaveLength(0);
   });
 });
 

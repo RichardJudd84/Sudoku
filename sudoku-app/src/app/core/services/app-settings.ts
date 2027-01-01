@@ -3,16 +3,20 @@ import { Injectable, signal } from '@angular/core';
 /**
  * Every user-facing setting the app persists, in one shape.
  *
- * Currently empty — the notes/auto-removal settings that once lived here were
- * removed (notes are always on; candidates are the player's own pencil work).
- * The service stays as the settings foundation: adding a setting is three
- * edits — a field here, a default in {@link AppSettings.DEFAULTS}, and a row
- * in the settings menu. The load path validates every known key, so a save
- * from an older (or newer) version fills in whatever is missing with its
- * default, and a save carrying keys this version no longer knows is dropped.
+ * The notes/auto-removal settings that once lived here were removed (notes
+ * are always on; candidates are the player's own pencil work); the first
+ * setting to return is {@link AppSettingsModel.markWrongEntries}. The load
+ * path validates every known key, so a save from an older (or newer) version
+ * fills in whatever is missing with its default, and a save carrying keys
+ * this version no longer knows is dropped.
  */
 export interface AppSettingsModel {
-  // (no settings yet — the model is the extension point)
+  /** Marks placed entries that differ from the puzzle's solution in the
+   *  solve view, with the same red tint the new-puzzle view uses for
+   *  conflicts. Off by default: the solve view stays paper-like unless the
+   *  player asks for the check. An open hint card marks wrong entries
+   *  regardless — it validates the board before it teaches. */
+  markWrongEntries: boolean;
 }
 
 /**
@@ -27,7 +31,9 @@ export interface AppSettingsModel {
 export class AppSettings {
   private static readonly KEY = 'app_settings';
 
-  private static readonly DEFAULTS: AppSettingsModel = {};
+  private static readonly DEFAULTS: AppSettingsModel = {
+    markWrongEntries: false,
+  };
 
   readonly settings = signal<AppSettingsModel>(AppSettings.load());
 
@@ -64,8 +70,14 @@ export class AppSettings {
       const into = loaded as Record<string, unknown>;
       for (const key of Object.keys(AppSettings.DEFAULTS)) {
         const value = stored[key];
-        // the first typed setting adds its own type check here — a
-        // wrong-typed value falls back to its default, like a missing one
+        // the first typed setting brings its own type check: a wrong-typed
+        // value falls back to its default, like a missing one
+        if (key === 'markWrongEntries') {
+          if (typeof value === 'boolean') {
+            into[key] = value;
+          }
+          continue;
+        }
         if (value !== undefined && value !== null) {
           into[key] = value;
         }

@@ -27,6 +27,11 @@ export class SudokuCellComponent implements OnDestroy {
   /** True while the cell's digit repeats another cell's in its row, column, or
    *  box (set by the board's validation, new-puzzle entry only). */
   @Input() conflicting = false;
+  /** True while the cell's placed digit differs from the stored solution (the
+   *  solve view's wrong-entry marking: the settings toggle, or an open hint
+   *  card). Renders with the same red tint as `conflicting` — wrong is wrong,
+   *  whatever the cause. */
+  @Input() wrong = false;
   /** True while the board hides the player's pencil marks (a hint is on
    *  screen). A dumb display flag — the cell never learns why, and the marks
    *  themselves are never touched: they render again the moment it is false. */

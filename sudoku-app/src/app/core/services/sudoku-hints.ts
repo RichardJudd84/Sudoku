@@ -1,7 +1,7 @@
 import strategiesJson from '../../sudoku/data/strategies.json';
 import { BoardTier, StrategiesData, Strategy, StrategyTier } from '../../sudoku/models/strategy';
 import { SudokuPuzzle } from '../../sudoku/models/sudoku-models';
-import { findConflicts } from '../../sudoku/domain/validation';
+import { findConflicts, isWrongEntry } from '../../sudoku/domain/validation';
 import { createSolveState, TechniqueStep } from '../../sudoku/domain/solver/board';
 import { ChainEnd, shortestChainToPlacement, stepsToNextPlacement } from '../../sudoku/domain/solver/solve';
 
@@ -14,8 +14,14 @@ import { ChainEnd, shortestChainToPlacement, stepsToNextPlacement } from '../../
  * - **Solved** — every cell filled and nothing conflicting: on a saved puzzle
  *   (gated to exactly one solution by the new-puzzle view) that *is* the
  *   solution, so there is nothing left to hint.
- * - **Conflicting** — a placed digit repeats in a row, column, or box: the
- *   board is not a valid work position, so hints wait until it is resolved.
+ * - **Wrong** — an entry differs from the puzzle's stored solution: a chain
+ *   computed over the current board would teach from a position the player
+ *   cannot be in, so hints wait until the wrong entries are resolved (the
+ *   solve view stamps solutions when the puzzle is saved — or lazily, for
+ *   saves that predate the field). This single check is the whole validity
+ *   gate on a stamped board: the solution is conflict-free, so a conflicting
+ *   board always carries at least one wrong entry — conflicts are wrong
+ *   entries, counted by the same message.
  * - **Stuck** — the board is consistent but no technique in the registry can
  *   fire: the technique set is exhausted on this position (the same verdict
  *   the rating calls "stuck" — a limitation of the technique set, not proof
@@ -40,7 +46,7 @@ const techniqueById = new Map<string, Strategy>(
   data.techniques.map((technique) => [technique.id, technique]),
 );
 
-export type HintStatus = 'solved' | 'conflicting' | 'stuck' | 'hint';
+export type HintStatus = 'solved' | 'wrong' | 'stuck' | 'hint';
 
 /** One technique in the chain: its guide content and the step it applies (the
  *  pattern and the eliminations/placements to visualize). */
@@ -54,13 +60,13 @@ export interface HintOption {
 
 export interface HintAssessment {
   status: HintStatus;
-  /** The message for a status that has no hint to show (`solved`,
-   *  `conflicting`, `stuck`) — the hint card renders it in place of the
-   *  technique content — or, on a chain whose chain leads to no digit
-   *  (`chainEnd` not `'placement'`), the explanatory line under the head. */
+  /** The message for a status that has no hint to show (`solved`, `wrong`,
+   *  `stuck`) — the hint card renders it in place of the technique content —
+   *  or, on a chain whose chain leads to no digit (`chainEnd` not
+   *  `'placement'`), the explanatory line under the head. */
   message?: string;
-  /** How many cells conflict (status `conflicting` only). */
-  conflictCount?: number;
+  /** How many entries are wrong (status `wrong` only). */
+  wrongCount?: number;
   /** The chain of steps (status `hint`): the shortest chain the tier allows
    *  when a tier is given, the driver-faithful chain otherwise — in the order
    *  they apply. A one-step chain that places renders as a single-line chain
@@ -93,24 +99,26 @@ export function assessHints(puzzle: SudokuPuzzle, tier?: BoardTier): HintAssessm
   // Completion first, as asked: a filled, conflict-free board is the solution
   // (saved puzzles have exactly one), so a full board needs no hint.
   const filled = puzzle.every((row) => row.every((cell) => cell.value));
-  const conflicts = findConflicts(puzzle);
-  if (filled) {
-    return conflicts.size === 0
-      ? { status: 'solved', message: SOLVED_MESSAGE }
-      : {
-          status: 'conflicting',
-          conflictCount: conflicts.size,
-          message: conflictMessage(conflicts.size),
-        };
+  if (filled && findConflicts(puzzle).size === 0) {
+    return { status: 'solved', message: SOLVED_MESSAGE };
   }
 
-  // Not complete: validity next — a conflicting board is not a position to
-  // reason from, so the hint waits for the entries to be resolved.
-  if (conflicts.size > 0) {
+  // Validity — one check, against the stored solution: an entry that differs
+  // is a digit the player cannot be sure of, and a chain computed over it
+  // would teach from a position that does not exist. This single gate is the
+  // whole validity check: the solution is conflict-free, so a conflicting
+  // board always carries at least one wrong entry — the conflicts are simply
+  // counted as the wrong entries they are. Boards with no stored solutions
+  // (legacy saves the solve view could not derive) mark nothing.
+  const wrong = puzzle.reduce(
+    (count, row) => count + row.filter((cell) => isWrongEntry(cell)).length,
+    0,
+  );
+  if (wrong > 0) {
     return {
-      status: 'conflicting',
-      conflictCount: conflicts.size,
-      message: conflictMessage(conflicts.size),
+      status: 'wrong',
+      wrongCount: wrong,
+      message: wrongMessage(wrong),
     };
   }
 
@@ -199,8 +207,10 @@ const STUCK_MESSAGE =
 const NO_PAYOFF_CHAIN_MESSAGE =
   'This chain of deductions leads to no digit — the position is beyond the techniques in the guide. Try a fresh look, or generate a new puzzle.';
 
-function conflictMessage(count: number): string {
-  return `${count} conflicting cell(s) — resolve them before taking a hint.`;
+function wrongMessage(count: number): string {
+  return count === 1
+    ? '1 wrong entry — resolve it before taking a hint.'
+    : `${count} wrong entries — resolve them before taking a hint.`;
 }
 
 /**

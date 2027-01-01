@@ -41,6 +41,15 @@ export interface ISudokuCell {
    * an explicit choice. Optional, like `needsCheck`.
    */
   checkCandidates?: CellValue[];
+  /**
+   * The cell's correct value: the puzzle's solution digit, stamped onto every
+   * cell when the validated puzzle is saved (the new-puzzle view), or derived
+   * lazily in the solve view for saves from before the field existed. The
+   * solve view's wrong-entry marking (the settings menu's toggle, and any
+   * open hint card) compares placed entries against it. Optional, like
+   * `needsCheck`: saves from before the field existed load unchanged.
+   */
+  solution?: CellValue;
 }
 
 export type SudokuPuzzle = ISudokuCell[][];

@@ -342,10 +342,26 @@ pass simplified the app in the same direction this document was pushing:
   off-screen on an overflowing chain).
 - **The `AppSettings` service and the settings menu stay** as the extension
   point this document's "what the tri-state unlocks" section anticipated:
-  the model is empty (a "No settings yet" placeholder row), and adding a
-  setting is still three edits — a field, a default, a menu row. Legacy
+  the model started empty (a "No settings yet" placeholder row), and adding
+  a setting is still three edits — a field, a default, a menu row. Legacy
   saves carrying `notesActive`/`autoEliminate` drop those keys on load
   (the unknown-key rule), so the persisted shape needs no migration.
+- **The first setting to return is wrong-entry marking** (Jan 2027, the same
+  month): the validated puzzle's unique solution is stamped onto every cell
+  as its `solution` when the puzzle is saved, and the solve view marks
+  entries that differ from it in the conflicts' red tint — **off by default**,
+  the paper-like default standing until the player asks, on through the
+  settings menu's "Mark wrong entries" toggle, and while any hint card is up
+  regardless. The hint's assessment gained a gate before the chain, and the
+  conflicts gate folded into it: completion → **wrong entries** → the chain —
+  a stamped solution is conflict-free, so a conflicting board always carries
+  a wrong entry, and one check against the solution counts them together. The
+  hint validates the board before it teaches, and a wrong entry is not a
+  position to teach from. Saves that predate the `solution` field derive it
+  lazily in the solve view (one bounded search, idempotent); a board whose
+  solution cannot be derived is never marked. The player's marks stay out of
+  it entirely — the gate compares placed digits against the solution, the
+  same structural rule Policy 1 established for hints.
 
 Decision 6 (migration) is unaffected — `migrateLegacyCandidates` still runs
 on load. The chain-length pressure signal (Decision 4) is unaffected: the

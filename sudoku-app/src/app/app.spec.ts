@@ -2,11 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AppSettings } from './core/services/app-settings';
 import { fakeSwUpdate } from './testing/sw-update';
 import { settle } from './testing/settle';
 
 describe('App', () => {
   beforeEach(() => {
+    // the settings menu persists under `app_settings` — start every test from
+    // a clean slate so the toggle's default is the real default
+    localStorage.clear();
     TestBed.configureTestingModule({
       imports: [App],
       // the shell renders the update prompt, which injects SwUpdate
@@ -75,7 +79,7 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.settings-menu')).toBeNull();
   });
 
-  it('opens the settings menu and says it has no settings yet', async () => {
+  it('opens the settings menu with the mark-wrong-entries toggle', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement)
@@ -83,15 +87,47 @@ describe('App', () => {
       ?.click();
     await settle(fixture);
 
-    // the menu is the foundation for future settings (AppSettings is the
-    // persistence seam); with an empty model it says so instead of opening an
-    // empty panel
+    // the model's first setting: one row, a label and a checkbox
     const menu = fixture.nativeElement.querySelector('.settings-menu');
     expect(menu).toBeTruthy();
-    expect(menu.textContent).toContain('No settings yet');
-    // no setting rows to drive — the toggle idiom returns with the first
-    // real setting
-    expect(fixture.nativeElement.querySelector('.settings-menu__toggle')).toBeNull();
+    expect(menu.textContent).toContain('Mark wrong entries');
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+      '.settings-menu__toggle',
+    ) as HTMLInputElement;
+    expect(toggle).toBeTruthy();
+    // off by default: the solve view stays paper-like until asked
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('toggles mark wrong entries from the settings menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    const settings = TestBed.inject(AppSettings);
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+      '.settings-menu__toggle',
+    ) as HTMLInputElement;
+
+    // a real checkbox change event: the handler writes the signal and the
+    // persisted settings (the zoneless app re-renders the box from the signal)
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().markWrongEntries).toBe(true);
+    expect(
+      JSON.parse(localStorage.getItem('app_settings')!).markWrongEntries,
+    ).toBe(true);
+
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().markWrongEntries).toBe(false);
   });
 
   it('closes the settings menu on a tap outside it', async () => {

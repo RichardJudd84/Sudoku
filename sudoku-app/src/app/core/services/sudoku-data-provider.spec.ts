@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { SudokuDataProvider } from './sudoku-data-provider';
 import { SudokuBuilder } from './sudoku-builder';
-import { SudokuPuzzle } from '../../sudoku/models/sudoku-models';
+import { SudokuPuzzle, CellValue } from '../../sudoku/models/sudoku-models';
 
 /**
  * The provider's contract with `localStorage`: one saved puzzle under a single
@@ -27,6 +27,24 @@ describe('SudokuDataProvider', () => {
 
     expect(provider.getPuzzle()).toEqual(puzzle);
     expect(provider.getTier()).toBe('Expert');
+  });
+
+  it('round-trips the stored solutions the wrong-entry marking compares against', () => {
+    // the new-puzzle view stamps the puzzle's unique solution onto every cell
+    // when it saves — the solve view's marking (and the hint's wrong-entry
+    // gate) reads it back from the save, so the field must survive the round
+    // trip through JSON like any other cell field
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        puzzle[r][c].solution = (String(((r * 9 + c) % 9) + 1) as CellValue);
+      }
+    }
+    provider.savePuzzle(puzzle, 'Intermediate');
+
+    const loaded = provider.getPuzzle()!;
+    expect(loaded.every((row) => row.every((cell) => cell.solution != null))).toBe(true);
+    expect(loaded[0][0].solution).toBe(puzzle[0][0].solution);
+    expect(loaded[8][8].solution).toBe(puzzle[8][8].solution);
   });
 
   it('round-trips a puzzle without a tier', () => {

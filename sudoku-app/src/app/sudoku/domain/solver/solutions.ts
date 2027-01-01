@@ -28,6 +28,49 @@ import { ALL_DIGITS, bitOf, boxOf, colOf, idxOf, popcount, rowOf } from './board
  * Pure: the input puzzle is only read, never mutated.
  */
 export function countSolutions(puzzle: SudokuPuzzle, limit = 2): number {
+  return searchSolutions(puzzle, limit);
+}
+
+/**
+ * The puzzle's solution — the unique completion its clues pin down — as a
+ * 9×9 grid of digits 1..9, or `null` when the board does not have exactly
+ * one: no solution, more than one (ambiguous), or a repeated given. The
+ * search runs with the counter's limit of two, so it stops the moment a
+ * second completion shows up — an ambiguous board pays for one extra branch,
+ * not the whole tree.
+ *
+ * The solve view stamps the solution onto the puzzle's cells (`solution`
+ * field) to check the player's entries against it; the same grid the
+ * validity gate proves unique is the one worth storing.
+ *
+ * Pure: the input puzzle is only read, never mutated.
+ */
+export function findUniqueSolution(puzzle: SudokuPuzzle): number[][] | null {
+  const collected: Uint8Array[] = [];
+  const count = searchSolutions(puzzle, 2, (grid) => collected.push(grid));
+  if (count !== 1 || collected.length === 0) {
+    return null;
+  }
+  const first = collected[0];
+  const solution: number[][] = [];
+  for (let row = 0; row < 9; row++) {
+    const line: number[] = [];
+    for (let col = 0; col < 9; col++) {
+      line.push(first[row * 9 + col]);
+    }
+    solution.push(line);
+  }
+  return solution;
+}
+
+/** The shared search: counts the completions up to `limit`, handing every
+ *  solution found to `collect` (a copy of the grid — the search's working
+ *  grid keeps mutating as it backtracks) when given. */
+function searchSolutions(
+  puzzle: SudokuPuzzle,
+  limit: number,
+  collect?: (grid: Uint8Array) => void,
+): number {
   const grid = new Uint8Array(81); // 0 = empty, 1..9 placed
   const rows = new Uint16Array(9); // bit d-1 set = digit d used in the row
   const cols = new Uint16Array(9);
@@ -74,6 +117,10 @@ export function countSolutions(puzzle: SudokuPuzzle, limit = 2): number {
     }
     if (best === -1) {
       count++;
+      // A copy, not the working grid: it keeps mutating as the search
+      // backtracks, and every solution found is worth keeping when the
+      // caller collects them (findUniqueSolution).
+      if (collect) collect(grid.slice());
       return;
     }
 

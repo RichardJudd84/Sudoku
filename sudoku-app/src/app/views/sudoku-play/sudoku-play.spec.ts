@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { SudokuPlayComponent } from './sudoku-play';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
 import { SudokuBuilder } from '../../core/services/sudoku-builder';
+import { AppSettings } from '../../core/services/app-settings';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { StrategyTier } from '../../sudoku/models/strategy';
 
@@ -497,16 +498,24 @@ describe('SudokuPlayComponent', () => {
       expect(card()).not.toBeNull();
     });
 
-    it('withholds hints on a conflicting board and says how many cells conflict', async () => {
+    it('withholds hints on a conflicting board and counts its wrong entries', async () => {
+      // the two 5s conflict with each other — and against the stamped
+      // solution (the cyclic grid's row 0 starts 1, 2) both are wrong
+      // entries: the one validity gate counts them together
       const board = new SudokuBuilder().getNewPuzzle();
       board[0][0].value = '5';
       board[0][0].readonly = true;
       board[0][1].value = '5';
       board[0][1].readonly = true;
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          board[r][c].solution = String((3 * (r % 3) + Math.floor(r / 3) + c) % 9 + 1) as CellValue;
+        }
+      }
       await rebuildWith(board);
       pressHint();
       expect(fixture.nativeElement.querySelector('.hint__message')?.textContent).toContain(
-        '2 conflicting',
+        '2 wrong entries',
       );
     });
 
@@ -567,6 +576,148 @@ describe('SudokuPlayComponent', () => {
       expect(card()).not.toBeNull();
       pressHint();
       expect(card()).toBeNull();
+    });
+  });
+
+  /**
+   * The wrong-entry contract: the solve view marks placed entries that differ
+   * from the puzzle's stored solution — off by default (paper-like), on by the
+   * settings menu's toggle, and while a hint card is up regardless (the hint
+   * validates the board before it teaches, and the marking follows the setting
+   * alone once it closes). A save that predates the `solution` field gets its
+   * solution derived lazily, once, when the marking needs it.
+   */
+  describe('wrong-entry marking', () => {
+    /** The completed cyclic grid's digit at (row, col) — the same pattern the
+     *  completed-board fixtures use, and the solution every cell carries. */
+    function cyclicDigit(row: number, col: number): CellValue {
+      return String((3 * (row % 3) + Math.floor(row / 3) + col) % 9 + 1) as CellValue;
+    }
+
+    /** A sparse board: three givens in row 1 (1, 2, 3) and one editable entry
+     *  at r2c1 — a 5 where the stored solution says 4, and nothing conflicts
+     *  (row 2 holds only that entry, column 2 only r1c2's 2, and the box holds
+     *  1, 2, 3). Every cell carries the completed cyclic grid as its stored
+     *  solution — what the new-puzzle view stamps when it saves a validated
+     *  puzzle. (The board is deliberately not unique on its own: the stamps,
+     *  not the givens, carry the solution.) */
+    function wrongEntryPuzzle(): SudokuPuzzle {
+      const board = new SudokuBuilder().getNewPuzzle();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          board[r][c].solution = cyclicDigit(r, c);
+        }
+      }
+      board[0][0].value = '1';
+      board[0][0].readonly = true;
+      board[0][1].value = '2';
+      board[0][1].readonly = true;
+      board[0][2].value = '3';
+      board[0][2].readonly = true;
+      // wrong: the solution says 4 — and nothing conflicts
+      board[1][0].value = '5';
+      return board;
+    }
+
+    /** Rebuilds the fixture around the wrong-entry puzzle. */
+    async function rebuild() {
+      await TestBed.resetTestingModule();
+      puzzle = wrongEntryPuzzle();
+      await configureWith('Intermediate');
+      fixture = TestBed.createComponent(SudokuPlayComponent);
+      fixture.detectChanges();
+    }
+
+    function markedCells(): NodeListOf<Element> {
+      return fixture.nativeElement.querySelectorAll('.conflicting');
+    }
+
+    function pressHint() {
+      (fixture.nativeElement.querySelector('app-hint-control button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(async () => {
+      await rebuild();
+    });
+
+    it('leaves the board clean by default — the solve view stays paper-like', () => {
+      // the wrong entry is there (r2c1 holds a 5 where the solution says 4),
+      // but nothing is marked until the player asks for the check
+      expect(markedCells()).toHaveLength(0);
+    });
+
+    it('marks wrong entries when the setting is on', () => {
+      TestBed.inject(AppSettings).update({ markWrongEntries: true });
+      fixture.detectChanges();
+
+      // the wrong entry wears the conflict tint; the givens (and the empty
+      // cells) stay clean
+      expect(markedCells()).toHaveLength(1);
+      const cells = fixture.nativeElement.querySelectorAll('app-sudoku-cell');
+      expect(
+        (cells[9].querySelector('button') as HTMLButtonElement).classList.contains('conflicting'),
+      ).toBe(true);
+    });
+
+    it('marks wrong entries while a hint is up, even with the setting off', () => {
+      pressHint();
+
+      // the gate speaks (the next test covers its message), and the board
+      // marks the wrong entry while the card is up — the hint validates the
+      // board before it teaches
+      expect(markedCells()).toHaveLength(1);
+
+      // closing the card hands the marking back to the setting — off, so the
+      // board is clean again
+      (fixture.nativeElement.querySelector('.hint__close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(markedCells()).toHaveLength(0);
+    });
+
+    it('withholds the hint on a board with wrong entries', () => {
+      pressHint();
+
+      // the card names how many entries to resolve before it will teach
+      expect(fixture.nativeElement.querySelector('.hint__message')?.textContent).toContain(
+        '1 wrong entry',
+      );
+      // no chain: a position with wrong entries is not one to reason from
+      expect(fixture.nativeElement.querySelector('.hint__chip')).toBeNull();
+    });
+
+    it('derives the solution lazily for a save that predates the field', async () => {
+      // a legacy save: every cell blank of `solution` (the new-puzzle view
+      // stamps from now on, but older saves carry none). The board is unique
+      // — the completed grid minus one cell — so the solve view derives its
+      // solution the first time the marking needs one, and the next autosave
+      // persists the stamps.
+      const board = new SudokuBuilder().getNewPuzzle();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          board[r][c].value = cyclicDigit(r, c);
+          board[r][c].readonly = true;
+        }
+      }
+      board[4][4].value = null;
+      board[4][4].readonly = false;
+      await TestBed.resetTestingModule();
+      puzzle = board;
+      await configureWith('Intermediate');
+      fixture = TestBed.createComponent(SudokuPlayComponent);
+      fixture.detectChanges();
+
+      expect(puzzle.every((row) => row.every((cell) => !cell.solution))).toBe(true);
+
+      // the toggle is the first thing that needs the solution — and deriving
+      // it is one bounded search, run once (idempotent afterwards)
+      TestBed.inject(AppSettings).update({ markWrongEntries: true });
+      fixture.detectChanges();
+
+      expect(puzzle.every((row) => row.every((cell) => cell.solution != null))).toBe(true);
+      // the derived solution completes the board: the hole's digit is the one
+      // the completed grid holds there
+      expect(puzzle[4][4].solution).toBe(cyclicDigit(4, 4));
     });
   });
 });

@@ -475,6 +475,27 @@ describe('PuzzleNewComponent play gating', () => {
     expect(router.navigate).toHaveBeenCalledWith(['play']);
   });
 
+  it('stamps the puzzle\'s solution onto every cell before saving', async () => {
+    // the solve view's wrong-entry marking (and the hint's wrong-entry gate)
+    // compares entries against the stored solution — so Play derives the
+    // unique completion once and stamps every cell with it, and the solver
+    // never runs mid-game
+    await scan(SAMPLE_1);
+
+    pressPlay();
+
+    const puzzle = fixture.componentInstance.puzzle;
+    expect(puzzle.every((row) => row.every((cell) => cell.solution != null))).toBe(true);
+    // the stamps agree with the clues: a given's stored solution is the given
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (puzzle[r][c].readonly) {
+          expect(puzzle[r][c].solution).toBe(puzzle[r][c].value);
+        }
+      }
+    }
+  });
+
   it('blocks play while entered clues conflict, and lets the resolved puzzle through', () => {
     const puzzle = fixture.componentInstance.puzzle;
     // two 5s side by side in row 0: the board marks the pair live

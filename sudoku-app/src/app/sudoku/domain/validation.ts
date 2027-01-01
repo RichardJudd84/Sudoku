@@ -1,5 +1,20 @@
 import { CellValue, ISudokuCell, SudokuPuzzle } from '../models/sudoku-models';
 
+/**
+ * Wrong-entry detection: a cell whose placed digit differs from the cell's
+ * stored solution (the `solution` field stamped onto the puzzle when it was
+ * validated and saved).
+ *
+ * Pure domain rule — no Angular, no state. A cell is only wrong when it has
+ * BOTH a placed value and a stored solution to compare against: a save that
+ * carries no solutions (pre-solution saves the solve view could not derive)
+ * simply marks nothing. Pencil marks are never checked — placed values only,
+ * like conflicts.
+ */
+export function isWrongEntry(cell: ISudokuCell): boolean {
+  return cell.value != null && cell.solution != null && cell.value !== cell.solution;
+}
+
 /** A unit of the board — a row, a column, or a 3×3 box — in which a digit is
  *  repeated. */
 export type SudokuUnit = 'row' | 'column' | 'box';

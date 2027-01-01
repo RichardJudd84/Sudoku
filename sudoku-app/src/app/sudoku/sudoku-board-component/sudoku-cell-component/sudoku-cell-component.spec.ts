@@ -419,6 +419,18 @@ describe('SudokuCellComponent', () => {
       const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
       expect(button.classList.contains('conflicting')).toBe(true);
     });
+
+    it('marks a wrong entry with the same tint as a conflict', () => {
+      // wrong entries wear the conflict styling — the template binds
+      // `conflicting || wrong`, so the solve view's marking (driven by the
+      // board's `markWrong` input) reads like every other problem
+      fixture.componentRef.setInput('inputMode', 'VALUE');
+      fixture.componentRef.setInput('wrong', true);
+      fixture.detectChanges();
+
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      expect(button.classList.contains('conflicting')).toBe(true);
+    });
   });
 
   describe('tap wiring', () => {

@@ -12,6 +12,7 @@ import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faBookOpen, faGear } from '@fortawesome/free-solid-svg-icons';
 import { StrategiesOverlay } from '../../services/strategies-overlay';
+import { AppSettings } from '../../services/app-settings';
 
 @Component({
   selector: 'header-component',
@@ -24,12 +25,23 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   faGear = faGear;
 
   protected readonly strategies = inject(StrategiesOverlay);
+  protected readonly settings = inject(AppSettings);
 
   protected title = '';
 
   /** Whether the settings menu is open. Owned here (not the service): the
    *  menu's open state is a view concern, its contents are the settings. */
   protected settingsOpen = false;
+
+  /** The menu's "mark wrong entries" toggle: a template event handler, so
+   *  the write's signal update re-renders the checkbox without any manual
+   *  marking (the zoneless app's contract — gotcha 9 only bites native
+   *  listeners and promise continuations). */
+  protected onMarkWrongEntriesChange(event: Event): void {
+    this.settings.update({
+      markWrongEntries: (event.target as HTMLInputElement).checked,
+    });
+  }
 
   private outsideClick?: (event: MouseEvent) => void;
   private readonly host: HTMLElement;

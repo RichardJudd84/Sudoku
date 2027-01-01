@@ -6,9 +6,11 @@ import { TechniqueStep } from '../../sudoku/domain/solver/board';
 import { solve } from '../../sudoku/domain/solver/solve';
 
 /**
- * The hint engine's gate contract: completion first, then validity, then the
- * chain of techniques to the next digit. The solver sees placed digits only —
- * pencil marks never feed a hint, in any shape.
+ * The hint engine's gate contract: completion first, then validity — the one
+ * check is entries against the stored solution (conflicts included: the
+ * solution is conflict-free) — then the chain of techniques to the next digit.
+ * The solver sees placed digits only — pencil marks never feed a hint, in any
+ * shape.
  */
 
 function emptyPossibleValues(): IPossibleValues {
@@ -109,6 +111,28 @@ function mixedFireGrid(): number[][] {
   ];
 }
 
+/** A sparse board: row 0's givens (1..9), the rest empty — the wrong-entry
+ *  gate's fixture. Stamped with the completed grid as the solution, an entry
+ *  at r2c1 (index 9) can be wrong without conflicting anything: row 1 holds
+ *  only that entry, column 1 holds only row 0's 2, and the box holds 1, 2, 3.
+ *  The completed grid's digit there is 4. */
+function sparseGrid(): number[][] {
+  const grid = fullGrid().map((row) => row.map(() => 0));
+  grid[0] = fullGrid()[0];
+  return grid;
+}
+
+/** Stamps `grid` as every cell's stored solution — what the new-puzzle view
+ *  does when it saves a validated puzzle (the solve view does it lazily for
+ *  legacy saves). */
+function stampSolution(puzzle: SudokuPuzzle, grid: number[][]): void {
+  puzzle.forEach((row, r) =>
+    row.forEach((cell, c) => {
+      cell.solution = String(grid[r][c]) as CellValue;
+    }),
+  );
+}
+
 describe('assessHints — gates', () => {
   it('reports a solved board as solved — nothing left to hint', () => {
     const assessment = assessHints(toPuzzle(fullGrid()));
@@ -134,27 +158,81 @@ describe('assessHints — gates', () => {
     expect(assessment.status).toBe('stuck');
   });
 
-  it('reports conflicting cells with their count, hints withheld', () => {
-    // two 5s side by side in row 0 — the board is not a position to reason from
+  it('withholds a conflicting board as wrong entries — the solution subsumes conflicts', () => {
+    // two 5s side by side in row 0: conflicting with each other, and wrong
+    // against the stamped solution (the row's digits are 1 and 2) — one
+    // validity gate, one message, every disagreeing entry counted
     const grid = fullGrid().map((row) => row.map(() => 0));
     grid[0][0] = 5;
     grid[0][1] = 5;
-    const assessment = assessHints(toPuzzle(grid));
-    expect(assessment.status).toBe('conflicting');
-    expect(assessment.conflictCount).toBe(2);
-    expect(assessment.message).toContain('2');
+    const puzzle = toPuzzle(grid);
+    stampSolution(puzzle, fullGrid());
+    const assessment = assessHints(puzzle);
+    expect(assessment.status).toBe('wrong');
+    expect(assessment.wrongCount).toBe(2);
+    expect(assessment.message).toContain('2 wrong entries');
     expect(assessment.chain).toBeUndefined();
   });
 
-  it('checks completion first: a full board that conflicts is conflicting, not solved', () => {
-    // swap two cells of the completed grid: filled, but the swap breaks rows
+  it('checks completion first: a full board that conflicts is wrong entries, not solved', () => {
+    // swap two cells of the completed grid: filled, but the swap breaks rows —
+    // completion needs a conflict-free board, and against the stamped
+    // solution the two swapped cells are wrong entries
     const grid = fullGrid();
     const tmp = grid[0][0];
     grid[0][0] = grid[0][1];
     grid[0][1] = tmp;
-    const assessment = assessHints(toPuzzle(grid));
-    expect(assessment.status).toBe('conflicting');
-    expect(assessment.conflictCount).toBeGreaterThan(0);
+    const puzzle = toPuzzle(grid);
+    stampSolution(puzzle, fullGrid());
+    const assessment = assessHints(puzzle);
+    expect(assessment.status).toBe('wrong');
+    expect(assessment.wrongCount).toBe(2);
+  });
+
+  it('holds the gate when every entry matches the stored solution', () => {
+    // the sparse board with the completed grid stamped as its solutions and
+    // no player entries: nothing is wrong, so the gate stays out of the way
+    // (whatever the solver says about the thin board)
+    const puzzle = toPuzzle(sparseGrid());
+    stampSolution(puzzle, fullGrid());
+    const assessment = assessHints(puzzle);
+    expect(assessment.status).not.toBe('wrong');
+    expect(assessment.wrongCount).toBeUndefined();
+  });
+
+  it('gates the hint on a wrong entry, with its count', () => {
+    // r2c1 holds a 5 where the stored solution says 4 — and nothing conflicts
+    // (the fixture's shape): the chain would teach from a position the player
+    // cannot be in, so it is withheld
+    const puzzle = toPuzzle(sparseGrid());
+    stampSolution(puzzle, fullGrid());
+    puzzle[1][0].value = '5';
+    const assessment = assessHints(puzzle);
+    expect(assessment.status).toBe('wrong');
+    expect(assessment.wrongCount).toBe(1);
+    expect(assessment.message).toContain('1 wrong entry');
+    expect(assessment.chain).toBeUndefined();
+  });
+
+  it('counts every wrong entry', () => {
+    // two wrong entries, neither conflicting with the other
+    const puzzle = toPuzzle(sparseGrid());
+    stampSolution(puzzle, fullGrid());
+    puzzle[1][0].value = '5'; // solution: 4
+    puzzle[1][1].value = '7'; // solution: 5
+    const assessment = assessHints(puzzle);
+    expect(assessment.status).toBe('wrong');
+    expect(assessment.wrongCount).toBe(2);
+    expect(assessment.message).toContain('2 wrong entries');
+  });
+
+  it('marks nothing wrong on a save with no stored solutions', () => {
+    // a legacy save the solve view could not derive a solution for: there is
+    // nothing to compare entries against, so the gate never fires
+    const puzzle = toPuzzle(sparseGrid());
+    puzzle[1][0].value = '5';
+    const assessment = assessHints(puzzle);
+    expect(assessment.status).not.toBe('wrong');
   });
 });
 
@@ -240,7 +318,7 @@ describe('assessHints — the chain', () => {
     expect(assessment.chain).toBeUndefined();
   });
 
-  it('keeps the message gates — solved and conflicting boards carry no chain', () => {
+  it('keeps the message gates — solved and wrong boards carry no chain', () => {
     const solved = assessHints(toPuzzle(fullGrid()), 'Novice');
     expect(solved.status).toBe('solved');
     expect(solved.chain).toBeUndefined();
@@ -248,10 +326,11 @@ describe('assessHints — the chain', () => {
     const grid = fullGrid().map((row) => row.map(() => 0));
     grid[0][0] = 5;
     grid[0][1] = 5;
-    const conflicting = assessHints(toPuzzle(grid), 'Novice');
-    expect(conflicting.status).toBe('conflicting');
-    expect(conflicting.conflictCount).toBe(2);
-    expect(conflicting.chain).toBeUndefined();
+    const puzzle = toPuzzle(grid);
+    stampSolution(puzzle, fullGrid());
+    const wrong = assessHints(puzzle, 'Novice');
+    expect(wrong.status).toBe('wrong');
+    expect(wrong.chain).toBeUndefined();
   });
 
   it('ignores pencil marks — the hint depends on placed digits only', () => {

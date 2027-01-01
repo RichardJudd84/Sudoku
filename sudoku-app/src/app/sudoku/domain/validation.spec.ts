@@ -1,5 +1,5 @@
 import { CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
-import { findConflicts } from './validation';
+import { findConflicts, isWrongEntry } from './validation';
 
 const noMarks = (): IPossibleValues => ({
   1: null,
@@ -101,5 +101,42 @@ describe('findConflicts', () => {
     puzzle[0][1].possibleValues['4'] = true;
     puzzle[1][1].possibleValues['4'] = true;
     expect(findConflicts(puzzle).size).toBe(0);
+  });
+});
+
+describe('isWrongEntry', () => {
+  it('marks a placed digit that differs from the stored solution', () => {
+    const puzzle = puzzleWith({ '0,0': '4' });
+    puzzle[0][0].solution = '7';
+    expect(isWrongEntry(puzzle[0][0])).toBe(true);
+  });
+
+  it('leaves a placed digit that matches the stored solution alone', () => {
+    const puzzle = puzzleWith({ '0,0': '4' });
+    puzzle[0][0].solution = '4';
+    expect(isWrongEntry(puzzle[0][0])).toBe(false);
+  });
+
+  it('marks nothing on an empty cell, whatever its solution', () => {
+    // an empty cell is not an entry — wrongness needs a placed value
+    const puzzle = puzzleWith({});
+    puzzle[0][0].solution = '7';
+    expect(isWrongEntry(puzzle[0][0])).toBe(false);
+  });
+
+  it('marks nothing on a cell with no stored solution', () => {
+    // a save the solve view could not derive a solution for: nothing to
+    // compare against, so nothing is ever wrong
+    const puzzle = puzzleWith({ '0,0': '4' });
+    expect(isWrongEntry(puzzle[0][0])).toBe(false);
+  });
+
+  it('ignores pencil marks', () => {
+    // placed values only, like conflicts: a candidate beside the stored
+    // solution is never wrong
+    const puzzle = puzzleWith({});
+    puzzle[0][0].solution = '4';
+    puzzle[0][0].possibleValues['4'] = false;
+    expect(isWrongEntry(puzzle[0][0])).toBe(false);
   });
 });

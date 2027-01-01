@@ -13,6 +13,8 @@ import { faChevronDown, faChevronUp } from '@fortawesome/free-solid-svg-icons';
 import { Router } from '@angular/router';
 import { SaveOnNav } from '../../core/guards/save-on-nav-guard';
 import { assessHints, HintAssessment, HintOption } from '../../core/services/sudoku-hints';
+import { findUniqueSolution } from '../../sudoku/domain/solver/solutions';
+import { AppSettings } from '../../core/services/app-settings';
 import { TechniqueStep } from '../../sudoku/domain/solver/board';
 
 @Component({
@@ -37,10 +39,10 @@ export class SudokuPlayComponent implements SaveOnNav {
   tier: BoardTier | undefined;
   /** The hint card's content: what the hint button last assessed — the chain
    *  of techniques to the next placement, or the message for a board that has
-   *  nothing to hint (solved, conflicting, or stuck for the technique set).
-   *  `null` — the card is closed. Recomputed on every press (never cached: the
-   *  board may have changed) and cleared by ✕, Escape, a touch of the board, a
-   *  board edit, or a reset. */
+   *  nothing to hint (solved, wrong entries, or stuck for the technique set).
+   *  `null` — the card is closed. Recomputed on every press
+   *  (never cached: the board may have changed) and cleared by ✕, Escape, a
+   *  touch of the board, a board edit, or a reset. */
   hint: HintAssessment | null = null;
   /** The technique the board is visualizing — the selected chip of
    *  `hint.chain`: the payoff (the placement the chain leads to) unless the
@@ -62,6 +64,7 @@ export class SudokuPlayComponent implements SaveOnNav {
   constructor(
     private readonly dataProvider: SudokuDataProvider,
     private readonly utils: SudokuUtils,
+    private readonly settings: AppSettings,
     private readonly router: Router,
     private readonly cdr: ChangeDetectorRef,
     private readonly elementRef: ElementRef<HTMLElement>,
@@ -91,15 +94,20 @@ export class SudokuPlayComponent implements SaveOnNav {
 
   /** The hint button: opens the card with a fresh assessment, or closes it when
    *  it is already open (a toggle). The assessment runs the solver over the
-   *  current board — completion first, then validity, then the chain of
-   *  techniques to the next placement: the shortest the saved tier allows (a
-   *  hint never teaches above the puzzle's band), the driver-faithful trace
-   *  when there is no tier or the bounded search finds nothing. */
+   *  current board — completion first, then validity (every entry checked
+   *  against the stored solution; conflicts are wrong entries, the solution
+   *  being conflict-free), then the chain of techniques to the next placement:
+   *  the shortest the saved tier allows (a hint never teaches above the
+   *  puzzle's band), the driver-faithful trace when there is no tier or the
+   *  bounded search finds nothing. */
   protected showHint() {
     if (this.hint !== null) {
       this.dismissHint();
       return;
     }
+    // the gate compares entries against the stored solution — derive it for
+    // saves that predate the field before assessing (idempotent, cheap)
+    this.ensureSolutions();
     this.hint = assessHints(this.puzzle, this.tier);
     // the card opens on the payoff — the placement the chain leads to — or,
     // when the chain leads to no digit, on its first chip (the story reads
@@ -141,7 +149,7 @@ export class SudokuPlayComponent implements SaveOnNav {
   /** Expands or collapses the card's reading material: the selected chip's
    *  details (name, tier, conclusion) and its technique description. The head
    *  and the chip strip are always visible — this only controls the body. A
-   *  no-op on the message card (solved / conflicting / stuck): there is no
+   *  no-op on the message card (solved / wrong entries / stuck): there is no
    *  technique to expand. */
   protected toggleHintBody() {
     if (this.activeOption === null) {
@@ -171,6 +179,41 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  (any touch of the puzzle dismisses it, editing or not). */
   protected onBoardEdited() {
     this.dismissHint();
+  }
+
+  /** Whether the board marks wrong entries: the settings menu's toggle, or an
+   *  open hint card regardless (the hint validates the board before it
+   *  teaches — wrong entries highlighted while it is up, and the marking
+   *  follows the setting alone once it closes). A template binding, so the
+   *  settings signal write re-renders it without any manual marking; the
+   *  getter's side effect is idempotent and cheap (see {@link
+   *  ensureSolutions}), and it runs before the board's `markWrong` input is
+   *  set in the same change-detection pass — the board's revalidation sees
+   *  the stamped solutions. */
+  protected get markWrong(): boolean {
+    if (this.settings.settings().markWrongEntries || this.hint !== null) {
+      this.ensureSolutions();
+      return true;
+    }
+    return false;
+  }
+
+  /** Derives the puzzle's solution for saves that predate the `solution`
+   *  field: the new-puzzle view stamps every cell when it saves a validated
+   *  puzzle, but a save from before the field existed carries none — and the
+   *  wrong-entry marking (and the hint's wrong-entry gate) needs them. One
+   *  bounded search (the same counter the validity gate runs, stopping at two
+   *  solutions); a board whose solution cannot be derived — it should not
+   *  happen behind the Play gate — stays unstamped, and nothing is ever
+   *  marked wrong against a solution that does not exist. In place: the next
+   *  autosave persists the stamps. */
+  private ensureSolutions() {
+    if (this.puzzle.length === 0 || this.puzzle.some((row) => row.some((cell) => !cell.solution))) {
+      const solution = findUniqueSolution(this.puzzle);
+      if (solution) {
+        this.utils.stampSolution(this.puzzle, solution);
+      }
+    }
   }
 
   /** The chain's chips — the card's strip. A getter so the template never has
