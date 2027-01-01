@@ -1,4 +1,4 @@
-import { CandidateMark, CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
+import { CandidateMark, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
 import { cellValues } from '../models/sudoku-constants';
 
 /**
@@ -7,9 +7,9 @@ import { cellValues } from '../models/sudoku-constants';
  * A candidate slot is tri-state: `null` (untouched — nothing written),
  * `true` (the player wrote the digit as a candidate), `false` (the player
  * struck it through). A fresh board is 81 blank mark grids, exactly like
- * paper; writing and striking are the player's explicit acts. Auto-
- * elimination strikes **written** (`true`) slots only — you never cross out
- * a candidate you never wrote. These are pure rules — no Angular, no state.
+ * paper; writing, striking, and erasing are the player's explicit acts — the
+ * board never touches the marks on its own. These are pure rules — no
+ * Angular, no state.
  */
 
 /** Blanks every candidate slot — the fresh-board and reset default (a fresh
@@ -17,40 +17,6 @@ import { cellValues } from '../models/sudoku-constants';
 export function clearAllMarks(possibleValues: IPossibleValues): void {
   for (const value of cellValues) {
     possibleValues[value] = null;
-  }
-}
-
-/** Removes `digit` from the written candidate sets of every cell in the row,
- *  column, and box that `(row, col)` occupies — a placed digit can never again
- *  be a candidate in a unit it occupies. Only slots the player actually
- *  wrote (`true`) are struck to `false`; untouched (`null`) slots are left
- *  blank — the strike never writes into a cell the player never marked. The
- *  source cell itself is included: its own candidate list is meaningless while
- *  it holds a value, and striking there too keeps the board self-consistent if
- *  the value is cleared again. Mutates in place; malformed rows/cells are
- *  skipped, never thrown on. */
-export function eliminateDigitInUnits(
-  puzzle: SudokuPuzzle,
-  row: number,
-  col: number,
-  digit: CellValue,
-): void {
-  const eliminate = (r: number, c: number): void => {
-    const cell: ISudokuCell | undefined = puzzle[r]?.[c];
-    if (cell?.possibleValues && cell.possibleValues[digit] === true) {
-      cell.possibleValues[digit] = false;
-    }
-  };
-  for (let i = 0; i < 9; i++) {
-    eliminate(row, i);
-    eliminate(i, col);
-  }
-  const boxRow = Math.floor(row / 3) * 3;
-  const boxCol = Math.floor(col / 3) * 3;
-  for (let r = boxRow; r < boxRow + 3; r++) {
-    for (let c = boxCol; c < boxCol + 3; c++) {
-      eliminate(r, c);
-    }
   }
 }
 

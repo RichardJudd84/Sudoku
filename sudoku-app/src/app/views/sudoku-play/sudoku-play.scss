@@ -34,12 +34,12 @@
 /* The hint card: an expander sitting in its own space between the controls and
    the board. 16px below the controls (the difficulty row, when present, sits
    between them) and 8px above the board. Collapsed it is just the head + the
-   conclusion; the expanded body (see .hint__body) floats over the board from
-   here, so expanding never moves the head or pushes the grid down. It is the
-   dropdown's containing block (position: relative) and deliberately carries no
-   max-height/overflow of its own — those would clip the absolutely-positioned
-   panel. The border picks up the hint colour so the card and the board's
-   visualization read as one. */
+   chain's conclusions; the expanded body (see .hint__body) floats over the
+   board from here, so expanding never moves the head or pushes the grid down.
+   It is the dropdown's containing block (position: relative) and deliberately
+   carries no max-height/overflow of its own — those would clip the
+   absolutely-positioned panel. The border picks up the hint colour so the card
+   and the board's visualization read as one. */
 .hint__card {
   position: relative;
   flex: none;
@@ -72,17 +72,12 @@
   box-shadow: 0 4px 8px rgb(0 0 0 / 0.25);
 }
 
-/* The head row: technique name + tier chip + the actions. Tapping it (when a
-   technique is active — the message card is text-only) expands or collapses
-   the body. */
+/* The head row: the card's name ("Next digit" / "Deduction chain" / "Hint") +
+   the actions (chevron + ✕). */
 .hint__head {
   display: flex;
   align-items: center;
   gap: 8px;
-
-  &.expandable {
-    cursor: pointer;
-  }
 }
 
 .hint__name {
@@ -125,71 +120,13 @@
   line-height: 1.45;
 }
 
-/* The step's conclusion — what the technique does, in plain language
-   ("Place 7 at r4c5"; "Remove candidate 3 from r2c2, r5c8"), in the hint
-   colour so it ties to the board's visualization. Always visible, collapsed
-   or not: it is what the player acts on. */
-.hint__conclusion {
-  margin: 6px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--hintColor);
-}
-
 .hint__message {
   margin: 6px 0 0;
   font-size: 13px;
   line-height: 1.45;
 }
 
-/* What the player's own marks say about the step (notes on — Policy 1): one
-   line per confirmation or discrepancy, under the conclusion. A confirmation
-   wears the placement green (their deduction, validated); a discrepancy the
-   check amber (a note to reconcile — the same "needs a look" colour as a
-   flagged scan), never the conflict crimson (the board itself is fine). */
-.hint__annotations {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.hint__annotation {
-  font-size: 12px;
-  line-height: 1.4;
-  padding-left: 14px;
-  position: relative;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 6px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-  }
-
-  &[data-kind='confirmed'] {
-    color: var(--hintPlaceColor);
-
-    &::before {
-      background-color: var(--hintPlaceColor);
-    }
-  }
-
-  &[data-kind='discrepancy'] {
-    color: var(--checkColor);
-
-    &::before {
-      background-color: var(--checkColor);
-    }
-  }
-}
-
-/* The chain card (notes off): the driver's chain of deductions as a numbered
+/* The chain card: the driver's chain of deductions as a numbered
    list — each line a tappable button (technique name + its tier pill + the
    plain-language conclusion), the selected line wearing the hint colour. When
    the chain ends
@@ -295,32 +232,6 @@
   font-size: 12px;
   line-height: 1.4;
   color: #444444;
-}
-
-/* The alternatives strip: every firing technique, as tier-coloured chips (the
-   global .difficulty-chip pastels via data-tier) the player can pick from;
-   the selected one wears the hint colour as its border. One row that scrolls
-   horizontally — a board where twenty techniques fire must not wrap into a
-   wall of chips (that is what pushed the board off the phone's screen). */
-.hint__alternatives {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 6px;
-  margin-top: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.hint__alternative {
-  flex: none;
-  border: 2px solid transparent;
-  cursor: pointer;
-  font-family: inherit;
-
-  &.selected {
-    border-color: var(--hintColor);
-    font-weight: 700;
-  }
 }
 
 .board__container {

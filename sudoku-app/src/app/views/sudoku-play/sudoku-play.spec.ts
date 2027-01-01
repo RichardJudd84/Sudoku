@@ -3,10 +3,8 @@ import { provideRouter, Router } from '@angular/router';
 import { SudokuPlayComponent } from './sudoku-play';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
 import { SudokuBuilder } from '../../core/services/sudoku-builder';
-import { AppSettings } from '../../core/services/app-settings';
 import { CellValue, SudokuPuzzle } from '../../sudoku/models/sudoku-models';
 import { StrategyTier } from '../../sudoku/models/strategy';
-import { settle } from '../../testing/settle';
 
 /**
  * The solve view's difficulty contract: it never runs the solver — the tier is
@@ -123,11 +121,10 @@ describe('SudokuPlayComponent', () => {
 
   /**
    * The hint flow: the lightbulb button assesses the current board —
-   * completion first, then validity, then the hint for the notes setting:
-   * notes OFF (the default — the page is closed) carries the chain of
-   * techniques to the next digit; notes ON shows the next single step. The
-   * card closes via ✕, Escape, a touch of the board, a board edit, a reset,
-   * or the button again.
+   * completion first, then validity, then the chain of techniques to the next
+   * digit (the shortest the saved tier allows; pencil marks are never
+   * consulted). The card closes via ✕, Escape, a touch of the board, a board
+   * edit, a reset, or the button again.
    */
   describe('hint flow', () => {
     /** A valid completed grid (the cyclic pattern), every cell a readonly given. */
@@ -156,11 +153,11 @@ describe('SudokuPlayComponent', () => {
     /** A synthetic multi-step board (the cyclic grid with most clues removed —
      *  not uniqueness-verified; the hint engine needs only that the technique
      *  set makes progress). Neither a hidden nor a naked single fires on the
-     *  position, so the notes-off chain walks an elimination-only technique
-     *  before the first placement. The tier-capped search's shortest path is a
-     *  Naked Pair elimination (r9c9 loses 1 and 2) unlocking the Hidden Single
-     *  that places 2 at r7c9 — two steps, where the driver's own greedy trace
-     *  walked six (Pointing ×2 → Claiming ×2 → Naked Pair → Hidden Single). */
+     *  position, so the chain walks an elimination-only technique before the
+     *  first placement. The tier-capped search's shortest path is a Naked Pair
+     *  elimination (r9c9 loses 1 and 2) unlocking the Hidden Single that places
+     *  2 at r7c9 — two steps, where the driver's own greedy trace walked six
+     *  (Pointing ×2 → Claiming ×2 → Naked Pair → Hidden Single). */
     function multiStepChainPuzzle(): SudokuPuzzle {
       const grid = [
         [0, 0, 3, 0, 0, 0, 0, 0, 9],
@@ -189,9 +186,9 @@ describe('SudokuPlayComponent', () => {
      *  pattern: unique, but the technique set fires exactly one technique (an
      *  ALS-XZ elimination) and exhausts without placing a digit — the
      *  no-payoff chain fixture, and the sharpest one that exists (measured: no
-     *  unique no-payoff position with a longer chain). One step is the point:
-     *  the chain card still renders — the one-step degradation applies only to
-     *  chains that end in a placement. */
+     *  unique no-payoff position with a longer chain). The chain card still
+     *  renders for a one-step chain that places nothing — the "Deduction
+     *  chain" head and the explanatory message. */
     function noPayoffPuzzle(): SudokuPuzzle {
       const grid = [
         [0, 0, 0, 0, 0, 0, 0, 1, 2],
@@ -254,42 +251,45 @@ describe('SudokuPlayComponent', () => {
       );
     });
 
-    it('shows the next technique — name, tier chip, conclusion — and visualizes it', async () => {
+    it('shows the one-step chain to the next digit — name, tier chip, conclusion — and visualizes it', async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
 
-      // the first firing technique in registry order: hidden single
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Hidden Single');
-      const cardChip = fixture.nativeElement.querySelector('.hint__card .difficulty-chip');
-      expect(cardChip?.textContent.replace(/\s+/g, ' ').trim()).toBe('Novice · 1.5');
-      expect(fixture.nativeElement.querySelector('.hint__conclusion')?.textContent).toContain(
+      // the hole is one technique away: the chain is a single line — the same
+      // card shape as a longer chain, no degradation
+      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Next digit');
+      const lines = chainLines();
+      expect(lines).toHaveLength(1);
+      expect(lines[0].querySelector('.hint__chain-technique')?.textContent).toBe('Hidden Single');
+      // the line carries its technique's difficulty pill — the same tier
+      // vocabulary as the difficulty row above the board
+      expect(
+        lines[0]
+          .querySelector('.hint__chain-title .difficulty-chip')
+          ?.textContent?.trim(),
+      ).toBe('Novice');
+      expect(lines[0].querySelector('.hint__chain-conclusion')?.textContent).toContain(
         'Place 9 at r5c5',
       );
+      // the single line is the payoff — the placement the chain leads to —
+      // and the card opens on it
+      expect(lines[0].classList.contains('payoff')).toBe(true);
+      expect(lines[0].classList.contains('selected')).toBe(true);
 
       // the board visualizes the step: the placement cell is ringed
       expect(fixture.nativeElement.querySelector('.hint__overlay')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__ring')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__digit')?.textContent).toBe('9');
     });
 
-    it('with notes off, a one-step chain degrades to the single-step card', async () => {
-      // the default settings are notes-off — and the hole is one technique
-      // away: there is no path to show, so the chain card falls back to the
-      // step card (the tests above run through exactly this fallback)
-      await rebuildWith(nearlySolvedPuzzle());
-      pressHint();
-      expect(fixture.nativeElement.querySelector('.hint__chain')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Hidden Single');
-    });
-
-    it('with notes off, shows the chain to the next digit — the page is closed', async () => {
+    it('shows the chain to the next digit — the tier-capped path, numbered', async () => {
       await rebuildWith(multiStepChainPuzzle());
       pressHint();
 
       // the chain card: a "Next digit" head, the numbered path, and the
-      // chevron to the selected line's description (collapsed) — no technique
-      // name, no conclusion paragraph, no alternatives strip
+      // chevron to the selected line's description (collapsed) — the chain's
+      // own lines are the card's content
       expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Next digit');
-      expect(fixture.nativeElement.querySelector('.hint__conclusion')).toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__toggle')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
 
@@ -411,12 +411,10 @@ describe('SudokuPlayComponent', () => {
       expect(fixture.nativeElement.querySelector('.hint__body')).toBeNull();
     });
 
-    it('with notes off, shows the whole chain and explains it leads to no digit', async () => {
+    it('shows the whole chain and explains it leads to no digit', async () => {
       // The Platinum Blonde mid-trace fixture: the technique set fires exactly
       // one elimination and exhausts without placing — the card carries the
       // step, the explanatory message under an honest head, and no payoff.
-      // One step is the point: the chain card still renders — the one-step
-      // degradation applies only to chains that end in a placement.
       await rebuildWith(noPayoffPuzzle());
       pressHint();
 
@@ -454,137 +452,32 @@ describe('SudokuPlayComponent', () => {
       expect(steps[0].classList.contains('dimmed')).toBe(false);
     });
 
-    it('with notes on, the hint is the next single step — not the chain', async () => {
-      // gotcha 22: the settings are read once at construction, so the save is
-      // seeded before the component is created
-      localStorage.setItem('app_settings', JSON.stringify({ notesActive: true, autoEliminate: false }));
-      await rebuildWith(multiStepChainPuzzle());
-      pressHint();
-
-      // the step card on the same board that showed a chain with notes off:
-      // the first technique that fires (Pointing, registry order), with its
-      // tier chip, its conclusion, and the chevron to expand
-      expect(fixture.nativeElement.querySelector('.hint__chain')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Pointing');
-      const cardChip = fixture.nativeElement.querySelector('.hint__card .difficulty-chip');
-      expect(cardChip?.textContent.replace(/\s+/g, ' ').trim()).toBe('Intermediate · 2.6');
-      expect(fixture.nativeElement.querySelector('.hint__conclusion')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__toggle')).not.toBeNull();
-
-      // and the board visualizes that single step
-      expect(fixture.nativeElement.querySelector('.hint__overlay')).not.toBeNull();
-    });
-
-    it('closes the card when notes toggle mid-hint — the shape follows the setting', async () => {
-      // the notes-on tests above seeded a save; start from the defaults
-      // (notes off) so the card opens as the chain card
-      localStorage.clear();
-      await rebuildWith(multiStepChainPuzzle());
-      pressHint();
-      expect(fixture.nativeElement.querySelector('.hint__chain')).not.toBeNull();
-
-      // the player flips notes on (the settings menu's switch): the card's
-      // shape follows the notes setting, so the chain card computed under the
-      // old setting is stale — the effect closes it
-      TestBed.inject(AppSettings).update({ notesActive: true });
-      await settle(fixture);
-      expect(fixture.nativeElement.querySelector('.hint__card')).toBeNull();
-
-      // an unrelated settings write does not close the card — only the notes
-      // transition does (re-open, flip autoEliminate, the card stays). The
-      // re-opened card is the step card now (notes on), so the chain list is
-      // gone but the technique name is the same (Pointing fires first either
-      // way — the driver is the same).
-      pressHint();
-      expect(fixture.nativeElement.querySelector('.hint__chain')).toBeNull();
-      expect(fixture.componentInstance.hint!.chain).toBeUndefined();
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Pointing');
-      TestBed.inject(AppSettings).update({ autoEliminate: true });
-      await settle(fixture);
-      expect(fixture.nativeElement.querySelector('.hint__card')).not.toBeNull();
-    });
-
-    it('with notes on, the card confirms the player\'s own naked single', async () => {
-      // gotcha 22: seed the settings before the component is created
-      localStorage.setItem('app_settings', JSON.stringify({ notesActive: true, autoEliminate: false }));
-      const board = nearlySolvedPuzzle();
-      // the player's own shortlist on the hole (r5c5): 9, and only 9 — the
-      // technique that fires places exactly that, so the card confirms it
-      board[4][4].possibleValues['9'] = true;
-      await rebuildWith(board);
-      pressHint();
-
-      const annotations = fixture.nativeElement.querySelectorAll('.hint__annotation');
-      expect(annotations).toHaveLength(1);
-      expect((annotations[0] as HTMLElement).getAttribute('data-kind')).toBe('confirmed');
-      expect(annotations[0].textContent).toContain('Confirmed');
-      expect(annotations[0].textContent).toContain('r5c5');
-
-      // the placement is still stated — the confirmation sits under it
-      expect(fixture.nativeElement.querySelector('.hint__conclusion')?.textContent).toContain(
-        'Place 9 at r5c5',
-      );
-    });
-
-    it('with notes on, the card surfaces a clash when the player struck the digit the technique places', async () => {
-      localStorage.setItem('app_settings', JSON.stringify({ notesActive: true, autoEliminate: false }));
-      const board = nearlySolvedPuzzle();
-      // the player struck 9 on the hole — the technique places it there: a
-      // discrepancy the card names instead of silently contradicting
-      board[4][4].possibleValues['9'] = false;
-      await rebuildWith(board);
-      pressHint();
-
-      const annotations = fixture.nativeElement.querySelectorAll('.hint__annotation');
-      expect(annotations).toHaveLength(1);
-      expect((annotations[0] as HTMLElement).getAttribute('data-kind')).toBe('discrepancy');
-      expect(annotations[0].textContent).toContain('You struck 9 at r5c5');
-    });
-
-    it('starts collapsed — the head and the conclusion, not the body', async () => {
+    it('starts collapsed — the head and the chain, not the body', async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
 
-      // collapsed: the player acts on the head + conclusion alone
+      // collapsed: the player acts on the head + the chain's lines alone
       expect(fixture.nativeElement.querySelector('.hint__name')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__conclusion')).not.toBeNull();
+      expect(chainLines()).toHaveLength(1);
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__alternative')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__body')).toBeNull();
     });
 
-    it('expands on the head and collapses again on the chevron', async () => {
+    it('the chevron expands the line\'s description and collapses it again', async () => {
       await rebuildWith(nearlySolvedPuzzle());
       pressHint();
 
-      // tapping the head reveals the reading material
-      (fixture.nativeElement.querySelector('.hint__head') as HTMLElement).click();
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.hint__description')).not.toBeNull();
-      expect(
-        fixture.nativeElement.querySelectorAll('.hint__alternative').length,
-      ).toBeGreaterThanOrEqual(2);
+      // the chevron reveals the selected line's reading material
+      expandHint();
+      expect(fixture.nativeElement.querySelector('.hint__body')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__description')?.textContent).toBe(
+        'A digit that can go in only one cell of a unit (row, column, or box), even though that cell holds other candidates as well. The digit must go there, and the cell\'s other candidates can be removed.',
+      );
 
       // the chevron collapses it again
       expandHint();
       expect(fixture.nativeElement.querySelector('.hint__description')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__alternative')).toBeNull();
-    });
-
-    it('lets the player pick another firing technique', async () => {
-      await rebuildWith(nearlySolvedPuzzle());
-      pressHint();
-      expandHint();
-
-      const alternatives = fixture.nativeElement.querySelectorAll('.hint__alternative');
-      expect(alternatives.length).toBeGreaterThanOrEqual(2);
-      expect(alternatives[0].classList.contains('selected')).toBe(true);
-
-      (alternatives[1] as HTMLButtonElement).click();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.hint__name')?.textContent).toBe('Naked Single');
-      expect(alternatives[0].classList.contains('selected')).toBe(false);
-      expect(alternatives[1].classList.contains('selected')).toBe(true);
+      expect(fixture.nativeElement.querySelector('.hint__body')).toBeNull();
     });
 
     it('says a full board is already solved', async () => {

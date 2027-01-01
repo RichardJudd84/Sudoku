@@ -22,35 +22,13 @@
   </button>
 
   @if (settingsOpen) {
+    <!-- The settings menu — kept as the foundation for future settings
+         (AppSettings is the persistence seam); it has no rows yet, so it
+         says so instead of opening an empty panel. -->
     <div class="settings-menu" role="menu" aria-label="Settings">
       <div class="settings-menu__row">
-        <span class="settings-menu__label">Notes (pencil marks)</span>
-        <button
-          type="button"
-          class="settings-menu__toggle"
-          [class.settings-menu__toggle--on]="settings.notesActive"
-          role="switch"
-          [attr.aria-checked]="settings.notesActive"
-          (click)="updateSetting({ notesActive: !settings.notesActive })"
-        >
-          <span class="settings-menu__knob"></span>
-        </button>
+        <span class="settings-menu__label">No settings yet</span>
       </div>
-      @if (settings.notesActive) {
-        <div class="settings-menu__row settings-menu__row--nested">
-          <span class="settings-menu__label">Remove candidates automatically</span>
-          <button
-            type="button"
-            class="settings-menu__toggle"
-            [class.settings-menu__toggle--on]="settings.autoEliminate"
-            role="switch"
-            [attr.aria-checked]="settings.autoEliminate"
-            (click)="updateSetting({ autoEliminate: !settings.autoEliminate })"
-          >
-            <span class="settings-menu__knob"></span>
-          </button>
-        </div>
-      }
     </div>
   }
 </div>

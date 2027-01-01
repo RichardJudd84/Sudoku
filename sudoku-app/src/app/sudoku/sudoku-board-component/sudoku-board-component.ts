@@ -8,7 +8,6 @@ import {
   OnDestroy,
   Output,
   SimpleChanges,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -19,9 +18,7 @@ import { faPenToSquare } from '@fortawesome/free-regular-svg-icons';
 import { faPencil, faPen } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { SudokuValidator } from '../../core/services/sudoku-validator';
-import { AppSettings } from '../../core/services/app-settings';
 import { CellConflicts } from '../domain/validation';
-import { eliminateDigitInUnits } from '../domain/notes';
 import { TechniqueStep } from '../domain/solver/board';
 
 /** A cell's centre in overlay grid units (the overlay's viewBox is 9×9, so one
@@ -158,15 +155,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  circle, the cells it eliminates circled and slashed in red, the other
    *  dead cells struck. While a hint is up the player's pencil marks are
    *  hidden (the board tells the cells via `hideNotes` — a dumb flag; the
-   *  marks themselves are never touched) — as they are whenever the notes
-   *  setting is off. `undefined` — the default — draws nothing. */
+   *  marks themselves are never touched). `undefined` — the default — draws
+   *  nothing. */
   @Input() hint?: TechniqueStep;
   /** The whole chain of steps to visualize at once (the chain card's board
    *  surface): every step's shapes are drawn together — the selected step
    *  (`hintSelected`) at full strength, every other faded back — so the player
    *  sees every deduction leading to the next digit, not just the line they
-   *  are reading. Takes precedence over `hint` when non-empty; the step card
-   *  and the one-step degraded card keep the single `hint` input. */
+   *  are reading. Takes precedence over `hint` when non-empty. */
   @Input() hintChain?: TechniqueStep[];
   /** Which chain step (`hintChain`) is selected — drawn at full strength, the
    *  rest dimmed. Clamped into the chain's range; 0 — the first step — by
@@ -200,7 +196,7 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  together, the selected step (`selected: true`) at full strength and the
    *  others faded back — or a single `hint` step as one selected overlay.
    *  Recomputed whenever `hint`/`hintChain`/`hintSelected`/`cells` changes;
-   *  `null` draws nothing — and while it is null no hint is up, so the
+   *  `null` draws nothing — and while it is non-null a hint is up, so the
    *  template hides the player's pencil marks (the hint's own shapes
    *  represent every elimination independently; the marks are never
    *  touched). */
@@ -208,42 +204,17 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
 
   private readonly host: HTMLElement;
   private readonly validator = inject(SudokuValidator);
-  protected readonly settings = inject(AppSettings);
   private resizeObserver?: ResizeObserver;
   private lastBoardSide = -1;
-  /** The auto-elimination state as of the last effect run — the retroactive
-   *  pass below fires only on an off→on transition (the player switched
-   *  auto-removal on mid-game), never on a mount that was born into it. */
-  private autoEliminatesBefore = this.autoEliminates;
 
   constructor(private readonly elRef: ElementRef<HTMLElement>) {
     this.host = elRef.nativeElement;
-    // Auto-elimination switched on mid-game (the settings menu): the digits
-    // already on the board never fired an edit event, so their candidates
-    // would linger — run the wholesale pass over them now. The settings write
-    // that triggered this effect also dirtied this view (its template reads
-    // them), and view effects run before the cell views refresh, so the
-    // cleaned sets render in the same tick — no manual marking anywhere.
-    effect(() => {
-      const autoEliminates = this.autoEliminates;
-      const was = this.autoEliminatesBefore;
-      this.autoEliminatesBefore = autoEliminates;
-      if (autoEliminates && !was) {
-        this.eliminateAllPlacedValues();
-      }
-    });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['cells']) {
-      // the board was replaced wholesale (a load, a scan, a reset): the placed
-      // digits arrive without ever firing a cell's `edited` event, so run the
-      // elimination pass over all of them — a loaded puzzle's givens would
-      // otherwise linger as live candidates in their units
-      this.eliminateAllPlacedValues();
-    }
-    // a wholesale replacement can carry new conflicts, and the hint's cells
-    // may have changed under it: revalidate and rebuild
+    // a wholesale replacement (a load, a scan, a reset) can carry new
+    // conflicts, and the hint's cells may have changed under it: revalidate
+    // and rebuild
     this.revalidate();
     this.rebuildHint();
   }
@@ -267,32 +238,7 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     this.selectedValue = value;
   }
 
-  /** The input mode the board actually behaves in: pencil mode is reachable
-   *  only while notes are active (the `notesActive` setting). With notes off
-   *  the marks are hidden and the toggle is locked to values — a stale
-   *  `POSSIBLE_VALUES` input degrades to `VALUE` until notes come back on,
-   *  when the player's last intent resumes. */
-  protected get effectiveInputMode(): InputMode {
-    return this.inputMode === 'POSSIBLE_VALUES' && !this.settings.notesActive
-      ? 'VALUE'
-      : this.inputMode;
-  }
-
-  /** The mode toggle's tooltip: says why the button is dead while the notes
-   *  setting is off (the only state that locks it outside clue entry).
-   *  `null` otherwise — no tooltip. */
-  protected get modeToggleTitle(): string | null {
-    return !this.settings.notesActive && this.effectiveInputMode !== 'PUZZLE'
-      ? 'Notes are off — turn them on in Settings'
-      : null;
-  }
-
   protected inputModeControlClicked() {
-    // locked while notes are off (the button is disabled there too — this is
-    // the belt to its braces)
-    if (!this.settings.notesActive) {
-      return;
-    }
     switch (this.inputMode) {
       case 'VALUE': {
         this.inputMode = 'POSSIBLE_VALUES';
@@ -305,83 +251,11 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     }
   }
 
-  /** A cell's placed value changed (tap, key, or the check picker): auto-
-   *  eliminate the digit from its units where the settings call for it,
-   *  revalidate the whole board, and let consumers know (see `edited`). */
+  /** A cell's placed value changed (tap, key, or the check picker): revalidate
+   *  the whole board and let consumers know (see `edited`). */
   protected cellEdited(cell: ISudokuCell): void {
-    this.eliminatePlacedValue(cell);
     this.revalidate();
     this.edited.emit();
-  }
-
-  /** Whether the settings call for the board to rule placed digits out of
-   *  candidate sets (auto-elimination): value mode only — puzzle entry
-   *  constructs a puzzle, it does not solve one — and only with notes on,
-   *  where the `autoEliminate` setting decides. With notes off the page is
-   *  closed: the board never touches the marks (what the player wrote before
-   *  switching stays as they left it — the solver and the hint overlay need
-   *  no hidden sets, and the notes-off hint carries the reasoning as a chain). */
-  private get autoEliminates(): boolean {
-    if (this.effectiveInputMode !== 'VALUE') {
-      return false;
-    }
-    return this.settings.notesActive && this.settings.autoEliminate;
-  }
-
-  /** Auto-elimination on a single placed value: a digit placed in a cell can
-   *  never again be a candidate in its row, column, or box, so every written
-   *  (`true`) mark of that digit in those units is struck through (see
-   *  `eliminateDigitInUnits`) — untouched slots stay blank; the strike never
-   *  writes into a candidate the player never wrote. Clearing a value strikes
-   *  nothing — the strikes are deliberate and stay. */
-  private eliminatePlacedValue(cell: ISudokuCell): void {
-    if (!this.autoEliminates) {
-      return;
-    }
-    const digit = cell.value;
-    if (!digit) {
-      return;
-    }
-    const index = this.indexOf(cell);
-    if (index < 0) {
-      return;
-    }
-    eliminateDigitInUnits(this.cells, Math.floor(index / 9), index % 9, digit);
-  }
-
-  /** The wholesale-replacement half of auto-elimination: every written
-   *  candidate of every placed digit on a freshly-set board is struck. A
-   *  loaded puzzle's givens — and any wholesale replacement — never fire a
-   *  cell's `edited` event, so without this pass their digits' written marks
-   *  would linger. The same pass runs retroactively when auto-elimination is
-   *  switched on mid-game (the constructor's effect): the digits already
-   *  placed never fired an edit either. Same gates as a single edit (see
-   *  `autoEliminates`); untouched (`null`) slots are never written into. */
-  private eliminateAllPlacedValues(): void {
-    if (!this.autoEliminates) {
-      return;
-    }
-    for (let row = 0; row < this.cells.length; row++) {
-      for (let col = 0; col < this.cells[row].length; col++) {
-        const digit = this.cells[row][col].value;
-        if (digit) {
-          eliminateDigitInUnits(this.cells, row, col, digit);
-        }
-      }
-    }
-  }
-
-  /** The board index of a cell (row-major), or -1 when it is not on this
-   *  board — the cells are plain objects shared by reference, so identity is
-   *  the only handle back to coordinates. */
-  private indexOf(cell: ISudokuCell): number {
-    for (let row = 0; row < this.cells.length; row++) {
-      const col = this.cells[row].indexOf(cell);
-      if (col >= 0) {
-        return row * 9 + col;
-      }
-    }
-    return -1;
   }
 
   private revalidate(): void {

@@ -5,6 +5,8 @@ paper-like experience, and the hint system built on top of the new model. It is
 the full record of a design conversation (Dec 2026); the decisions below are
 **settled** and all three phases have **shipped** (see the phasing section).
 This supersedes the all-alive candidate model shipped in `38865be`.
+**A later simplification (Jan 2027) superseded parts of this record — see the
+postscript at the end.**
 
 The idea started from an observation about real solvers: people don't reach for
 pencil marks until they *have to* — usually when several eliminations must land
@@ -282,3 +284,48 @@ was safe to build first.
   timer — the hint button remains its only on-demand solver pass.
 - Notes and auto-elimination default **off**; the app is paper sudoku unless
   the player opts in.
+
+---
+
+## Postscript — the simplification (Jan 2027)
+
+The product goal above survived; the mechanism around it did not. A later
+pass simplified the app in the same direction this document was pushing:
+**notes are now always on, and the hint is always the chain.** What changed:
+
+- **Decision 2 is superseded — there is no notes-off state.** The
+  `notesActive` setting is gone: marks are always shown (the one exception is
+  a hint on screen — the overlay's own shapes represent every elimination
+  independently), and the pencil/square mode toggle is always reachable
+  (disabled only in `PUZZLE` mode, for clue entry). The "page is closed"
+  state existed to protect a paper-like default; with the setting gone, the
+  paper-like default *is* the only state.
+- **Decision 3 is superseded — auto-removal is gone entirely.** The
+  `autoEliminate` setting, the board's per-placement and wholesale
+  elimination passes, and `eliminateDigitInUnits` were removed. Writing a
+  candidate and striking it through are the player's explicit pencil acts,
+  full stop — the tri-state model (Decision 1) and its tap cycle
+  (`null → true → false → null`) remain, untouched.
+- **Decision 5 is superseded — the step card is gone.** `assessHints` lost
+  its `mode` parameter: it always returns the chain to the next digit
+  (Decision 4's shape, now the only shape), and the player's marks are never
+  consulted — the solver sees placed digits only, in every mode. The step
+  card, its annotations (`notesForStep`, `StepAnnotation`), and the
+  alternatives strip were removed; a one-step chain ending in a placement
+  renders as a plain one-line chain card, not a degraded compact card.
+  Policy 1's insight — truth deduces, notes never corrupt a hint — is now
+  structural rather than a presentation filter: nothing reads the marks at
+  all.
+- **Decision 4's tier cap stays.** Hints still never teach above the
+  puzzle's tier (`allowedForTier`), and a missing tier or 'Beyond Expert'
+  still falls back to the driver-faithful trace.
+- **The `AppSettings` service and the settings menu stay** as the extension
+  point this document's "what the tri-state unlocks" section anticipated:
+  the model is empty (a "No settings yet" placeholder row), and adding a
+  setting is still three edits — a field, a default, a menu row. Legacy
+  saves carrying `notesActive`/`autoEliminate` drop those keys on load
+  (the unknown-key rule), so the persisted shape needs no migration.
+
+Decision 6 (migration) is unaffected — `migrateLegacyCandidates` still runs
+on load. The chain-length pressure signal (Decision 4) is unaffected: the
+chain *is* the signal, and it is now the only card.

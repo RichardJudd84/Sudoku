@@ -7,7 +7,6 @@ import { settle } from './testing/settle';
 
 describe('App', () => {
   beforeEach(() => {
-    localStorage.clear(); // hermetic: the settings service reads the save at construction
     TestBed.configureTestingModule({
       imports: [App],
       // the shell renders the update prompt, which injects SwUpdate
@@ -76,7 +75,7 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.settings-menu')).toBeNull();
   });
 
-  it('toggles the notes setting from the menu and persists it', async () => {
+  it('opens the settings menu and says it has no settings yet', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement)
@@ -84,29 +83,15 @@ describe('App', () => {
       ?.click();
     await settle(fixture);
 
-    const toggle = fixture.nativeElement.querySelector(
-      '.settings-menu__toggle',
-    ) as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    // the nested auto-eliminate row is hidden while notes are off
-    expect(fixture.nativeElement.querySelector('.settings-menu__row--nested')).toBeNull();
-
-    toggle.click();
-    await settle(fixture);
-
-    expect(fixture.nativeElement.querySelector('.settings-menu__toggle')?.getAttribute('aria-checked')).toBe('true');
-    // notes on: the auto-eliminate setting surfaces — off by default, the
-    // paper-like experience the player opts out of by switching it on
-    const nested = fixture.nativeElement.querySelector(
-      '.settings-menu__row--nested .settings-menu__toggle',
-    ) as HTMLButtonElement;
-    expect(nested).toBeTruthy();
-    expect(nested.getAttribute('aria-checked')).toBe('false');
-    // and the write landed in localStorage under the settings key
-    expect(JSON.parse(localStorage.getItem('app_settings')!)).toEqual({
-      notesActive: true,
-      autoEliminate: false,
-    });
+    // the menu is the foundation for future settings (AppSettings is the
+    // persistence seam); with an empty model it says so instead of opening an
+    // empty panel
+    const menu = fixture.nativeElement.querySelector('.settings-menu');
+    expect(menu).toBeTruthy();
+    expect(menu.textContent).toContain('No settings yet');
+    // no setting rows to drive — the toggle idiom returns with the first
+    // real setting
+    expect(fixture.nativeElement.querySelector('.settings-menu__toggle')).toBeNull();
   });
 
   it('closes the settings menu on a tap outside it', async () => {

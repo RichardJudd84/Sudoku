@@ -16,27 +16,22 @@
 }
 <!-- The hint card: an expander sitting in its own space between the controls
      and the board (16px above, 8px below — see the SCSS). Collapsed, the head
-     (technique name + tier chip) and the step's conclusion are all the player
-     needs to act on, and the board's visualization stays fully visible.
-     Tapping the head (or the chevron) expands the body — the technique's
-     description and the other firing techniques as a horizontally scrolling
-     chip strip — which drops over the board as a floating panel (absolute,
-     anchored to the card) instead of pushing the board down, so the head never
-     moves and the grid stays put beneath. The chain card (notes off) expands
-     the same way through its chevron — the selected line's technique
-     description, no alternatives strip. Closes via ✕, Escape, the hint
-     button again, any touch of the board (editing or not), or a reset. -->
+     and the chain's conclusions are all the player needs to act on, and the
+     board's visualization stays fully visible. Tapping the chevron expands the
+     body — the selected line's technique description — which drops over the
+     board as a floating panel (absolute, anchored to the card) instead of
+     pushing the board down, so the head never moves and the grid stays put
+     beneath. Closes via ✕, Escape, the hint button again, any touch of the
+     board (editing or not), or a reset. -->
 @if (hint) {
   <div class="hint__card" role="status">
     @if (hint.chain) {
-      <!-- The chain card (notes off — the page is closed): the driver's chain
-           of deductions, numbered, each line a technique — its name, its
-           difficulty tier's pill, and its plain-language conclusion. Tapping a
-           line selects it — the board draws the WHOLE
-           chain at once, the selected step at full strength and every other
-           faded back — and the chevron reveals that line's technique
-           description (the same reading material the step card's body carries;
-           no alternatives strip — the chain's own lines are the alternatives).
+      <!-- The chain card: the driver's chain of deductions, numbered, each
+           line a technique — its name, its difficulty tier's pill, and its
+           plain-language conclusion. Tapping a line selects it — the board
+           draws the WHOLE chain at once, the selected step at full strength
+           and every other faded back — and the chevron reveals that line's
+           technique description (the chain's own lines are the alternatives).
            When the chain ends at a placement, the last line is the payoff —
            highlighted in the placement green under the "Next digit" head; when
            the chain leads to no digit (the technique set ran out), the head
@@ -100,90 +95,32 @@
         </div>
       }
     } @else {
-      <div class="hint__head" [class.expandable]="activeOption !== null" (click)="toggleHintBody()">
-        @if (activeOption) {
-          <span class="hint__name">{{ activeOption.technique.name }}</span>
-          <span
-            class="difficulty-chip"
-            [attr.data-tier]="activeOption.technique.difficulty.tier"
-            >{{ activeOption.technique.difficulty.tier }} ·
-            {{ activeOption.technique.difficulty.rating }}</span
-          >
-        } @else {
-          <span class="hint__name">Hint</span>
-        }
+      <!-- The message card: nothing to hint (solved, conflicting, or stuck for
+           the technique set) — the assessment's message, nothing else. -->
+      <div class="hint__head">
+        <span class="hint__name">Hint</span>
         <span class="hint__actions">
-          @if (activeOption) {
-            <button
-              type="button"
-              class="hint__toggle"
-              [attr.aria-expanded]="hintExpanded"
-              [attr.aria-label]="hintExpanded ? 'collapse the hint' : 'expand the hint'"
-              (click)="$event.stopPropagation(); toggleHintBody()"
-            >
-              <fa-icon [icon]="hintExpanded ? faChevronUp : faChevronDown"></fa-icon>
-            </button>
-          }
           <button
             type="button"
             class="hint__close"
             aria-label="dismiss the hint"
-            (click)="$event.stopPropagation(); dismissHint()"
+            (click)="dismissHint()"
           >
             &#10005;
           </button>
         </span>
       </div>
-      @if (activeOption) {
-        <p class="hint__conclusion">{{ activeOption.conclusion }}</p>
-        <!-- What the player's own marks say about this step (notes on —
-             Policy 1): confirmations of their deductions and discrepancies
-             between the step and their notes. Absent when the marks are
-             silent about the step. -->
-        @if (activeOption.annotations && activeOption.annotations.length > 0) {
-          <ul class="hint__annotations" aria-label="Your notes on this step">
-            @for (annotation of activeOption.annotations; track $index) {
-              <li class="hint__annotation" [attr.data-kind]="annotation.kind">
-                {{ annotation.message }}
-              </li>
-            }
-          </ul>
-        }
-      } @else {
-        <p class="hint__message">{{ hint.message }}</p>
-      }
-      @if (hintExpanded && activeOption) {
-        <div class="hint__body">
-          <p class="hint__description">{{ activeOption.technique.description }}</p>
-          @if (hint.options && hint.options.length > 1) {
-            <div class="hint__alternatives" aria-label="Techniques that fire on this board">
-              @for (option of hint.options; track option.strategyId) {
-                <button
-                  type="button"
-                  class="difficulty-chip hint__alternative"
-                  [attr.data-tier]="option.technique.difficulty.tier"
-                  [class.selected]="option === activeOption"
-                  (click)="chooseHint(option)"
-                >
-                  {{ option.technique.name }}
-                </button>
-              }
-            </div>
-          }
-        </div>
-      }
+      <p class="hint__message">{{ hint.message }}</p>
     }
   </div>
 }
 <div class="board__container">
-  <!-- The board's visualization follows the card: in chain mode the WHOLE
-       chain renders at once (`hintChain` + `hintSelected` — the selected line
-       at full strength, the rest dimmed); the step card and the one-step
-       degraded card keep the single-step `hint` binding (`hintChain` is empty
-       there, so the board falls through to it). -->
+  <!-- The board's visualization follows the card: the WHOLE chain renders at
+       once (`hintChain` + `hintSelected` — the selected line at full strength,
+       the rest dimmed, the payoff exempt). The message card leaves both empty,
+       so the board draws nothing. -->
   <app-sudoku-board
     [cells]="puzzle"
-    [hint]="activeOption?.step"
     [hintChain]="chainSteps"
     [hintSelected]="selectedChainIndex"
     (edited)="onBoardEdited()"

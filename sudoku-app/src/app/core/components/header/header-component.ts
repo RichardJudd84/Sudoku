@@ -12,7 +12,6 @@ import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faBookOpen, faGear } from '@fortawesome/free-solid-svg-icons';
 import { StrategiesOverlay } from '../../services/strategies-overlay';
-import { AppSettings, AppSettingsModel } from '../../services/app-settings';
 
 @Component({
   selector: 'header-component',
@@ -25,7 +24,6 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   faGear = faGear;
 
   protected readonly strategies = inject(StrategiesOverlay);
-  protected readonly settings = inject(AppSettings);
 
   protected title = '';
 
@@ -107,11 +105,5 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
       document.removeEventListener('click', this.outsideClick);
       this.outsideClick = undefined;
     }
-  }
-
-  /** Applies a settings patch (the menu's toggles). Signal-backed writes
-   *  re-render the menu and the board in one pass. */
-  protected updateSetting(patch: Partial<AppSettingsModel>): void {
-    this.settings.update(patch);
   }
 }

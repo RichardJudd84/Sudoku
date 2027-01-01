@@ -1,5 +1,13 @@
 [
   {
+    "date": "2027-01-01",
+    "title": "Notes always on",
+    "notes": [
+      "Pencil marks are always available now — the Settings toggle and the \"Remove candidates automatically\" option are gone, and the board never touches your marks: writing, striking, and erasing candidates are always your own doing.",
+      "The hint button always shows the chain of techniques that leads to the next digit — the shortest one your puzzle's difficulty tier allows — with every step drawn on the board at once."
+    ]
+  },
+  {
     "date": "2026-12-31",
     "title": "Smart pencil marks",
     "notes": [

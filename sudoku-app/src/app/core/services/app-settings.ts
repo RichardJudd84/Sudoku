@@ -3,33 +3,23 @@ import { Injectable, signal } from '@angular/core';
 /**
  * Every user-facing setting the app persists, in one shape.
  *
- * Adding a setting is three edits: a field here, a default in
- * {@link AppSettings.DEFAULTS}, and a row in the settings menu — the load
- * path validates every known key, so a save from an older (or newer) version
- * fills in whatever is missing with its default.
+ * Currently empty — the notes/auto-removal settings that once lived here were
+ * removed (notes are always on; candidates are the player's own pencil work).
+ * The service stays as the settings foundation: adding a setting is three
+ * edits — a field here, a default in {@link AppSettings.DEFAULTS}, and a row
+ * in the settings menu. The load path validates every known key, so a save
+ * from an older (or newer) version fills in whatever is missing with its
+ * default, and a save carrying keys this version no longer knows is dropped.
  */
 export interface AppSettingsModel {
-  /** Notes (pencil marks) are active: the board shows them and the value/
-   *  notes mode toggle is reachable. Off (the default), the page is closed:
-   *  marks are hidden and never touched, and the mode toggle is locked —
-   *  the notes-off hint carries the reasoning as a chain instead. */
-  notesActive: boolean;
-  /** While notes are active, placing a digit also strikes its written marks
-   *  out of the digit's row/column/box candidates automatically (blank slots
-   *  are never written into). Off by default — the paper-like experience,
-   *  where the player maintains their own notes. Only meaningful while notes
-   *  are on — with notes off the page is closed and nothing is ever struck.
-   *  Switching it on mid-game also cleans the sets retroactively (the board's
-   *  effect re-runs the elimination pass over the digits already placed). */
-  autoEliminate: boolean;
+  // (no settings yet — the model is the extension point)
 }
 
 /**
  * The app's persisted settings, persisted under a single localStorage key as
  * one JSON object (the same idiom as `SudokuDataProvider`'s saved-game
- * envelope). Signal-backed: the settings menu's toggles and the board's
- * notes behaviour both read the same signal, so zoneless change detection
- * picks up a write without any manual marking.
+ * envelope). Signal-backed: consumers read the same signal, so zoneless change
+ * detection picks up a write without any manual marking.
  */
 @Injectable({
   providedIn: 'root',
@@ -37,22 +27,9 @@ export interface AppSettingsModel {
 export class AppSettings {
   private static readonly KEY = 'app_settings';
 
-  private static readonly DEFAULTS: AppSettingsModel = {
-    notesActive: false,
-    autoEliminate: false,
-  };
+  private static readonly DEFAULTS: AppSettingsModel = {};
 
   readonly settings = signal<AppSettingsModel>(AppSettings.load());
-
-  /** Convenience reads of the current settings — signal-backed, so templates
-   *  that read them track the write. */
-  get notesActive(): boolean {
-    return this.settings().notesActive;
-  }
-
-  get autoEliminate(): boolean {
-    return this.settings().autoEliminate;
-  }
 
   /** Applies a patch and persists the result. Unknown keys in a stored save
    *  are ignored on load, so a patch only ever writes known settings. */
@@ -63,8 +40,10 @@ export class AppSettings {
   }
 
   /** Reads the stored settings, filling every key with its default when it
-   *  is missing, of the wrong type, or the save cannot be parsed at all — a
-   *  corrupt or stale save must never keep the app from booting. */
+   *  is missing or the save cannot be parsed at all — a corrupt or stale
+   *  save must never keep the app from booting. Only the keys the current
+   *  model knows are copied over, so a save from a newer version carrying
+   *  unknown keys drops them. */
   private static load(): AppSettingsModel {
     const loaded = { ...AppSettings.DEFAULTS };
     let raw: string | null;
@@ -82,9 +61,13 @@ export class AppSettings {
         return loaded;
       }
       const stored = parsed as Record<string, unknown>;
-      for (const key of Object.keys(loaded) as Array<keyof AppSettingsModel>) {
-        if (typeof stored[key] === 'boolean') {
-          loaded[key] = stored[key] as boolean;
+      const into = loaded as Record<string, unknown>;
+      for (const key of Object.keys(AppSettings.DEFAULTS)) {
+        const value = stored[key];
+        // the first typed setting adds its own type check here — a
+        // wrong-typed value falls back to its default, like a missing one
+        if (value !== undefined && value !== null) {
+          into[key] = value;
         }
       }
     } catch {

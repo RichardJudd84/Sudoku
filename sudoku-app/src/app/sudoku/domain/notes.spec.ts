@@ -1,9 +1,5 @@
 import { CandidateMark, CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
-import {
-  clearAllMarks,
-  eliminateDigitInUnits,
-  migrateLegacyCandidates,
-} from './notes';
+import { clearAllMarks, migrateLegacyCandidates } from './notes';
 
 const allNull = (): IPossibleValues => ({
   1: null,
@@ -65,90 +61,6 @@ describe('clearAllMarks', () => {
     const values = allDead();
     clearAllMarks(values);
     expect(values).toEqual(allNull());
-  });
-});
-
-describe('eliminateDigitInUnits', () => {
-  it('strikes the written digit from the row, column, and box — and the cell itself', () => {
-    // the player wrote the 7 all over the board; the placement strikes only
-    // what was written
-    const puzzle = emptyPuzzle(allWritten);
-
-    eliminateDigitInUnits(puzzle, 4, 4, '7');
-
-    // the source cell: its own set is meaningless while it holds a value
-    expect(puzzle[4][4].possibleValues['7']).toBe(false);
-    // the row (r4c0) and the column (r0c4)
-    expect(puzzle[4][0].possibleValues['7']).toBe(false);
-    expect(puzzle[0][4].possibleValues['7']).toBe(false);
-    // the box (r3c3 … r5c5), including its corners
-    for (const [r, c] of [
-      [3, 3],
-      [3, 5],
-      [5, 3],
-      [5, 5],
-      [4, 3],
-    ] as Array<[number, number]>) {
-      expect(puzzle[r][c].possibleValues['7']).toBe(false);
-    }
-    // everything outside the three units keeps its written 7
-    expect(puzzle[0][0].possibleValues['7']).toBe(true);
-    expect(puzzle[8][8].possibleValues['7']).toBe(true);
-    expect(puzzle[2][2].possibleValues['7']).toBe(true);
-    // other digits are untouched everywhere
-    expect(puzzle[4][0].possibleValues['3']).toBe(true);
-  });
-
-  it('never writes into a blank (null) slot', () => {
-    // the paper rule: you do not cross out a candidate you never wrote —
-    // untouched slots stay blank through the strike
-    const puzzle = emptyPuzzle(allNull);
-    puzzle[4][0].possibleValues['7'] = true; // one written candidate in the row
-    puzzle[8][8].possibleValues['7'] = true; // outside every unit of r4c4
-
-    eliminateDigitInUnits(puzzle, 4, 4, '7');
-
-    // the written one in the unit is struck
-    expect(puzzle[4][0].possibleValues['7']).toBe(false);
-    // every blank slot in the units stays blank — no false is scribbled in
-    expect(puzzle[4][4].possibleValues['7']).toBe(null);
-    expect(puzzle[0][4].possibleValues['7']).toBe(null);
-    expect(puzzle[3][3].possibleValues['7']).toBe(null);
-    // and the written digit outside the units is untouched
-    expect(puzzle[8][8].possibleValues['7']).toBe(true);
-  });
-
-  it('leaves already-struck slots struck — the strike is idempotent', () => {
-    const puzzle = emptyPuzzle(allDead);
-
-    eliminateDigitInUnits(puzzle, 4, 4, '7');
-
-    expect(puzzle[4][4].possibleValues['7']).toBe(false);
-    expect(puzzle[0][0].possibleValues['7']).toBe(false);
-  });
-
-  it('covers the whole box for an edge cell', () => {
-    const puzzle = emptyPuzzle(allWritten);
-
-    eliminateDigitInUnits(puzzle, 0, 0, '9');
-
-    // r0c0 sits in box 0: all nine written 9s are struck
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        expect(puzzle[r][c].possibleValues['9']).toBe(false);
-      }
-    }
-    // the far box keeps its written 9
-    expect(puzzle[8][8].possibleValues['9']).toBe(true);
-  });
-
-  it('survives a malformed board without throwing', () => {
-    const puzzle = [] as unknown as SudokuPuzzle; // no rows at all
-    expect(() => eliminateDigitInUnits(puzzle, 0, 0, '1')).not.toThrow();
-
-    const holey = emptyPuzzle();
-    holey[4] = [];
-    expect(() => eliminateDigitInUnits(holey, 4, 4, '1')).not.toThrow();
   });
 });
 
