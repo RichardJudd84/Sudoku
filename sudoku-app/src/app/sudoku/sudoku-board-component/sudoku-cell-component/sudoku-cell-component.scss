@@ -36,6 +36,25 @@
       outline: 2px solid steelblue;
       outline-offset: -2px;
     }
+    /* The cell the hint's suggested digit would land on: a solid ring in the
+       hint's own colour — the `.focused` ring's exact shape, in the hint
+       channel, so the two read as the same idiom — plus the ghost digit
+       inside (`.cell__hint`). Declared after `.focused` so the hint ring wins
+       a cell that is ALSO the selection ring: while a hint is up it is the
+       louder message, and the two never compete for the same pixels twice. */
+    &.hint-target {
+      outline: 2px solid var(--hintColor);
+      outline-offset: -2px;
+
+      /* The suggested value as a placeholder: the hint colour at half breath
+         — clearly a promise, not board state (a placed digit is solid). It
+         never renders over a value (the template's guard), so the cell's own
+         digit and the ghost can never share the cell. */
+      .cell__hint {
+        color: var(--hintColor);
+        opacity: 0.5;
+      }
+    }
     &.readonly {
       color: var(--puzzleColor);
     }

@@ -390,30 +390,27 @@ describe('SudokuBoardComponent hint overlay', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.hint__overlay')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.hint__digit')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.hint-target')).toBeNull();
   });
 
-  it('draws rings, the unit shade, elimination lines, reasoning arrows and crosses, dots, and the placement ring and digit', () => {
+  it('draws rings, the unit shade, elimination lines, reasoning arrows and crosses, dots, and the hinted cell itself', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.componentRef.setInput('hint', visualizationStep());
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
 
-    // the pattern ring on cell 0, and the placement's own filled ring on
-    // cell 4 — the placement cell is excluded from the pattern rings even
-    // though the step lists it among them (both single techniques do)
+    // the pattern ring on cell 0 — the placement cell (4) is excluded from
+    // the pattern rings even though the step lists it among them (both
+    // single techniques do), and the placement's own filled ring is gone:
+    // the keypad's suggested key is the answer surface now, and the cell
+    // itself wears the target marker (the ring + ghost digit below) — the
+    // overlay draws the reasoning art alone
     const rings = root.querySelectorAll('circle.hint__ring');
-    expect(rings).toHaveLength(2);
+    expect(rings).toHaveLength(1);
     expect(rings[0].getAttribute('cx')).toBe('0.5');
     expect(rings[0].getAttribute('cy')).toBe('0.5');
     expect(rings[0].getAttribute('r')).toBe('0.4');
-    expect(rings[1].getAttribute('cx')).toBe('4.5');
-    expect(rings[1].getAttribute('cy')).toBe('0.5');
-    // 0.4: the placement ring fills the cell, layering over its unit's sheer
-    // wash by design — ring and digit read as their own layer on top
-    expect(rings[1].getAttribute('r')).toBe('0.4');
-    expect(rings[1].classList.contains('hint__place')).toBe(true);
 
     // the unit shade: row 0 — a wide flat rect inset inside the grid lines,
     // a sheer wash over the unit's cells (no border: a shade never competes
@@ -465,9 +462,19 @@ describe('SudokuBoardComponent hint overlay', () => {
     expect(dot.getAttribute('cx')).toBe('7.5');
     expect(dot.getAttribute('cy')).toBe('0.5');
 
-    // the placement digit, inside its filled ring
-    const digit = root.querySelector('.hint__digit')!;
-    expect(digit.textContent).toContain('7');
+    // the placement's own ring and digit are gone — the overlay carries the
+    // reasoning art alone
+    expect(root.querySelector('.hint__place')).toBeNull();
+    expect(root.querySelector('.hint__digit')).toBeNull();
+
+    // ...and the hinted cell itself wears the target marker: the ring in the
+    // hint channel (`.hint-target`) with the suggested value inside as a
+    // ghost placeholder — the move the chain leads to, marked before the
+    // player makes it. No other cell is marked.
+    const targets = root.querySelectorAll('.hint-target');
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toBe(cellButtons(fixture)[4]);
+    expect(targets[0].querySelector('.cell__hint')?.textContent).toBe('7');
 
     // no reasoned digit without one in the context (this step has none)
     expect(root.querySelector('.hint__mark')).toBeNull();
@@ -772,7 +779,204 @@ describe('SudokuBoardComponent hint overlay', () => {
     steps = root.querySelectorAll('g.hint__step');
     expect(steps).toHaveLength(1);
     expect(steps[0].classList.contains('dimmed')).toBe(false);
-    expect(steps[0].querySelector('.hint__place')).not.toBeNull();
+    // the single-hint path draws the reasoning art alone too — no placement
+    // ring or digit; the target marker lives on the cell itself
+    expect(steps[0].querySelector('.hint__place')).toBeNull();
+    const target = root.querySelector('.hint-target');
+    expect(target).not.toBeNull();
+    expect(target?.querySelector('.cell__hint')?.textContent).toBe('7');
+  });
+});
+
+/**
+ * The hint mode: while a hint that places a digit is on the board, the
+ * keypad turns into the hint's answer surface — the suggested digit wears
+ * the filled look PLUS the dashed border in the royalblue hint channel,
+ * every other key is inert and dimmed, and pressing the suggested key
+ * places the value on the hinted cell and emits `hintPlaced` (the solve
+ * view advances the walkthrough from there). The pad returns to the
+ * player's own surface the moment the hint closes or the chain leads to no
+ * digit — and the hinted cell itself wears the target marker (the ring +
+ * ghost digit), driven by the same suggestion the keypad answers from.
+ */
+describe('SudokuBoardComponent hint mode', () => {
+  let fixture: ComponentFixture<SudokuBoardComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SudokuBoardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SudokuBoardComponent);
+  });
+
+  /** The board with the hint up: a two-step chain whose payoff places 7 at
+   *  cell 4 (r1c5) — the marker and the answer surface both follow it. */
+  function withHintingBoard(): SudokuPuzzle {
+    const puzzle = puzzleWith({});
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.componentRef.setInput('hintChain', [chainStepB(), visualizationStep()]);
+    fixture.detectChanges();
+    return puzzle;
+  }
+
+  function keypad(): HTMLElement {
+    return fixture.nativeElement.querySelector('.keypad__container') as HTMLElement;
+  }
+
+  function digitKey(value: CellValue): HTMLButtonElement {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.keypad__key'),
+    ).find((key) => key.textContent?.trim() === value) as HTMLButtonElement;
+  }
+
+  it("turns the pad into the hint's answer surface only while a hint places a digit", () => {
+    // no hint: the pad is the player's own surface
+    fixture.componentRef.setInput('cells', puzzleWith({}));
+    fixture.detectChanges();
+    expect(keypad().classList.contains('hinting')).toBe(false);
+
+    // a chain that places: the hinting channel is up, the suggested digit
+    // wears the answer cue — filled PLUS the dashed border — in the hint
+    // channel, and says what it does
+    withHintingBoard();
+    expect(keypad().classList.contains('hinting')).toBe(true);
+    const suggested = digitKey('7');
+    expect(suggested.classList.contains('suggested')).toBe(true);
+    expect(suggested.classList.contains('filled')).toBe(true);
+    expect(suggested.getAttribute('aria-label')).toBe('place 7');
+    // nothing else on the pad is marked
+    for (const key of Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.keypad__key'),
+    )) {
+      if (key !== suggested) {
+        expect(key.classList.contains('suggested')).toBe(false);
+        expect(key.classList.contains('filled')).toBe(false);
+      }
+    }
+
+    // a chain that leads to no digit: the pad stays the player's own
+    fixture.componentRef.setInput('hintChain', [chainStepB()]);
+    fixture.detectChanges();
+    expect(keypad().classList.contains('hinting')).toBe(false);
+  });
+
+  it('places the suggested digit on the hinted cell and advances — the plain edit path stays silent', () => {
+    const puzzle = withHintingBoard();
+    let placed = 0;
+    let edited = 0;
+    fixture.componentInstance.hintPlaced.subscribe(() => placed++);
+    fixture.componentInstance.edited.subscribe(() => edited++);
+
+    digitKey('7').click();
+    fixture.detectChanges();
+
+    // the value lands on the hinted cell — cell 4, r1c5 — through the
+    // normal edit path (revalidation rides along)
+    expect(puzzle[0][4].value).toBe('7');
+    // and the hint's own emit rides: the solve view ADVANCES the walkthrough
+    // from it. `edited` deliberately stays silent — the card's dismissal
+    // listens to that, and an advancing hint must not close itself.
+    expect(placed).toBe(1);
+    expect(edited).toBe(0);
+  });
+
+  it('keeps every other key inert — digits, the eraser, and both toggles', () => {
+    const puzzle = puzzleWith({});
+    // an editable cell holding a value, far from the hint's target: the
+    // eraser's would-be victim
+    puzzle[0][0].value = '3';
+    puzzle[0][0].readonly = false;
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.componentRef.setInput('inputMode', 'VALUE');
+    fixture.componentRef.setInput('hintChain', [chainStepB(), visualizationStep()]);
+    fixture.detectChanges();
+
+    let placed = 0;
+    fixture.componentInstance.hintPlaced.subscribe(() => placed++);
+
+    // select the valued cell (cell mode: a tap only selects)
+    cellButtons(fixture)[0].click();
+    fixture.detectChanges();
+
+    // a digit that is not the suggestion: inert
+    digitKey('5').click();
+    fixture.detectChanges();
+    expect(puzzle[0][0].value).toBe('3');
+    expect(puzzle[0][4].value).toBeNull();
+
+    // the eraser: inert — the selected cell keeps its value
+    (fixture.nativeElement.querySelector('.keypad__eraser') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(puzzle[0][0].value).toBe('3');
+
+    // the Value/Notes toggle: inert — the pad stays in value mode
+    (fixture.nativeElement.querySelector('.keypad__mode') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(keypad().classList.contains('notes')).toBe(false);
+
+    // the Board/Cell toggle: inert — the session's mode is untouched
+    (fixture.nativeElement.querySelector('.keypad__toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement.querySelector('.keypad__toggle') as HTMLButtonElement).getAttribute(
+        'aria-label',
+      ),
+    ).toBe('switch to board mode');
+
+    expect(placed).toBe(0);
+  });
+
+  it('never overwrites the target — a cell that already holds a value stays as it is', () => {
+    // the defensive guard: the suggestion targets an empty, editable cell —
+    // a board that changed under the hint (the player filled the cell
+    // themselves) is never overwritten
+    const puzzle = puzzleWith({ '0,4': '3' });
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.componentRef.setInput('hint', visualizationStep()); // places 7 at cell 4
+    fixture.detectChanges();
+
+    let placed = 0;
+    fixture.componentInstance.hintPlaced.subscribe(() => placed++);
+
+    digitKey('7').click();
+    fixture.detectChanges();
+
+    expect(puzzle[0][4].value).toBe('3');
+    expect(placed).toBe(0);
+  });
+
+  it('marks the hinted cell with the ring and the ghost — and only it, and only while the hint is up', () => {
+    withHintingBoard();
+    const root = fixture.nativeElement as HTMLElement;
+
+    // exactly one target: the chain's payoff cell, ring + ghost digit
+    const targets = root.querySelectorAll('.hint-target');
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toBe(cellButtons(fixture)[4]);
+    expect(targets[0].querySelector('.cell__hint')?.textContent).toBe('7');
+
+    // the hint closes: the marker goes with it — the pad back to the player
+    fixture.componentRef.setInput('hintChain', []);
+    fixture.componentRef.setInput('hint', null);
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.hint-target')).toHaveLength(0);
+    expect(root.querySelector('.cell__hint')).toBeNull();
+  });
+
+  it('rings the target without a ghost when the cell already holds a value', () => {
+    const puzzle = puzzleWith({ '0,4': '3' });
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.componentRef.setInput('hint', visualizationStep());
+    fixture.detectChanges();
+
+    // the ring still marks the cell (the marker follows the suggestion), but
+    // the ghost never renders over a placed value — the template's guard
+    const target = fixture.nativeElement.querySelector('.hint-target');
+    expect(target).not.toBeNull();
+    expect(target.querySelector('.cell__hint')).toBeNull();
+    expect(target.textContent).toContain('3');
   });
 });
 

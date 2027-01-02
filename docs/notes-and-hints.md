@@ -362,6 +362,21 @@ pass simplified the app in the same direction this document was pushing:
   solution cannot be derived is never marked. The player's marks stay out of
   it entirely — the gate compares placed digits against the solution, the
   same structural rule Policy 1 established for hints.
+- **The placement gained an answer surface** (Jan 2027, the same month): the
+  board overlay draws the reasoning art alone — the per-placement green disc
+  is gone, and the hinted cell itself wears the target marker (a
+  hint-coloured ring, the `.focused` idiom, with a ghost digit inside, so the
+  destination reads before the move is played). When the open chain places a
+  digit, the **keypad becomes the answer surface**: the pad wears `.hinting`
+  (the hint-colour channel), the suggested digit's key wears the filled look
+  plus a dashed border, every other key is inert, and pressing it places the
+  digit through the normal edit path and emits `hintPlaced` — deliberately
+  **not** `edited`, whose close path would dismiss the card mid-walkthrough.
+  The play view checks completion first (the celebration takes over if the
+  digit finished the board), then re-assesses the hint: the next chain step's
+  placement, so the player **walks the solve one digit at a time**. No-payoff
+  chains leave the pad in its normal mode; the target marker clears when the
+  card closes.
 
 Decision 6 (migration) is unaffected — `migrateLegacyCandidates` still runs
 on load. The chain-length pressure signal (Decision 4) is unaffected: the

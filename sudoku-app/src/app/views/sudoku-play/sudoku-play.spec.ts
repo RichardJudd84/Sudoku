@@ -218,6 +218,15 @@ describe('SudokuPlayComponent', () => {
       return fixture.nativeElement.querySelectorAll('.hint__chip');
     }
 
+    function keypad(): HTMLElement {
+      return fixture.nativeElement.querySelector('.keypad__container') as HTMLElement;
+    }
+
+    /** The keypad's suggested key — the hint's answer surface (hint mode). */
+    function suggestedKey(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('.keypad__key.suggested') as HTMLButtonElement;
+    }
+
     /** Rebuilds the fixture around a different saved puzzle. */
     async function rebuildWith(newPuzzle: SudokuPuzzle) {
       await TestBed.resetTestingModule();
@@ -274,10 +283,16 @@ describe('SudokuPlayComponent', () => {
       expect(chips[0].classList.contains('payoff')).toBe(true);
       expect(chips[0].classList.contains('selected')).toBe(true);
 
-      // the board visualizes the step: the placement cell is ringed
+      // the board visualizes the step: the reasoning art stays, but the
+      // placement's own ring and digit are gone — the hinted cell itself
+      // wears the ring and the ghost digit, and the keypad turns into the
+      // hint's answer surface
       expect(fixture.nativeElement.querySelector('.hint__overlay')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__digit')?.textContent).toBe('9');
+      expect(fixture.nativeElement.querySelector('.hint__place')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__digit')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.hint-target')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelector('.cell__hint')?.textContent).toBe('9');
+      expect(keypad().classList.contains('hinting')).toBe(true);
     });
 
     it('shows the chain to the next digit — the tier-capped path, as chevron chips', async () => {
@@ -328,8 +343,12 @@ describe('SudokuPlayComponent', () => {
       expect(steps[1].classList.contains('dimmed')).toBe(false);
       expect(steps[0].querySelectorAll('.hint__ring')).toHaveLength(2);
       expect(steps[0].querySelector('.hint__dot')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('.hint__digit')?.textContent).toBe('2');
+      // the placement's own ring and digit are gone — the hinted cell
+      // (r7c9) wears the ring and the ghost digit instead
+      expect(fixture.nativeElement.querySelector('.hint__place')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.hint__digit')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.hint-target')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelector('.cell__hint')?.textContent).toBe('2');
       expect(fixture.nativeElement.querySelector('.hint__mark')).toBeNull();
     });
 
@@ -338,8 +357,9 @@ describe('SudokuPlayComponent', () => {
       pressHint();
 
       // the card opens on the payoff — the board draws the whole chain with
-      // the Hidden Single (the last step) at full strength
-      expect(fixture.nativeElement.querySelector('.hint__place')).not.toBeNull();
+      // the Hidden Single (the last step) at full strength, and marks its
+      // target cell with the ring + ghost digit
+      expect(fixture.nativeElement.querySelectorAll('.hint-target')).toHaveLength(1);
       let steps = fixture.nativeElement.querySelectorAll('.hint__step');
       expect(steps[0].classList.contains('dimmed')).toBe(true);
       expect(steps[1].classList.contains('dimmed')).toBe(false);
@@ -363,10 +383,84 @@ describe('SudokuPlayComponent', () => {
       expect(steps[0].querySelectorAll('.hint__ring')).toHaveLength(2);
       expect(steps[0].querySelector('.hint__dot')).not.toBeNull();
       expect(steps[0].querySelector('.hint__unit')).not.toBeNull();
-      // the Hidden Single's placement stays at full strength too — it is the
-      // chain's payoff, exempt from the dimming — and still drawn
+      // the Hidden Single's step stays at full strength too — it is the
+      // chain's payoff, exempt from the dimming (the placement's own ring
+      // and digit are gone; the target cell wears the ring + ghost wherever
+      // the selection is)
       expect(steps[1].classList.contains('dimmed')).toBe(false);
-      expect(steps[1].querySelector('.hint__place')).not.toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.hint-target')).toHaveLength(1);
+    });
+
+    /**
+     * The walkthrough: the keypad's suggested key is the hint's answer
+     * surface — pressing it places the digit on the hinted cell through the
+     * normal edit path, and the card ADVANCES to the next chain instead of
+     * closing, so the player steps through the solve digit by digit. The
+     * last digit landing hands the stage to the completion verdict.
+     */
+    it('places the suggested digit and advances the walkthrough — the card stays open', async () => {
+      await rebuildWith(multiStepChainPuzzle());
+      pressHint();
+
+      // the keypad is the hint's answer surface: the suggested digit (2,
+      // the chain's payoff) wears the cue, and the hinted cell (r7c9) is
+      // marked with the ring + ghost digit
+      expect(keypad().classList.contains('hinting')).toBe(true);
+      expect(suggestedKey().textContent?.trim()).toBe('2');
+      expect(fixture.nativeElement.querySelectorAll('.hint-target')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelector('.cell__hint')?.textContent).toBe('2');
+
+      // press the suggested key: the digit lands on the hinted cell
+      (suggestedKey() as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(puzzle[6][8].value).toBe('2');
+      // the card ADVANCES instead of closing: a fresh assessment over the
+      // board it just changed — the walkthrough continues
+      expect(card()).not.toBeNull();
+      // the old target's ghost is gone with the placement — the next
+      // assessment marks the next move, if any (a different digit: 2 is
+      // placed, and the solver never places the same digit twice)
+      expect(fixture.nativeElement.querySelector('.cell__hint')?.textContent).not.toBe('2');
+    });
+
+    it('the last digit landing through the keypad hands the stage to the celebration', async () => {
+      await rebuildWith(nearlySolvedPuzzle());
+      pressHint();
+
+      // one hole (r5c5, the 9): the chain is the placement itself, the
+      // keypad wears the answer surface, and the hinted cell is marked
+      expect(keypad().classList.contains('hinting')).toBe(true);
+      expect(suggestedKey().textContent?.trim()).toBe('9');
+      expect(fixture.nativeElement.querySelector('.cell__hint')?.textContent).toBe('9');
+
+      (suggestedKey() as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      // the digit lands...
+      expect(puzzle[4][4].value).toBe('9');
+      // ...and the board completes: the verdict takes over — the card comes
+      // down with the wave and the "Well done!" pill
+      expect(card()).toBeNull();
+      expect(fixture.nativeElement.querySelector('.completion__pill.solved')).not.toBeNull();
+      expect(
+        (fixture.nativeElement.querySelector('.board') as HTMLElement).classList.contains(
+          'celebrating',
+        ),
+      ).toBe(true);
+    });
+
+    it("leaves the keypad the player's own when the chain leads to no digit", async () => {
+      await rebuildWith(noPayoffPuzzle());
+      pressHint();
+
+      // the deduction-chain card — and no answer surface: the pad stays the
+      // player's own, and no cell is marked as a target
+      expect(card()).not.toBeNull();
+      expect(keypad().classList.contains('hinting')).toBe(false);
+      expect(fixture.nativeElement.querySelector('.keypad__key.suggested')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.hint-target')).toHaveLength(0);
+      expect(fixture.nativeElement.querySelector('.cell__hint')).toBeNull();
     });
 
     it("the chain card's chevron expands the selected chip's details and description", async () => {

@@ -16,6 +16,7 @@
               [focused]="selectedCell === cell"
               [selectOnly]="!boardMode"
               [armedEraser]="armedEraser"
+              [hintValue]="hintValueFor(cell)"
               (edited)="cellEdited(cell)"
               (clicked)="cellClicked(cell)"
             />
@@ -36,9 +37,10 @@
            dot), arrows the reasoning links — the hidden single's from each
            blocking clue to the cell it rules the digit out of, which gets
            crossed out corner to corner, the naked single's from each
-           eliminating peer to the candidate picture's boundary — each
-           placement gets a filled ring with the digit on top, and the naked
-           single gets its candidate picture: the cell's nine candidates as a
+           eliminating peer to the candidate picture's boundary — the
+           placement's own ring and digit are gone (the keypad's suggested
+           key is the answer surface now), and the naked single gets its
+           candidate picture: the cell's nine candidates as a
            3×3 grid (HTML, so it scales with --boardSide like the cell digits
            do), the survivor highlighted and the eliminated struck through;
            locked-candidates techniques (pointing, claiming) get their digit
@@ -127,37 +129,17 @@
               @for (ring of step.rings; track $index) {
                 <circle class="hint__ring" [attr.cx]="ring.x" [attr.cy]="ring.y" r="0.4" />
               }
-              <!-- The placement's own ring: filled with a sheer wash of the
-                   placement colour and stroked in the same colour, filling the
-                   cell — its outer edge (0.4 + half its 0.07 stroke = 0.435)
-                   layers over the unit's sheer wash by design: ring and digit
-                   read as their own layer on top, and the wash is sheer enough
-                   that the shade still shows through. -->
-              @for (place of step.placements; track $index) {
-                <circle
-                  class="hint__ring hint__place"
-                  [attr.cx]="place.x"
-                  [attr.cy]="place.y"
-                  r="0.4"
-                />
-              }
             </g>
           }
         </svg>
-        <!-- The HTML half of the overlay — placement digits, spotlight marks,
-             candidate pictures — one wrapper per step (absolutely positioned
-             over the grid, like the SVG), so a step's marks dim together with
-             its shapes. -->
+        <!-- The HTML half of the overlay — spotlight marks, candidate
+             pictures — one wrapper per step (absolutely positioned over the
+             grid, like the SVG), so a step's marks dim together with its
+             shapes. The placement's own ring and digit are gone: the keypad's
+             suggested key is the answer surface now (see `hinting`), and the
+             board keeps the reasoning art alone. -->
         @for (step of steps; track $index) {
           <div class="hint__html" [class.dimmed]="!step.selected && !step.payoff">
-            @for (place of step.placements; track $index) {
-              <span
-                class="hint__digit"
-                [style.left.%]="(place.x / 9) * 100"
-                [style.top.%]="(place.y / 9) * 100"
-                >{{ place.digit }}</span
-              >
-            }
             <!-- The digit spotlight of a locked-candidates technique (pointing,
                  claiming): a single pencil-mark digit at the cell's centre — on
                  every empty cell inside the units the technique reasons about.
@@ -227,11 +209,16 @@
          answer — the scan's guess wears the filled look (the cell's own
          value, not the arm), the runner-up a dashed border, the eraser the
          single Empty button — in the orange check channel, in BOTH keypad
-         modes (gotcha 16). -->
+         modes (gotcha 16). And while a hint that places a digit is on the
+         board (`hinting`) the pad turns into the hint's ANSWER surface: the
+         suggested digit wears the filled look PLUS the dashed border (the
+         combined cue), every other key is inert and dimmed, and the toggles
+         and eraser wait — in the royalblue hint channel. -->
     <div
       class="keypad__container"
       [class.notes]="inputMode === 'POSSIBLE_VALUES'"
       [class.checking]="checkMode"
+      [class.hinting]="hintMode"
     >
       <div class="keypad__digits">
         @for (value of cellValues; track $index) {
@@ -253,7 +240,7 @@
         <button
           type="button"
           class="keypad__key keypad__eraser"
-          [class.armed]="armedEraser && !checkMode"
+          [class.armed]="armedEraser && !checkMode && !hintMode"
           [attr.aria-label]="checkMode ? 'leave the cell empty' : 'erase'"
           (click)="keypadEraser()"
         >

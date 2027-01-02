@@ -121,18 +121,26 @@ export class SudokuPlayComponent implements SaveOnNav {
   }
 
   /** The hint button: opens the card with a fresh assessment, or closes it when
-   *  it is already open (a toggle). The assessment runs the solver over the
-   *  current board — completion first, then validity (every entry checked
-   *  against the stored solution; conflicts are wrong entries, the solution
-   *  being conflict-free), then the chain of techniques to the next placement:
-   *  the shortest the saved tier allows (a hint never teaches above the
-   *  puzzle's band), the driver-faithful trace when there is no tier or the
-   *  bounded search finds nothing. */
+   *  it is already open (a toggle). */
   protected showHint() {
     if (this.hint !== null) {
       this.dismissHint();
       return;
     }
+    this.assessHint();
+  }
+
+  /** The card's content, computed fresh over the current board: completion
+   *  first, then validity (every entry checked against the stored solution;
+   *  conflicts are wrong entries, the solution being conflict-free), then the
+   *  chain of techniques to the next placement — the shortest the saved tier
+   *  allows (a hint never teaches above the puzzle's band), the driver-faithful
+   *  trace when there is no tier or the bounded search finds nothing. The card
+   *  opens on the payoff — the placement the chain leads to — or, when the
+   *  chain leads to no digit, on its first chip (the story reads top-down).
+   *  Runs the solver, so it is never cached: the board may have changed since
+   *  the last assessment. */
+  private assessHint() {
     // the gate compares entries against the stored solution — derive it for
     // saves that predate the field before assessing (idempotent, cheap)
     this.ensureSolutions();
@@ -210,6 +218,29 @@ export class SudokuPlayComponent implements SaveOnNav {
   protected onBoardEdited() {
     this.dismissHint();
     this.checkCompletion();
+  }
+
+  /** The hint keypad's suggested digit just placed its value on the hinted
+   *  cell (the board's `hintPlaced`): the walkthrough ADVANCES instead of
+   *  closing — the card re-assesses the board it just changed and shows the
+   *  NEXT chain, so the player can step through the solve digit by digit,
+   *  closing the card whenever they like (✕, Escape, the hint button, a touch
+   *  of the board). The completion check rides the placement (the board's
+   *  `edited` does not fire — this event carries it): the last digit landing
+   *  is what the celebration reacts to, and a completed board hands the stage
+   *  to the verdict — the wave, the fireworks, the "Well done!" pill — with
+   *  the card coming down with it. */
+  protected onHintPlaced() {
+    if (this.hint === null) {
+      return;
+    }
+    this.checkCompletion();
+    if (this.completion !== null) {
+      // the board just completed — the verdict takes over, the walkthrough ends
+      this.dismissHint();
+      return;
+    }
+    this.assessHint();
   }
 
   /** Re-assesses the board for completion after every placed-value edit — the

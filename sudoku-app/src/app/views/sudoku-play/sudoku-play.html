@@ -131,6 +131,7 @@
     [hintChain]="chainSteps"
     [hintSelected]="selectedChainIndex"
     (edited)="onBoardEdited()"
+    (hintPlaced)="onHintPlaced()"
     (clicked)="dismissHint()"
   >
     <!-- The completion message: what the board says the moment the last value

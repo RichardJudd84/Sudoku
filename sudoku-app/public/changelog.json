@@ -1,6 +1,14 @@
 [
   {
     "date": "2027-01-02",
+    "title": "Hint walkthrough",
+    "notes": [
+      "When a hint shows a digit to place, the keypad becomes its answer surface: the suggested digit lights up, and pressing it places the digit and moves the hint on to the next step — you can walk through the solve one digit at a time.",
+      "The cell a hint points at wears a ring in the hint's colour with a ghost digit inside, so you can see where the move lands before you play it."
+    ]
+  },
+  {
+    "date": "2027-01-02",
     "title": "Number highlighting",
     "notes": [
       "A new \"Highlight numbers\" toggle in Settings turns the board's number highlighting on or off — every cell holding the selected digit wears bold, and the matching candidate lights up in notes mode — on by default.",

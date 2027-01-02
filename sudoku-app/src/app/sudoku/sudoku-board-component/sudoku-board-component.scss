@@ -135,24 +135,13 @@
         stroke-width: 0.07;
         stroke-dasharray: 0.12 0.08;
       }
-
-      /* The placement's ring — filled with a sheer wash of the placement
-         colour (white was invisible against the lightyellow board), stroked
-         in the same colour: the one ring that says "this cell takes this
-         digit". It fills the cell and layers over its unit's sheer wash by
-         design — ring and digit read as their own layer on top. */
-      .hint__place {
-        fill: var(--hintPlaceColor);
-        fill-opacity: 0.2;
-        stroke: var(--hintPlaceColor);
-      }
     }
 
     /* The HTML half of the overlay: one wrapper per step of a chain, filling
-       the board's padding box exactly like the SVG, so a step's placement
-       digits, spotlight marks and candidate pictures sit where the old flat
-       spans sat — and dim together with the step's shapes. Click-through: a
-       hint never intercepts the player's taps. */
+       the board's padding box exactly like the SVG, so a step's spotlight
+       marks and candidate pictures sit where the old flat spans sat — and
+       dim together with the step's shapes. Click-through: a hint never
+       intercepts the player's taps. */
     .hint__html {
       position: absolute;
       inset: 0;
@@ -168,19 +157,6 @@
        selected step or not. */
     .dimmed {
       opacity: 0.3;
-    }
-
-    /* The digit the technique would place, inside the filled ring — at the
-       same size as a cell's own digits, in the placement colour, so it reads
-       as the move to make rather than board state. */
-    .hint__digit {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      font-family: 'Courier New', Courier, monospace;
-      font-size: calc((var(--boardSide) / 9) * 0.8);
-      font-weight: 700;
-      color: var(--hintPlaceColor);
     }
 
     /* The candidate digit a locked-candidates technique (pointing, claiming)
@@ -535,6 +511,37 @@
              solid + bold). The same 3px, growing inward like every selected
              key's border, so the key keeps its size (box-sizing:
              border-box). */
+          &.suggested {
+            border-style: dashed;
+            border-width: 3px;
+          }
+        }
+      }
+
+      /* Hint mode (a hint that places a digit is on the board): the pad IS the
+         hint's answer surface — every key takes the royalblue hint channel (the
+         hue the hint card's rows and the board's hint shapes wear, so pad and
+         card read as one surface), the container's border with it. The suggested
+         digit wears the COMBINED cue — the filled look (bold) plus the dashed
+         3px border: the answer, and the only key that answers. Every other key
+         — digits, eraser, toggles — is inert and dimmed (the done-digit
+         idiom's opacity): the pad belongs to the hint while it is up, and the
+         player's own surface returns with the hint. */
+      &.hinting {
+        border-color: var(--hintColor);
+
+        .keypad__key {
+          color: var(--hintColor);
+          opacity: 0.45;
+
+          &.filled {
+            opacity: 1;
+            font-weight: 700;
+          }
+
+          /* The suggested digit's dashed border — the same 3px, growing
+             inward like every selected key's border, so the key keeps its
+             size (box-sizing: border-box). */
           &.suggested {
             border-style: dashed;
             border-width: 3px;

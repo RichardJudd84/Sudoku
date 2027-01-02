@@ -224,12 +224,20 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
   @Output() boardModeChange = new EventEmitter<boolean>();
 
   /** Re-emits the cells' placed-value edits (tap, key, or check-mode answer —
-   *  never pencil-mark toggles, which emit nothing) so a consumer can react to
-   *  board changes. The new-puzzle view uses this to re-rate the puzzle's
-   *  difficulty live. Wholesale replacements (a scan, a reset) change the `cells`
-   *  input instead and do not fire this — those consumers drive their own
-   *  recompute. */
+   *  never pencil-mark toggles, which emit nothing; a hint-mode placement emits
+   *  {@link hintPlaced} instead) so a consumer can react to board changes. The
+   *  new-puzzle view uses this to re-rate the puzzle's difficulty live. Wholesale
+   *  replacements (a scan, a reset) change the `cells` input instead and do not
+   *  fire this — those consumers drive their own recompute. */
   @Output() edited = new EventEmitter<void>();
+
+  /** Emits when the hint keypad's suggested digit places its value on the
+   *  hinted cell (hint mode — see {@link hintMode}). The placement rides the
+   *  same edit path a cell edit takes (revalidation + the selected-value
+   *  follow), but `edited` does NOT fire: the consumer that owns the hint (the
+   *  solve view) ADVANCES instead of dismissing — it re-assesses the board to
+   *  the next chain — and the completion check rides along on this event. */
+  @Output() hintPlaced = new EventEmitter<void>();
 
   /** Re-emits the cells' taps — any mode, editing or not (see the cell's
    *  `clicked`) — so a consumer can react to the player touching the board
@@ -347,12 +355,22 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  eraser's arm clears with the flip: a stale arm never survives the round
    *  trip. */
   protected toggleBoardMode(): void {
+    // Hint mode: inert — the keypad belongs to the hint while it is up; the
+    // session's mode is untouched and returns with the hint.
+    if (this.hintMode) {
+      return;
+    }
     this.boardMode = !this.boardMode;
     this.armedEraser = false;
     this.boardModeChange.emit(this.boardMode);
   }
 
   protected inputModeControlClicked() {
+    // Hint mode: inert, for the same reason — the Value/Notes toggle comes
+    // back with the hint.
+    if (this.hintMode) {
+      return;
+    }
     switch (this.inputMode) {
       case 'VALUE': {
         this.inputMode = 'POSSIBLE_VALUES';
@@ -395,6 +413,54 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     return this.inputMode === 'PUZZLE' && (this.selectedCell?.needsCheck ?? false);
   }
 
+  /** The hint's suggested placement — the first placement of the first placing
+   *  step: the chain's payoff (a chain ends at its FIRST placement, so exactly
+   *  one step places; the single-`hint` path may place too). While it exists,
+   *  the keypad turns into the hint's answer surface (see {@link hintMode}).
+   *  `null` — no hint up, or the chain leads to no digit (the message card and
+   *  the no-payoff chain): the keypad stays the player's own surface. */
+  protected get hintSuggestion(): { value: CellValue; index: number } | null {
+    const steps =
+      this.hintChain && this.hintChain.length > 0
+        ? this.hintChain
+        : this.hint
+          ? [this.hint]
+          : [];
+    for (const step of steps) {
+      const placement = step.placements?.[0];
+      if (placement !== undefined) {
+        return { value: `${placement.digit}` as CellValue, index: placement.index };
+      }
+    }
+    return null;
+  }
+
+  /** True while the hint's answer surface is up: a hint that places a digit is
+   *  on screen (the solve view's hint walkthrough). The keypad switches to the
+   *  hint's own colour channel, only the suggested digit answers — pressing it
+   *  places the value on the hinted cell and emits {@link hintPlaced}, and the
+   *  view advances the hint to the next chain — and every other key is inert
+   *  and dimmed. Hint mode overrides board/cell mode and value/notes mode (it
+   *  lasts only while the hint is up); it never coexists with check mode (a
+   *  hint is up only on the solve view, check mode only while entering one). */
+  protected get hintMode(): boolean {
+    return this.hintSuggestion !== null;
+  }
+
+  /** The suggested value for a cell, when it is the hint's target: the cell
+   *  {@link hintSuggestion} points at wears the ring + ghost digit (the
+   *  cell's `hintValue` input), every other cell null. Identity-compared
+   *  against the same cell `answerHint` places into — one source of truth,
+   *  so the marker and the placement can never disagree. */
+  protected hintValueFor(cell: ISudokuCell): CellValue | null {
+    const suggestion = this.hintSuggestion;
+    if (suggestion === null) {
+      return null;
+    }
+    const target = this.cells[Math.floor(suggestion.index / 9)][suggestion.index % 9];
+    return target === cell ? suggestion.value : null;
+  }
+
   /** Cell mode: the selected value follows the cell's placed value — a cell
    *  that carries a value makes that value the selected value, so the
    *  board's value-match idiom (every cell holding it, bold — the cell's
@@ -421,6 +487,13 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  produces — so the solve view's hint dismissal and completion check ride
    *  along. */
   protected keypadDigit(value: CellValue): void {
+    // Hint mode: the pad is the hint's answer surface — only the suggested
+    // digit answers, placing its value on the hinted cell (see `answerHint`);
+    // every other key is inert until the hint closes.
+    if (this.hintMode) {
+      this.answerHint(value);
+      return;
+    }
     // Check mode: the selected cell is a flagged clue — every digit key is
     // an explicit ANSWER on it, in BOTH keypad modes (no armed action gets a
     // say: a flagged cell is never edited by an armed action, gotcha 16).
@@ -467,6 +540,10 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  PUZZLE mode the erase also un-gives the cell — the leave-empty
    *  bookkeeping. */
   protected keypadEraser(): void {
+    // Hint mode: inert — the pad answers the hint, nothing else.
+    if (this.hintMode) {
+      return;
+    }
     // Check mode: the eraser is the check surface's single Empty button —
     // the guess was wrong and there is no digit (the answer lands the cell
     // empty, un-given, and spends the flag; see `answerCheckEmpty`).
@@ -546,6 +623,32 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     this.cellEdited(cell);
   }
 
+  /** The hint keypad's suggested-digit answer: the suggested digit places its
+   *  value on the hinted cell — the same edit path a cell edit takes
+   *  (revalidation + the selected-value follow) — and the {@link hintPlaced}
+   *  emit rides along: the solve view ADVANCES the hint (a fresh assessment
+   *  over the board it just changed) instead of dismissing it, so the card
+   *  walks the player through the solve digit by digit. `edited` deliberately
+   *  does not fire — the card's dismissal listens to that. Any other digit is
+   *  inert: the pad answers the hint, nothing else. */
+  private answerHint(value: CellValue): void {
+    const suggestion = this.hintSuggestion;
+    if (suggestion === null || suggestion.value !== value) {
+      return;
+    }
+    const cell = this.cells[Math.floor(suggestion.index / 9)][suggestion.index % 9];
+    // Defensive: the suggestion targets an empty, editable cell — the solver
+    // places into one only. A given or an already-placed cell is never
+    // overwritten by a hint.
+    if (cell.readonly || cell.value !== null) {
+      return;
+    }
+    cell.value = value;
+    this.followCellValue(cell);
+    this.revalidate();
+    this.hintPlaced.emit();
+  }
+
   /** Whether a keypad key wears its highlighted (filled) look. Board mode:
    *  the ARMED digit — the action the next cell tap performs — in both value
    *  and notes mode; while the eraser holds the arm NO key is filled — the
@@ -555,9 +658,13 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  mode, notes mode: a candidate slot the player has marked (`true`
    *  written or `false` struck — both are marks; `null` is blank). Check
    *  mode: the scan's guess, echoed from the CELL's own value — not the arm
-   *  (the pad mirrors the clue, not the board mode's selection). Plain —
-   *  never filled — with no selection. */
+   *  (the pad mirrors the clue, not the board mode's selection). Hint mode:
+   *  the suggested digit — the pad's answer, and nothing else is marked.
+   *  Plain — never filled — with no selection. */
   protected isKeypadKeyFilled(value: CellValue): boolean {
+    if (this.hintMode) {
+      return this.hintSuggestion?.value === value;
+    }
     if (this.checkMode) {
       return this.selectedCell?.value === value;
     }
@@ -577,9 +684,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
   /** Whether a keypad key wears the dashed runner-up border: in check mode,
    *  a digit the recognizer recorded as the closest competitor (the
    *  suggestions behind the flag) that is NOT the cell's current guess —
-   *  a hint, not the answer (the guess itself wears the filled look).
-   *  Never outside check mode. */
+   *  a hint, not the answer (the guess itself wears the filled look). In
+   *  hint mode, the suggested digit — the dashed border PLUS the filled look
+   *  is the hint's answer cue (the hint channel carries the colour).
+   *  Never outside check or hint mode. */
   protected isKeypadKeySuggested(value: CellValue): boolean {
+    if (this.hintMode) {
+      return this.hintSuggestion?.value === value;
+    }
     if (!this.checkMode) {
       return false;
     }
@@ -592,9 +704,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
   /** The digit key's aria-label: in check mode the pad's keys say what they
    *  do — "keep 4" for the guess, the runner-up named as such, every other
    *  digit "enter 4" (the check surface is a different semantic surface from
-   *  the pad's plain digits). Null outside check mode, where the key's own
+   *  the pad's plain digits). In hint mode the suggested key says what it
+   *  does — "place 4" — and every other key is inert and dimmed, keeping the
+   *  plain digit text. Null outside check/hint mode, where the key's own
    *  text is the label. */
   protected keypadKeyAria(value: CellValue): string | null {
+    if (this.hintMode) {
+      return this.hintSuggestion?.value === value ? `place ${value}` : null;
+    }
     if (!this.checkMode) {
       return null;
     }
@@ -611,9 +728,10 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  struck candidate (`false`) — highlighted (see {@link
    *  isKeypadKeyFilled}) and crossed out, the paper cycle's middle state.
    *  Board mode never strikes: there is no target cell to mirror a struck
-   *  candidate from (the arm is a digit, not a cell's state). */
+   *  candidate from (the arm is a digit, not a cell's state). Neither does
+   *  hint mode: the pad answers the hint, it never mirrors the selection. */
   protected isKeypadKeyStruck(value: CellValue): boolean {
-    if (this.boardMode) {
+    if (this.hintMode || this.boardMode) {
       return false;
     }
     const cell = this.selectedCell;
@@ -625,9 +743,10 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
   /** Whether a keypad key is dulled as a done digit: one whose nine cells are
    *  all filled (value mode only — notes mode mirrors candidate state
    *  instead). Dulled, never disabled: the board's state is the player's to
-   *  correct, so the key still presses. */
+   *  correct, so the key still presses. Hint mode never dulls: the pad
+   *  answers the hint, and its own channel carries the state. */
   protected isKeypadKeyDone(value: CellValue): boolean {
-    return this.inputMode === 'VALUE' && this.doneDigits().has(value);
+    return !this.hintMode && this.inputMode === 'VALUE' && this.doneDigits().has(value);
   }
 
   /** A cell's placed value changed (tap, key, or the check-mode keypad): revalidate

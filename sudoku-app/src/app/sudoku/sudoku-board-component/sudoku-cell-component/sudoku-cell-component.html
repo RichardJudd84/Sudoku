@@ -21,8 +21,12 @@
   [class.readonly]="cell.readonly"
   [class.needs-check]="cell.needsCheck && inputMode === 'PUZZLE'"
   [class.conflicting]="conflicting || wrong"
+  [class.hint-target]="hintValue !== null"
   (click)="cellClicked()"
   (keydown)="onKeyDown($event)"
 >
   {{ cell.value }}
+  @if (hintValue !== null && !cell.value) {
+    <span class="cell__hint">{{ hintValue }}</span>
+  }
 </button>

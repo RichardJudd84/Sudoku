@@ -55,6 +55,16 @@ export class SudokuCellComponent {
    *  value-match echo: the armed digit is suspended, so every bold/candidate
    *  echo of it goes quiet until the eraser is disarmed. */
   @Input() armedEraser = false;
+  /** The value the hint's suggested digit would place on this cell, while it
+   *  is the target of the hint on the board: a solid ring in the hint's own
+   *  colour — the keypad-target idiom's shape, in the hint channel — marks the
+   *  cell, and the digit sits inside as a ghost placeholder: the move the
+   *  chain leads to, marked before the player makes it. Null on every other
+   *  cell, and on this one the moment the hint closes or the digit lands (the
+   *  ghost never renders over a placed value). A dumb display flag like
+   *  `hideNotes`: the cell never learns why — and nothing about it is
+   *  editable state (the hint's own keypad path performs the placement). */
+  @Input() hintValue: CellValue | null = null;
   @Output() selectedValueChange = new EventEmitter<CellValue>();
   /** Emitted after a placed value changes on this cell (a board-mode tap
    *  performing the armed action, an armed-eraser tap, or a typed digit) so
