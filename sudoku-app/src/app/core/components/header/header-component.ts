@@ -61,6 +61,15 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /** The menu's "highlight numbers" toggle: the same shape as the others — a
+   *  template event handler, so the write's signal update re-renders the
+   *  checkbox without any manual marking. */
+  protected onHighlightNumbersChange(event: Event): void {
+    this.settings.update({
+      highlightNumbers: (event.target as HTMLInputElement).checked,
+    });
+  }
+
   /** The menu's "default input mode" radios — the keypad's persisted default
    *  mode: CELL mode (a tap only selects; the keys act on the selected cell)
    *  vs BOARD mode (a key arms an action and the next cell tap performs it).

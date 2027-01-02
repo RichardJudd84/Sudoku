@@ -1237,6 +1237,36 @@ describe('SudokuBoardComponent keypad', () => {
     expect(cellButton(0).classList.contains('selected')).toBe(false);
   });
 
+  it('highlightNumbers off: the value-match echo goes quiet — the ring, the keypad\'s filled look, and the value itself stay', () => {
+    const puzzle = puzzleWith({ '4,4': '7', '2,1': '7' });
+    fixture.componentRef.setInput('highlightNumbers', false);
+    showKeypad(puzzle);
+
+    tapCell(40);
+
+    // the echo is off: no cell wears the bold idiom…
+    expect(cellButton(40).classList.contains('selected')).toBe(false);
+    expect(cellButton(19).classList.contains('selected')).toBe(false);
+    // …but the selection ring still follows the tap…
+    expect(cellButton(40).classList.contains('focused')).toBe(true);
+    // …and the keypad's filled look still mirrors the selection — a separate
+    // surface, whatever the flag says
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+
+    // the selected value is still functional: keys act on the selection as
+    // usual — an empty cell takes the digit it's given
+    tapCell(80);
+    digitKey('5').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cells[8][8].value).toBe('5');
+
+    // the flag is a live input: turning it back on brings the echo back —
+    // the placed 5 is the selected value now, and its cell wears the idiom
+    fixture.componentRef.setInput('highlightNumbers', true);
+    fixture.detectChanges();
+    expect(cellButton(80).classList.contains('selected')).toBe(true);
+  });
+
   it('cell mode: a value placed with the keypad becomes the selected value', () => {
     // the player's own 5, baked in before the cells ever render (gotcha 18)
     const puzzle = puzzleWith({});

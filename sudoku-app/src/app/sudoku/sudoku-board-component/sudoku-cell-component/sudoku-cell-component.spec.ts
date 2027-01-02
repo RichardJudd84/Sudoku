@@ -643,4 +643,76 @@ describe('SudokuCellComponent', () => {
       expect(marks3.textContent).toContain('3');
     });
   });
+
+  /**
+   * The number highlighting: the value-match echo — every cell holding the
+   * selected value wears the bold digit (and the matching candidate
+   * highlights in notes mode). Driven by the settings menu's Highlight
+   * numbers toggle through the board; a dumb display flag like `hideNotes` —
+   * the cell never learns why, and the selected value itself is untouched
+   * (the selection ring is a separate channel, and the keypad's filled look
+   * lives on the board).
+   */
+  describe('highlightNumbers', () => {
+    function setCell(value: CellValue | null, possibleValues: IPossibleValues) {
+      fixture.componentRef.setInput('cell', {
+        value,
+        possibleValues,
+        readonly: false,
+      });
+      fixture.detectChanges();
+    }
+
+    it('echoes the selected value by default', () => {
+      // the fixture's selected value is '1': a cell holding it wears the
+      // bold, and the marking candidate highlights in notes mode
+      setCell('1' as CellValue, freshCandidates());
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      expect(button.classList.contains('selected')).toBe(true);
+    });
+
+    it('quiets the digit echo when the flag is off — the ring stays', () => {
+      setCell('1' as CellValue, freshCandidates());
+      fixture.componentRef.setInput('focused', true);
+      fixture.componentRef.setInput('highlightNumbers', false);
+      fixture.detectChanges();
+
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      // the value-match echo goes quiet…
+      expect(button.classList.contains('selected')).toBe(false);
+      // …but the selection ring is its own channel and keeps ringing
+      expect(button.classList.contains('focused')).toBe(true);
+    });
+
+    it('quiets the candidate echo in notes mode too', () => {
+      const marks = freshCandidates();
+      marks['1'] = true;
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      setCell(null, marks);
+      expect(fixture.nativeElement.querySelector('.possible_value.selected')).not.toBeNull();
+
+      fixture.componentRef.setInput('highlightNumbers', false);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.possible_value.selected')).toBeNull();
+    });
+
+    it('brings the echo back when the flag returns', () => {
+      setCell('1' as CellValue, freshCandidates());
+      fixture.componentRef.setInput('highlightNumbers', false);
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement.querySelector('button') as HTMLButtonElement).classList.contains(
+          'selected',
+        ),
+      ).toBe(false);
+
+      fixture.componentRef.setInput('highlightNumbers', true);
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement.querySelector('button') as HTMLButtonElement).classList.contains(
+          'selected',
+        ),
+      ).toBe(true);
+    });
+  });
 });

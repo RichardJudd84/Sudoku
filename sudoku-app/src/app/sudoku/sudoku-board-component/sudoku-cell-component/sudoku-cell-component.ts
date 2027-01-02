@@ -26,6 +26,13 @@ export class SudokuCellComponent {
    *  screen). A dumb display flag — the cell never learns why, and the marks
    *  themselves are never touched: they render again the moment it is false. */
   @Input() hideNotes = false;
+  /** Whether the value-match echo renders: every cell holding the selected
+   *  value wears the bold digit (and the matching candidate highlights in
+   *  notes mode). Driven by the settings menu's Highlight numbers toggle,
+   *  through the board — on by default. A dumb display flag like `hideNotes`:
+   *  the cell never learns why, and the selected value itself is untouched
+   *  (board-mode taps still place it, the keypad still mirrors it). */
+  @Input() highlightNumbers = true;
   /** True while this is the cell the board's keypad targets (the tap that
    *  selected it): a ring marks the selection. Distinct from `selected`,
    *  which is the value-match idiom (bold digit) the board's `selectedValue`

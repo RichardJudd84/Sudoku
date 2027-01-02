@@ -60,6 +60,16 @@
           aria-label="Sound effects"
         />
       </label>
+      <label class="settings-menu__row">
+        <span class="settings-menu__label">Highlight numbers</span>
+        <input
+          type="checkbox"
+          class="settings-menu__toggle"
+          [checked]="settings.settings().highlightNumbers"
+          (change)="onHighlightNumbersChange($event)"
+          aria-label="Highlight numbers"
+        />
+      </label>
       <div class="settings-menu__row">
         <span class="settings-menu__label">Default input mode</span>
         <span class="settings-menu__options" role="radiogroup" aria-label="Default input mode">

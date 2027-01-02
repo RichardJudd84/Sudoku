@@ -1021,4 +1021,31 @@ describe('SudokuPlayComponent', () => {
       expect(localStorage.getItem('app_settings')).toBeNull();
     });
   });
+
+  describe('highlight numbers wiring', () => {
+    it('passes the setting to the board — off, the bold echo stays quiet', async () => {
+      // gotcha 22: AppSettings reads the save once, at construction — the
+      // non-default setting must be stored before the view (and with it the
+      // service) is built
+      localStorage.setItem('app_settings', JSON.stringify({ highlightNumbers: false }));
+      await TestBed.resetTestingModule();
+      await configureWith('Intermediate');
+      fixture = TestBed.createComponent(SudokuPlayComponent);
+      fixture.detectChanges();
+
+      // place a digit through the cell's own keyboard handler (gotcha 18):
+      // the value lands and follows the selection as usual…
+      const cells = fixture.nativeElement.querySelectorAll('app-sudoku-cell');
+      (cells[1].querySelector('button') as HTMLButtonElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: '5' }),
+      );
+      fixture.detectChanges();
+      expect(puzzle[0][1].value).toBe('5');
+      // …but the setting is off: the value-match echo never renders — no
+      // cell wears the bold idiom, not even the two 5s (the keypad's own
+      // filled look is the board's surface and unaffected — the board spec
+      // pins it)
+      expect(fixture.nativeElement.querySelectorAll('.cell__button.selected')).toHaveLength(0);
+    });
+  });
 });

@@ -125,6 +125,13 @@ export class PuzzleNewComponent {
     this.updateAssessment();
   }
 
+  /** Whether the board highlights every cell holding the selected value: the
+   *  settings menu's Highlight numbers toggle. A template binding, so the
+   *  settings signal write re-renders it without any manual marking. */
+  protected get highlightNumbers(): boolean {
+    return this.settings.settings().highlightNumbers;
+  }
+
   protected clearPuzzle() {
     this.puzzle = this.builder.getNewPuzzle();
     this.updateAssessment();

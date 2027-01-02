@@ -1,5 +1,13 @@
 [
   {
+    "date": "2027-01-02",
+    "title": "Number highlighting",
+    "notes": [
+      "A new \"Highlight numbers\" toggle in Settings turns the board's number highlighting on or off — every cell holding the selected digit wears bold, and the matching candidate lights up in notes mode — on by default.",
+      "The keypad's highlight of the selected digit is independent and stays on either way."
+    ]
+  },
+  {
     "date": "2027-01-01",
     "title": "Keypad input",
     "notes": [

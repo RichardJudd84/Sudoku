@@ -170,6 +170,13 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  carry no solution (a save the solve view could not derive) are never
    *  marked. */
   @Input() markWrong = false;
+  /** Whether the board renders the value-match echo — every cell holding the
+   *  selected value wears the bold digit (the matching candidate highlights
+   *  in notes mode). Driven by the views from the settings menu's Highlight
+   *  numbers toggle; on by default. The keypad's filled look is a separate
+   *  surface (`isKeypadKeyFilled`) and always mirrors the selection, whatever
+   *  this says. */
+  @Input() highlightNumbers = true;
   /** The technique step to visualize (the solve view's hint feature): rings
    *  around the step's pattern cells, a sheer shade over the units it reasons
    *  about — green where the change lands, blue elsewhere — elimination lines

@@ -137,6 +137,26 @@ describe('App', () => {
     expect(toggle.checked).toBe(true);
   });
 
+  it('opens the settings menu with the highlight-numbers toggle, on by default', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    // the model's fourth setting: its own row, checked by default — the board
+    // echoes the selected value's every cell unless the player turns it off
+    const menu = fixture.nativeElement.querySelector('.settings-menu');
+    expect(menu).toBeTruthy();
+    expect(menu.textContent).toContain('Highlight numbers');
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__toggle',
+    )[3] as HTMLInputElement;
+    expect(toggle).toBeTruthy();
+    expect(toggle.checked).toBe(true);
+  });
+
   it('toggles mark wrong entries from the settings menu', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -222,6 +242,34 @@ describe('App', () => {
     expect(settings.settings().soundEffects).toBe(true);
   });
 
+  it('toggles highlight numbers from the settings menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    const settings = TestBed.inject(AppSettings);
+    const toggle = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__toggle',
+    )[3] as HTMLInputElement;
+
+    // on by default — the quiet board is a real write, not a default
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().highlightNumbers).toBe(false);
+    expect(JSON.parse(localStorage.getItem('app_settings')!).highlightNumbers).toBe(false);
+
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().highlightNumbers).toBe(true);
+  });
+
   it('opens the settings menu with the default input mode radios, cell by default', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -230,7 +278,7 @@ describe('App', () => {
       ?.click();
     await settle(fixture);
 
-    // the model's fourth setting: a radio pair, not a checkbox — cell mode is
+    // the model's fifth setting: a radio pair, not a checkbox — cell mode is
     // the default, so a fresh session starts the keypad in cell mode
     const menu = fixture.nativeElement.querySelector('.settings-menu');
     expect(menu.textContent).toContain('Default input mode');

@@ -7,10 +7,11 @@ import { Injectable, signal } from '@angular/core';
  * are always on; candidates are the player's own pencil work); the settings
  * that came back are {@link AppSettingsModel.markWrongEntries},
  * {@link AppSettingsModel.celebrateCompletion}, {@link AppSettingsModel.
- * soundEffects}, and {@link AppSettingsModel.boardMode}. The load path
- * validates every known key, so a save from an older (or newer) version
- * fills in whatever is missing with its default, and a save carrying keys
- * this version no longer knows is dropped.
+ * soundEffects}, {@link AppSettingsModel.highlightNumbers}, and
+ * {@link AppSettingsModel.boardMode}. The load path validates every known
+ * key, so a save from an older (or newer) version fills in whatever is
+ * missing with its default, and a save carrying keys this version no longer
+ * knows is dropped.
  */
 export interface AppSettingsModel {
   /** Marks placed entries that differ from the puzzle's solution in the
@@ -29,6 +30,14 @@ export interface AppSettingsModel {
    *  message. On by default; off, the celebration is silent (the wave and
    *  the fireworks still play — this gates the sound alone). */
   soundEffects: boolean;
+  /** The board's number highlighting — the value-match echo: every cell
+   *  holding the selected value wears the bold digit (and the matching
+   *  candidate highlights in notes mode), whether the selection is a
+   *  tapped/placed cell in cell mode or the armed digit in board mode. On by
+   *  default; off, the board never echoes the selection's number. The
+   *  keypad's filled look is a separate surface and always mirrors the
+   *  selection, whatever this says. */
+  highlightNumbers: boolean;
   /** The board's default keypad mode: BOARD mode — a keypad key arms an
    *  action (a digit or the eraser) and the next cell tap performs it —
    *  instead of CELL mode (a tap only selects; the keys act on the selected
@@ -54,6 +63,7 @@ export class AppSettings {
     markWrongEntries: false,
     celebrateCompletion: true,
     soundEffects: true,
+    highlightNumbers: true,
     boardMode: false,
   };
 

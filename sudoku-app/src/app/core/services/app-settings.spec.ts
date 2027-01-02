@@ -7,9 +7,10 @@ import { AppSettings } from './app-settings';
  * booting. The model's typed settings are `markWrongEntries` (the solve
  * view's wrong-entry marking, off by default), `celebrateCompletion` (the
  * solve view's automatic celebration, on by default), `soundEffects` (the
- * celebration's fanfare, on by default) and `boardMode` (the keypad's
- * default mode — board mode off, cell mode on — off by default); these tests
- * pin the load/save path they — and every setting after them — plugs into.
+ * celebration's fanfare, on by default), `highlightNumbers` (the board's
+ * number highlighting, on by default) and `boardMode` (the keypad's default
+ * mode — board mode off, cell mode on — off by default); these tests pin the
+ * load/save path they — and every setting after them — plugs into.
  */
 describe('AppSettings', () => {
   beforeEach(() => {
@@ -24,12 +25,15 @@ describe('AppSettings', () => {
     // wrong-entry marking is off by default: the solve view stays paper-like
     // until the player asks for the check; the celebration is on by default —
     // a solved board celebrates unless the player turns it off — and so is
-    // its fanfare, unless the player turns the sound off; board mode is off
-    // by default: a fresh session starts the keypad in cell mode
+    // its fanfare, unless the player turns the sound off; number highlighting
+    // is on by default — the board echoes the selected value's every cell
+    // until the player turns it off; board mode is off by default: a fresh
+    // session starts the keypad in cell mode
     expect(service().settings()).toEqual({
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     });
   });
@@ -46,6 +50,7 @@ describe('AppSettings', () => {
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     });
 
@@ -57,6 +62,7 @@ describe('AppSettings', () => {
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     });
   });
@@ -66,6 +72,7 @@ describe('AppSettings', () => {
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     };
 
@@ -88,6 +95,7 @@ describe('AppSettings', () => {
         markWrongEntries: 'yes',
         celebrateCompletion: 'no',
         soundEffects: 'loud',
+        highlightNumbers: 'maybe',
         boardMode: 'maybe',
       }),
     );
@@ -95,17 +103,25 @@ describe('AppSettings', () => {
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     });
 
     localStorage.setItem(
       'app_settings',
-      JSON.stringify({ markWrongEntries: 1, celebrateCompletion: 0, soundEffects: 2, boardMode: 3 }),
+      JSON.stringify({
+        markWrongEntries: 1,
+        celebrateCompletion: 0,
+        soundEffects: 2,
+        highlightNumbers: 3,
+        boardMode: 4,
+      }),
     );
     expect(service().settings()).toEqual({
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     });
   });
@@ -117,6 +133,7 @@ describe('AppSettings', () => {
         markWrongEntries: true,
         celebrateCompletion: false,
         soundEffects: false,
+        highlightNumbers: false,
         boardMode: true,
       }),
     );
@@ -124,6 +141,7 @@ describe('AppSettings', () => {
       markWrongEntries: true,
       celebrateCompletion: false,
       soundEffects: false,
+      highlightNumbers: false,
       boardMode: true,
     });
   });
@@ -133,6 +151,7 @@ describe('AppSettings', () => {
     settings.update({ markWrongEntries: true });
     settings.update({ celebrateCompletion: false });
     settings.update({ soundEffects: false });
+    settings.update({ highlightNumbers: false });
     settings.update({ boardMode: true });
 
     // the write lands under the key and survives a reload: a fresh service
@@ -141,6 +160,7 @@ describe('AppSettings', () => {
       markWrongEntries: true,
       celebrateCompletion: false,
       soundEffects: false,
+      highlightNumbers: false,
       boardMode: true,
     });
     TestBed.resetTestingModule();
@@ -148,6 +168,7 @@ describe('AppSettings', () => {
       markWrongEntries: true,
       celebrateCompletion: false,
       soundEffects: false,
+      highlightNumbers: false,
       boardMode: true,
     });
   });
@@ -161,18 +182,21 @@ describe('AppSettings', () => {
       markWrongEntries: false,
       celebrateCompletion: true,
       soundEffects: true,
+      highlightNumbers: true,
       boardMode: false,
     });
 
     settings.update({ markWrongEntries: true });
     settings.update({ celebrateCompletion: false });
     settings.update({ soundEffects: false });
+    settings.update({ highlightNumbers: false });
     settings.update({ boardMode: true });
 
     expect(settings.settings()).toEqual({
       markWrongEntries: true,
       celebrateCompletion: false,
       soundEffects: false,
+      highlightNumbers: false,
       boardMode: true,
     });
   });

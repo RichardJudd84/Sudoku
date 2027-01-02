@@ -270,6 +270,14 @@ export class SudokuPlayComponent implements SaveOnNav {
     return false;
   }
 
+  /** Whether the board highlights every cell holding the selected value: the
+   *  settings menu's Highlight numbers toggle. A template binding, so the
+   *  settings signal write re-renders it without any manual marking — the
+   *  same contract as {@link markWrong}. */
+  protected get highlightNumbers(): boolean {
+    return this.settings.settings().highlightNumbers;
+  }
+
   /** Derives the puzzle's solution for saves that predate the `solution`
    *  field: the new-puzzle view stamps every cell when it saves a validated
    *  puzzle, but a save from before the field existed carries none — and the

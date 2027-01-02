@@ -3,7 +3,7 @@
     @for (item of cell.possibleValues | keyvalue; track item.key) {
       <div
         class="possible_value"
-        [class.selected]="!armedEraser && selectedValue.toString() === item.key"
+        [class.selected]="highlightNumbers && !armedEraser && selectedValue.toString() === item.key"
         [class.struck]="item.value === false"
       >
         @if (item.value !== null) {
@@ -17,7 +17,7 @@
 <button
   class="cell__button"
   [class.focused]="focused"
-  [class.selected]="!armedEraser && selectedValue === cell.value"
+  [class.selected]="highlightNumbers && !armedEraser && selectedValue === cell.value"
   [class.readonly]="cell.readonly"
   [class.needs-check]="cell.needsCheck && inputMode === 'PUZZLE'"
   [class.conflicting]="conflicting || wrong"

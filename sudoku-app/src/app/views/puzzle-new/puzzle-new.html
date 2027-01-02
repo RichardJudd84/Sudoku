@@ -20,6 +20,7 @@
     [inputMode]="'PUZZLE'"
     [(boardMode)]="boardMode"
     [validate]="true"
+    [highlightNumbers]="highlightNumbers"
     (edited)="updateAssessment()"
   >
     @if (scanning || generating) {
