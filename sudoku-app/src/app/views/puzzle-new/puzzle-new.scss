@@ -131,14 +131,17 @@
 
 /* Projected into the board's host (see puzzle-new.html), so this resolves
    --boardSide by DOM inheritance and sits exactly over the board square:
-   the host's padding offsets it, and .board is border-box, so its square is
-   --boardSide including its border. The spinner is 30% of the board side, so
-   the whole busy state scales with the board. Shared by the two busy flows —
-   the photo scan and the puzzle generation. */
+   centered on the host (the board component centers its stack, and the
+   host's padding is symmetric, so the padding box's 50% is the board's
+   center), offset down by the host's padding, and .board is border-box, so
+   its square is --boardSide including its border. The spinner is 30% of the
+   board side, so the whole busy state scales with the board. Shared by the
+   two busy flows — the photo scan and the puzzle generation. */
 .busy__overlay {
   position: absolute;
-  left: var(--boardPadding, 8px);
+  left: 50%;
   top: var(--boardPadding, 8px);
+  transform: translateX(-50%);
   width: var(--boardSide);
   height: var(--boardSide);
   display: flex;

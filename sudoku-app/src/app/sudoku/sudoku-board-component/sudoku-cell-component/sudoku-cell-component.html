@@ -3,7 +3,7 @@
     @for (item of cell.possibleValues | keyvalue; track item.key) {
       <div
         class="possible_value"
-        [class.selected]="selectedValue.toString() === item.key"
+        [class.selected]="!armedEraser && selectedValue.toString() === item.key"
         [class.struck]="item.value === false"
       >
         @if (item.value !== null) {
@@ -15,46 +15,14 @@
 }
 
 <button
-  #cellButton
   class="cell__button"
-  [class.selected]="selectedValue === cell.value"
+  [class.focused]="focused"
+  [class.selected]="!armedEraser && selectedValue === cell.value"
   [class.readonly]="cell.readonly"
   [class.needs-check]="cell.needsCheck && inputMode === 'PUZZLE'"
   [class.conflicting]="conflicting || wrong"
-  [class.checking]="checking"
   (click)="cellClicked()"
   (keydown)="onKeyDown($event)"
 >
   {{ cell.value }}
 </button>
-
-<!-- The check picker for a flagged clue: a mini number pad anchored next to
-     the cell. Every digit is offered — the true digit is not always the scan's
-     guess or its runner-up — with the guess highlighted (tapping it keeps the
-     clue) and the runner-up marked as a suggestion. "empty" declares the cell
-     blank. Fixed-position so the board's overflow clip cannot cut it off; its
-     left/top are set by the component next to the tapped cell. -->
-@if (checking) {
-  <div #checkPicker class="check_picker" role="dialog" aria-label="Check the scanned clue">
-    @for (digit of cellValues; track digit) {
-      <button
-        type="button"
-        class="check_picker__digit"
-        [class.current]="digit === cell.value"
-        [class.suggested]="isSuggested(digit)"
-        [attr.aria-label]="digit === cell.value ? 'keep ' + digit : 'enter ' + digit"
-        (click)="chooseCandidate(digit)"
-      >
-        {{ digit }}
-      </button>
-    }
-    <button
-      type="button"
-      class="check_picker__empty"
-      aria-label="leave the cell empty"
-      (click)="leaveEmpty()"
-    >
-      &#10005; empty
-    </button>
-  </div>
-}

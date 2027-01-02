@@ -280,7 +280,7 @@ describe('PuzzleNewComponent scan', () => {
     expect(fixture.componentInstance.message).toBe('3 clues read, 3 cell(s) need checking');
   });
 
-  it('stores the check picker suggestions on the flagged cells', async () => {
+  it('stores the check-mode suggestions on the flagged cells', async () => {
     scanner.outcome = () =>
       Promise.resolve({
         grid: GRID,

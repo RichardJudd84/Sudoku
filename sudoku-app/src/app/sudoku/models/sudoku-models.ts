@@ -34,11 +34,11 @@ export interface ISudokuCell {
    */
   needsCheck?: boolean;
   /**
-   * Digits the check picker suggests for a `needsCheck` cell: the scan's weak
-   * guess first (the cell's own value), then the runner-up the recognizer
-   * recorded as the closest competing digit. Purely suggestive — the picker
-   * offers every digit — and spent (cleared) with the flag when the user makes
-   * an explicit choice. Optional, like `needsCheck`.
+   * Digits the keypad's check mode suggests for a `needsCheck` cell: the
+   * scan's weak guess first (the cell's own value), then the runner-up the
+   * recognizer recorded as the closest competing digit. Purely suggestive —
+   * the check-mode pad offers every digit — and spent (cleared) with the flag
+   * when the user gives an explicit answer. Optional, like `needsCheck`.
    */
   checkCandidates?: CellValue[];
   /**

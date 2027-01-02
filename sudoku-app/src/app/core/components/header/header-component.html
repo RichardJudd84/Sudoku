@@ -22,10 +22,13 @@
   </button>
 
   @if (settingsOpen) {
-    <!-- The settings menu: one row per setting. The row is a <label>, so
-         clicking the text toggles the checkbox too; the checkbox reads the
-         persisted setting and writes it back through AppSettings (a signal
-         write, so the zoneless app re-renders without any manual marking). -->
+    <!-- The settings menu: one row per setting. The checkbox rows are <label>s,
+         so clicking the text toggles the box too; the "default input mode" row
+         is a radio group instead — cell and board are two mutually exclusive
+         modes, a choice between them rather than an on/off of one. Every
+         control reads the persisted setting and writes it back through
+         AppSettings (a signal write, so the zoneless app re-renders without
+         any manual marking). -->
     <div class="settings-menu" role="menu" aria-label="Settings">
       <label class="settings-menu__row">
         <span class="settings-menu__label">Mark wrong entries</span>
@@ -57,6 +60,31 @@
           aria-label="Sound effects"
         />
       </label>
+      <div class="settings-menu__row">
+        <span class="settings-menu__label">Default input mode</span>
+        <span class="settings-menu__options" role="radiogroup" aria-label="Default input mode">
+          <label class="settings-menu__option">
+            <input
+              type="radio"
+              class="settings-menu__radio"
+              name="defaultInputMode"
+              [checked]="!settings.settings().boardMode"
+              (change)="onDefaultInputModeChange('cell')"
+            />
+            Cell
+          </label>
+          <label class="settings-menu__option">
+            <input
+              type="radio"
+              class="settings-menu__radio"
+              name="defaultInputMode"
+              [checked]="settings.settings().boardMode"
+              (change)="onDefaultInputModeChange('board')"
+            />
+            Board
+          </label>
+        </span>
+      </div>
     </div>
   }
 </div>

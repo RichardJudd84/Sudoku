@@ -2,7 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { SudokuBoardComponent } from './sudoku-board-component';
 import { SudokuCellComponent } from './sudoku-cell-component/sudoku-cell-component';
-import { CellValue, ISudokuCell, IPossibleValues, SudokuPuzzle } from '../models/sudoku-models';
+import {
+  CellValue,
+  InputMode,
+  ISudokuCell,
+  IPossibleValues,
+  SudokuPuzzle,
+} from '../models/sudoku-models';
 import { BOXES, COLS, ROWS, TechniqueStep } from '../domain/solver/board';
 
 /** A fresh cell's candidate grid: every slot blank (`null`) — the paper
@@ -772,12 +778,12 @@ describe('SudokuBoardComponent hint overlay', () => {
 
 /**
  * The pencil-mark (notes) behaviour: notes are always on — every empty cell
- * carries its mark grid, the value/notes toggle is always reachable, and the
- * board NEVER touches the marks itself (no auto-removal: writing a candidate
- * and striking it through are the player's explicit pencil acts). The one
- * state that hides the marks is a hint on screen — the overlay's own shapes
- * represent every elimination independently — and the one that disables the
- * toggle is clue entry (puzzle mode).
+ * carries its mark grid, the Value/Notes toggle lives on the keypad and is
+ * always reachable, and the board NEVER touches the marks itself (no
+ * auto-removal: writing a candidate and striking it through are the player's
+ * explicit pencil acts). The one state that hides the marks is a hint on
+ * screen — the overlay's own shapes represent every elimination independently
+ * — and the one that hides the toggle is clue entry (puzzle mode).
  */
 describe('SudokuBoardComponent pencil marks', () => {
   let fixture: ComponentFixture<SudokuBoardComponent>;
@@ -790,14 +796,23 @@ describe('SudokuBoardComponent pencil marks', () => {
     fixture = TestBed.createComponent(SudokuBoardComponent);
   });
 
-  /** Clicks the cell at `index` (row-major) — its real tap path: in value
-   *  mode with the default selected digit ('1'), that places a 1. */
+  /** Clicks the cell at `index` (row-major) — the real tap path. Cell mode
+   *  (the default): the tap only selects, nothing is applied. */
   function tapCell(index: number): void {
     cellButtons(fixture)[index].click();
     fixture.detectChanges();
   }
 
-  it('shows the pencil marks and enables the mode toggle — notes are always on', () => {
+  /** The keypad's digit key for `value` — the first nine `.keypad__key`s in
+   *  DOM order. */
+  function digitKey(value: CellValue): HTMLButtonElement {
+    const keys = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '.keypad__key',
+    );
+    return keys[Number(value) - 1];
+  }
+
+  it('shows the pencil marks and keeps the Value/Notes toggle live — notes are always on', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.detectChanges();
 
@@ -805,52 +820,42 @@ describe('SudokuBoardComponent pencil marks', () => {
     // the player's pencil
     const containers = fixture.nativeElement.querySelectorAll('.possible_value__container');
     expect(containers).toHaveLength(81);
-    // and the value/notes toggle is live — the only state that disables it
-    // is clue entry (see the puzzle-mode test below)
-    const toggle = fixture.nativeElement.querySelector(
-      '.value_selector__button:last-child',
-    ) as HTMLButtonElement;
+    // and the Value/Notes toggle lives on the keypad, enabled — the only
+    // state that hides it is clue entry (see the puzzle-mode test below)
+    const toggle = fixture.nativeElement.querySelector('.keypad__mode') as HTMLButtonElement;
+    expect(toggle).not.toBeNull();
     expect(toggle.disabled).toBe(false);
   });
 
-  it('places a digit in value mode', () => {
-    fixture.componentRef.setInput('cells', puzzleWith({}));
-    fixture.detectChanges();
-
-    tapCell(40); // r4c4 with the default selected digit ('1')
-    expect(fixture.componentInstance.cells[4][4].value).toBe('1');
-  });
-
-  it('the toggle switches to pencil mode — a tap cycles the marks, not the digit', () => {
+  it('the toggle switches to notes mode — a keypad digit key cycles the marks', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.detectChanges();
 
     // flip to notes mode through the toggle's real click path
-    const toggle = fixture.nativeElement.querySelector(
-      '.value_selector__button:last-child',
-    ) as HTMLButtonElement;
+    const toggle = fixture.nativeElement.querySelector('.keypad__mode') as HTMLButtonElement;
     toggle.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.inputMode).toBe('POSSIBLE_VALUES');
 
-    // a tap in pencil mode writes the selected digit's candidate — the paper
-    // cycle's first step — the cell's value stays empty
+    // cell mode: select the cell, then the digit key writes the selected
+    // digit's candidate — the paper cycle's first step; the cell's value
+    // stays empty
     const puzzle = fixture.componentInstance.cells;
     tapCell(40);
+    digitKey('1').click();
+    fixture.detectChanges();
     expect(puzzle[4][4].value).toBeNull();
     expect(puzzle[4][4].possibleValues['1']).toBe(true);
   });
 
-  it('disables the mode toggle while entering clues (puzzle mode)', () => {
+  it('hides the Value/Notes toggle while entering clues (puzzle mode)', () => {
     fixture.componentRef.setInput('cells', puzzleWith({}));
     fixture.componentRef.setInput('inputMode', 'PUZZLE');
     fixture.detectChanges();
 
     // a puzzle is constructed, not solved: there is nothing to take notes on
-    const toggle = fixture.nativeElement.querySelector(
-      '.value_selector__button:last-child',
-    ) as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
+    // — the template hides the toggle entirely
+    expect(fixture.nativeElement.querySelector('.keypad__mode')).toBeNull();
   });
 
   it('hides the players pencil marks while a hint is up, and shows them again when it closes', () => {
@@ -873,5 +878,921 @@ describe('SudokuBoardComponent pencil marks', () => {
     fixture.componentRef.setInput('hint', null);
     fixture.detectChanges();
     expect(root.querySelectorAll('.possible_value__container')).toHaveLength(81);
+  });
+});
+
+/**
+ * The keypad: the board's ONLY input surface (the key-bar is gone). Cell mode
+ * (the default): a cell tap only selects (the ring) and the keys act on the
+ * selected cell. Board mode: a key ARMS an action — a digit or the eraser —
+ * and the next cell tap performs it. The Board/Cell toggle (`.keypad__toggle`)
+ * flips between them; the Value/Notes toggle (`.keypad__mode`) hides while
+ * entering clues (PUZZLE mode).
+ */
+describe('SudokuBoardComponent keypad', () => {
+  let fixture: ComponentFixture<SudokuBoardComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SudokuBoardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SudokuBoardComponent);
+  });
+
+  /** Sets up the board in the given input mode — the keypad always shows
+   *  (it is the board's only input surface now). */
+  function showKeypad(puzzle: SudokuPuzzle = puzzleWith({}), inputMode: InputMode = 'VALUE'): void {
+    fixture.componentRef.setInput('cells', puzzle);
+    fixture.componentRef.setInput('inputMode', inputMode);
+    fixture.detectChanges();
+  }
+
+  /** Clicks the cell at `index` (row-major) — the real tap path, never a
+   *  mutation (gotcha 18). Cell mode (the default): a select-only tap. */
+  function tapCell(index: number): void {
+    cellButtons(fixture)[index].click();
+    fixture.detectChanges();
+  }
+
+  function cellButton(index: number): HTMLButtonElement {
+    return cellButtons(fixture)[index];
+  }
+
+  /** The keypad's keys in DOM order: the 9 digit keys, the eraser, the
+   *  Value/Notes mode toggle (hidden in PUZZLE mode), and the Board/Cell
+   *  toggle — all wear `.keypad__key`. */
+  function keys(): HTMLButtonElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.keypad__key'),
+    );
+  }
+
+  function digitKey(value: CellValue): HTMLButtonElement {
+    return keys()[Number(value) - 1];
+  }
+
+  function eraserKey(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('.keypad__eraser') as HTMLButtonElement;
+  }
+
+  function modeKey(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('.keypad__mode') as HTMLButtonElement;
+  }
+
+  function toggleKey(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('.keypad__toggle') as HTMLButtonElement;
+  }
+
+  /** Flips the board into board mode through the toggle's real click path. */
+  function enableBoardMode(): void {
+    toggleKey().click();
+    fixture.detectChanges();
+  }
+
+  it('the keypad is the board\'s only input surface — the key-bar is gone', () => {
+    showKeypad();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.keypad__container')).not.toBeNull();
+    // the classic key-bar — the digits plus the pencil toggle — is gone for
+    // good: the keypad is the only input surface, in every mode
+    expect(root.querySelector('.value_selector__container')).toBeNull();
+  });
+
+  it('carries 12 keys in value mode — 9 digits, the eraser, Value/Notes, Board/Cell', () => {
+    showKeypad();
+    expect(keys()).toHaveLength(12);
+  });
+
+  it('hides the Value/Notes toggle in puzzle mode — 11 keys', () => {
+    // a puzzle is constructed, not solved: there is nothing to take notes on,
+    // so the mode toggle hides and the actions redistribute
+    showKeypad(puzzleWith({}), 'PUZZLE');
+    expect(fixture.nativeElement.querySelector('.keypad__mode')).toBeNull();
+    expect(keys()).toHaveLength(11);
+  });
+
+  // — cell mode (the default): a tap only selects, the keys act — —
+
+  it('a tap only selects — the ring follows the tap, nothing is applied', () => {
+    showKeypad();
+    const edited = vi.fn();
+    const clicked = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+    fixture.componentInstance.clicked.subscribe(clicked);
+
+    tapCell(40);
+
+    // the ring marks the selected cell — and only it
+    expect(cellButton(40).classList.contains('focused')).toBe(true);
+    expect(cellButton(41).classList.contains('focused')).toBe(false);
+    // the tap applied nothing: in cell mode the cells are select-only — the
+    // keypad keys are the only input path
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(edited).not.toHaveBeenCalled();
+    // the touch itself is announced (the solve view closes its hint card
+    // on it — a cell-mode tap counts as a touch of the puzzle)
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('tapping another cell moves the ring', () => {
+    showKeypad();
+    tapCell(40);
+    tapCell(9);
+    expect(cellButton(40).classList.contains('focused')).toBe(false);
+    expect(cellButton(9).classList.contains('focused')).toBe(true);
+  });
+
+  it('the digit key places the selected cell\'s digit — and announces the edit', () => {
+    showKeypad();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    digitKey('5').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    // the same revalidation + emit path a key-bar tap produces
+    expect(edited).toHaveBeenCalledTimes(1);
+    // the key mirrors the cell's value — the filled look
+    expect(digitKey('5').classList.contains('filled')).toBe(true);
+  });
+
+  it('pressing the cell\'s own digit again toggles it off', () => {
+    showKeypad();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    digitKey('5').click();
+    fixture.detectChanges();
+    digitKey('5').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(edited).toHaveBeenCalledTimes(2);
+    expect(digitKey('5').classList.contains('filled')).toBe(false);
+  });
+
+  it('the eraser clears the selected cell\'s value', () => {
+    // an editable cell carrying a value — the player's own entry, baked in
+    // before the cells ever render (gotcha 18)
+    const puzzle = puzzleWith({});
+    puzzle[4][4].value = '5';
+    showKeypad(puzzle);
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    eraserKey().click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('the eraser on an empty cell is silent', () => {
+    showKeypad();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    eraserKey().click();
+    fixture.detectChanges();
+
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('the key of the selected cell\'s value wears the filled look', () => {
+    showKeypad(puzzleWith({ '4,4': '7' }));
+    tapCell(40);
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+    expect(digitKey('3').classList.contains('filled')).toBe(false);
+  });
+
+  it('the keys are inert without a selection', () => {
+    showKeypad();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    digitKey('5').click();
+    eraserKey().click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('the keys are inert on a given — a readonly cell is not the player\'s to edit', () => {
+    showKeypad(puzzleWith({ '4,4': '7' }));
+    // the tap still selects (and rings) a given — it just applies nothing
+    tapCell(40);
+    expect(cellButton(40).classList.contains('focused')).toBe(true);
+
+    digitKey('3').click();
+    eraserKey().click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('7');
+  });
+
+  it('the keypad\'s mode toggle drives the board\'s input mode', () => {
+    showKeypad();
+
+    modeKey().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.inputMode).toBe('POSSIBLE_VALUES');
+    const container = fixture.nativeElement.querySelector('.keypad__container');
+    expect(container.classList.contains('notes')).toBe(true);
+
+    modeKey().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.inputMode).toBe('VALUE');
+  });
+
+  it('notes mode: the digit keys walk the paper cycle — and emit nothing', () => {
+    showKeypad();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    modeKey().click();
+    fixture.detectChanges();
+
+    const mark = (): boolean | null => fixture.componentInstance.cells[4][4].possibleValues['3'];
+
+    // write
+    digitKey('3').click();
+    fixture.detectChanges();
+    expect(mark()).toBe(true);
+    expect(digitKey('3').classList.contains('filled')).toBe(true);
+    expect(digitKey('3').classList.contains('struck')).toBe(false);
+
+    // strike
+    digitKey('3').click();
+    fixture.detectChanges();
+    expect(mark()).toBe(false);
+    expect(digitKey('3').classList.contains('filled')).toBe(true);
+    expect(digitKey('3').classList.contains('struck')).toBe(true);
+
+    // erase
+    digitKey('3').click();
+    fixture.detectChanges();
+    expect(mark()).toBeNull();
+    expect(digitKey('3').classList.contains('filled')).toBe(false);
+    expect(digitKey('3').classList.contains('struck')).toBe(false);
+
+    // candidates are never validated: no edit is announced at any step
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('notes mode: the eraser blanks every one of the cell\'s candidates', () => {
+    // the cell's pencil work baked in before it ever renders (gotcha 18):
+    // 3 written, 5 struck
+    const puzzle = puzzleWith({});
+    puzzle[4][4].possibleValues['3'] = true;
+    puzzle[4][4].possibleValues['5'] = false;
+    showKeypad(puzzle);
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    modeKey().click();
+    fixture.detectChanges();
+
+    eraserKey().click();
+    fixture.detectChanges();
+
+    for (const value of ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as CellValue[]) {
+      expect(fixture.componentInstance.cells[4][4].possibleValues[value]).toBeNull();
+    }
+    // and no key wears a mark look any more
+    expect(digitKey('3').classList.contains('filled')).toBe(false);
+    expect(digitKey('5').classList.contains('struck')).toBe(false);
+    // blanking candidates is a pencil act: no edit is announced
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('a done digit renders dulled — but stays pressable', () => {
+    // all nine 5s placed on the board (row 0, baked in before render —
+    // gotcha 18): the keypad's 5 key is done
+    const puzzle = puzzleWith({});
+    for (let col = 0; col < 9; col++) {
+      puzzle[0][col].value = '5';
+    }
+    showKeypad(puzzle);
+
+    const five = digitKey('5');
+    expect(five.classList.contains('done')).toBe(true);
+    expect(digitKey('3').classList.contains('done')).toBe(false);
+    // dulled, never disabled: the board's state is the player's to correct
+    expect(five.disabled).toBe(false);
+
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+    tapCell(40);
+    five.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('the done set refreshes on a wholesale replacement', () => {
+    // eight 5s: not done yet
+    const eight = puzzleWith({});
+    for (let col = 0; col < 8; col++) {
+      eight[0][col].value = '5';
+    }
+    showKeypad(eight);
+    expect(digitKey('5').classList.contains('done')).toBe(false);
+
+    // the ninth lands: the key turns done — the recompute rides the input
+    // change, the same pass every other wholesale replacement triggers
+    const nine = puzzleWith({});
+    for (let col = 0; col < 9; col++) {
+      nine[0][col].value = '5';
+    }
+    fixture.componentRef.setInput('cells', nine);
+    fixture.detectChanges();
+    expect(digitKey('5').classList.contains('done')).toBe(true);
+  });
+
+  // — the selected value follows the cell (cell mode): a valued cell makes
+  //   its value the selected value, the board's bold idiom following — —
+
+  it('cell mode: tapping a valued cell makes its value the selected value — the bold idiom follows', () => {
+    // two 7s in different rows, columns, and boxes — no conflict between
+    // them, so both simply wear the idiom once the value is selected
+    const puzzle = puzzleWith({ '4,4': '7', '2,1': '7', '0,0': '3' });
+    showKeypad(puzzle);
+
+    tapCell(40);
+
+    // every cell holding the selected value wears the bold `.selected`
+    // idiom — the tapped cell and its twin; a different value's cell does not
+    expect(cellButton(40).classList.contains('selected')).toBe(true);
+    expect(cellButton(19).classList.contains('selected')).toBe(true);
+    expect(cellButton(0).classList.contains('selected')).toBe(false);
+  });
+
+  it('cell mode: a value placed with the keypad becomes the selected value', () => {
+    // the player's own 5, baked in before the cells ever render (gotcha 18)
+    const puzzle = puzzleWith({});
+    puzzle[0][0].value = '5';
+    showKeypad(puzzle);
+
+    tapCell(40);
+    digitKey('5').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    // the digit that just landed is the selected value — both cells holding
+    // it wear the bold idiom
+    expect(cellButton(40).classList.contains('selected')).toBe(true);
+    expect(cellButton(0).classList.contains('selected')).toBe(true);
+  });
+
+  it('cell mode: toggling a value off leaves the selected value where it was', () => {
+    const puzzle = puzzleWith({});
+    puzzle[0][0].value = '5';
+    showKeypad(puzzle);
+
+    tapCell(40);
+    digitKey('5').click();
+    fixture.detectChanges();
+    digitKey('5').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    // the toggle-off cleared the cell's bold — but a clear is not a set: the
+    // selected value is still 5, and the twin cell keeps the idiom
+    expect(cellButton(40).classList.contains('selected')).toBe(false);
+    expect(cellButton(0).classList.contains('selected')).toBe(true);
+  });
+
+  it('puzzle mode: tapping a given clue makes its digit the selected value', () => {
+    showKeypad(puzzleWith({ '4,4': '7', '2,1': '7' }), 'PUZZLE');
+
+    tapCell(40);
+
+    expect(cellButton(40).classList.contains('selected')).toBe(true);
+    expect(cellButton(19).classList.contains('selected')).toBe(true);
+  });
+
+  // — board mode: a key ARMS an action, the next cell tap performs it — —
+
+  it('the Board/Cell toggle flips the mode and announces it — icon-only, no on-look', () => {
+    showKeypad();
+    const changes: boolean[] = [];
+    fixture.componentInstance.boardModeChange.subscribe((value) => changes.push(value));
+
+    expect(fixture.componentInstance.boardMode).toBe(false);
+    const iconBefore = toggleKey().innerHTML;
+
+    toggleKey().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.boardMode).toBe(true);
+    expect(changes).toEqual([true]);
+    // the toggle carries no on-state class of its own — the icon swap
+    // (table-cells ↔ crosshairs) is what signals board mode — and says
+    // what the next press does
+    expect(toggleKey().innerHTML).not.toBe(iconBefore);
+    expect(toggleKey().getAttribute('aria-label')).toBe('switch to cell mode');
+
+    toggleKey().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.boardMode).toBe(false);
+    expect(changes).toEqual([true, false]);
+    expect(toggleKey().innerHTML).toBe(iconBefore);
+  });
+
+  it('a digit key arms the digit — the key mirrors it, nothing is applied yet', () => {
+    showKeypad();
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    // the default arm is the digit 1 — the pad echoes it from the first render
+    expect(digitKey('1').classList.contains('filled')).toBe(true);
+
+    digitKey('5').click();
+    fixture.detectChanges();
+
+    // the arm moved to 5 — the pad echoes the ARMED digit, not a cell's state
+    expect(digitKey('5').classList.contains('filled')).toBe(true);
+    expect(digitKey('1').classList.contains('filled')).toBe(false);
+
+    // no cell changed, no edit announced — the arm waits for a tap
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('a cell tap performs the armed action — and rings the cell', () => {
+    showKeypad();
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    digitKey('5').click();
+    fixture.detectChanges();
+    tapCell(40);
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    // the same revalidation + emit path a cell-mode edit produces
+    expect(edited).toHaveBeenCalledTimes(1);
+    // the tap rings the cell too — selection follows every tap, both modes
+    expect(cellButton(40).classList.contains('focused')).toBe(true);
+  });
+
+  it('board mode: tapping a valued cell does not move the arm', () => {
+    // a readonly given carrying a 3, far from the tap target
+    const puzzle = puzzleWith({ '1,1': '3' });
+    showKeypad(puzzle);
+    enableBoardMode();
+    digitKey('7').click();
+    fixture.detectChanges();
+
+    tapCell(10); // the given 3 — readonly, the tap applies nothing
+
+    // the pad still echoes the ARMED digit: a tap selects and rings, but in
+    // board mode the selected value is the arm, and only the keypad moves it
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+    expect(digitKey('3').classList.contains('filled')).toBe(false);
+    expect(cellButton(10).classList.contains('focused')).toBe(true);
+  });
+
+  it('the arm persists across taps — every cell takes the armed digit', () => {
+    showKeypad();
+    enableBoardMode();
+    digitKey('7').click();
+    fixture.detectChanges();
+
+    tapCell(40);
+    tapCell(9);
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('7');
+    expect(fixture.componentInstance.cells[1][0].value).toBe('7');
+    // the ring moved to the last tapped cell
+    expect(cellButton(9).classList.contains('focused')).toBe(true);
+  });
+
+  it('the eraser arms and disarms — and a digit key disarms it', () => {
+    showKeypad();
+    enableBoardMode();
+
+    eraserKey().click();
+    fixture.detectChanges();
+    expect(eraserKey().classList.contains('armed')).toBe(true);
+    // the armed digit steps aside with it: no key is filled while the
+    // eraser holds the arm — the default digit arm (1) is suspended
+    expect(digitKey('1').classList.contains('filled')).toBe(false);
+
+    // pressing it again disarms — back to the digit
+    eraserKey().click();
+    fixture.detectChanges();
+    expect(eraserKey().classList.contains('armed')).toBe(false);
+    // the digit arm comes back — suspended, not erased
+    expect(digitKey('1').classList.contains('filled')).toBe(true);
+
+    // arm it again, then a digit key: the two never hold together
+    eraserKey().click();
+    fixture.detectChanges();
+    digitKey('5').click();
+    fixture.detectChanges();
+    expect(eraserKey().classList.contains('armed')).toBe(false);
+    expect(digitKey('5').classList.contains('filled')).toBe(true);
+  });
+
+  it('board mode: the armed eraser suspends the digit arm — no key is filled', () => {
+    showKeypad();
+    enableBoardMode();
+    digitKey('7').click();
+    fixture.detectChanges();
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+
+    eraserKey().click();
+    fixture.detectChanges();
+    // the digit arm is suspended while the eraser holds it: the pad shows
+    // no filled key, and the eraser itself wears its thicker border
+    expect(eraserKey().classList.contains('armed')).toBe(true);
+    expect(digitKey('7').classList.contains('filled')).toBe(false);
+
+    // disarming brings the arm back — suspended, not erased
+    eraserKey().click();
+    fixture.detectChanges();
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+  });
+
+  it('the armed eraser erases the tapped cell\'s value — and announces the edit', () => {
+    // an editable cell carrying a value — the player's own entry, baked in
+    // before the cells ever render (gotcha 18)
+    const puzzle = puzzleWith({});
+    puzzle[4][4].value = '5';
+    showKeypad(puzzle);
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    eraserKey().click();
+    fixture.detectChanges();
+    tapCell(40);
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('board mode, notes: the armed eraser blanks the tapped cell\'s candidates — silently', () => {
+    // the cell's pencil work baked in before it ever renders (gotcha 18):
+    // 3 written, 5 struck
+    const puzzle = puzzleWith({});
+    puzzle[4][4].possibleValues['3'] = true;
+    puzzle[4][4].possibleValues['5'] = false;
+    showKeypad(puzzle);
+    enableBoardMode();
+    modeKey().click();
+    fixture.detectChanges();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    eraserKey().click();
+    fixture.detectChanges();
+    tapCell(40);
+
+    for (const value of ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as CellValue[]) {
+      expect(fixture.componentInstance.cells[4][4].possibleValues[value]).toBeNull();
+    }
+    // blanking candidates is a pencil act: no edit is announced
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('board mode, notes: the armed digit cycles the tapped cell\'s candidates', () => {
+    showKeypad();
+    enableBoardMode();
+    modeKey().click();
+    fixture.detectChanges();
+
+    digitKey('3').click();
+    fixture.detectChanges();
+
+    const mark = (): boolean | null => fixture.componentInstance.cells[4][4].possibleValues['3'];
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    // write, strike, erase — the paper cycle, one tap per step
+    tapCell(40);
+    expect(mark()).toBe(true);
+    tapCell(40);
+    expect(mark()).toBe(false);
+    tapCell(40);
+    expect(mark()).toBeNull();
+
+    // candidates are never validated: no edit is announced at any step
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('board mode never strikes a key — the arm is a digit, not a cell\'s state', () => {
+    // r4c4's 5 is struck (baked in before render — gotcha 18), but there is
+    // no target cell to mirror a strike from: the pad mirrors the ARM alone
+    const puzzle = markedOff(puzzleWith({}), 5, [40]);
+    showKeypad(puzzle);
+    enableBoardMode();
+    modeKey().click();
+    fixture.detectChanges();
+
+    digitKey('3').click();
+    fixture.detectChanges();
+
+    expect(digitKey('3').classList.contains('filled')).toBe(true);
+    expect(digitKey('5').classList.contains('struck')).toBe(false);
+  });
+
+  it('board mode: a given is still protected — the armed digit cannot overwrite it', () => {
+    showKeypad(puzzleWith({ '4,4': '7' }));
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    digitKey('3').click();
+    fixture.detectChanges();
+    tapCell(40);
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('7');
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it('the Board/Cell toggle flip clears a stale arm', () => {
+    showKeypad();
+    enableBoardMode();
+    eraserKey().click();
+    fixture.detectChanges();
+    expect(eraserKey().classList.contains('armed')).toBe(true);
+
+    // flip back to cell mode: the eraser's arm never survives the round trip
+    toggleKey().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.boardMode).toBe(false);
+    expect(eraserKey().classList.contains('armed')).toBe(false);
+  });
+
+  // — puzzle mode: clue entry through the same keypad — —
+
+  it('a digit key enters the clue — readonly bookkeeping, toggle-off un-gives', () => {
+    showKeypad(puzzleWith({}), 'PUZZLE');
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    digitKey('5').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    // a placed digit IS a given — the entry state
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(true);
+    expect(edited).toHaveBeenCalledTimes(1);
+
+    // the cell's own digit again toggles it off — the un-give
+    digitKey('5').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(false);
+    expect(edited).toHaveBeenCalledTimes(2);
+  });
+
+  it('the eraser clears the clue and un-readonlys it', () => {
+    showKeypad(puzzleWith({ '4,4': '7' }), 'PUZZLE');
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    eraserKey().click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    // the leave-empty bookkeeping: a cleared clue is no longer a given
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(false);
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('board mode: the armed digit lands as a clue on the tapped cell', () => {
+    showKeypad(puzzleWith({}), 'PUZZLE');
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    digitKey('5').click();
+    fixture.detectChanges();
+    tapCell(40);
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    // the tap's PUZZLE path makes the placed digit a given, exactly like the
+    // keypad's own cell-mode entry
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(true);
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('board mode: the armed eraser un-gives the tapped clue', () => {
+    showKeypad(puzzleWith({ '4,4': '7' }), 'PUZZLE');
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    eraserKey().click();
+    fixture.detectChanges();
+    tapCell(40);
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(false);
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  // — check mode: the keypad IS a flagged clue's check surface (gotcha 16) — —
+
+  /** A flagged clue on the clue-entry board: r4c4's 7 weakly read, the
+   *  runner-up 3 recorded behind it. */
+  function flaggedPuzzle(): SudokuPuzzle {
+    const puzzle = puzzleWith({ '4,4': '7' });
+    puzzle[4][4].needsCheck = true;
+    puzzle[4][4].checkCandidates = ['7', '3'];
+    return puzzle;
+  }
+
+  function keypadContainer(): HTMLElement {
+    return fixture.nativeElement.querySelector('.keypad__container') as HTMLElement;
+  }
+
+  it('a bare tap on a flagged clue only selects it — the pad turns into its check surface', () => {
+    showKeypad(flaggedPuzzle(), 'PUZZLE');
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+
+    // the old floating picker is gone: the keypad container turns into the
+    // check surface (`checking`), and the tap itself is select-only — the
+    // guess, the flag and the suggestions all stand (a wrong readonly clue
+    // is the worst scan failure)
+    expect(keypadContainer().classList.contains('checking')).toBe(true);
+    expect(fixture.componentInstance.cells[4][4].value).toBe('7');
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(true);
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(true);
+    expect(edited).not.toHaveBeenCalled();
+
+    // the guess key wears the filled look — mirrored from the CELL's own
+    // value, not the arm — and the runner-up the dashed border
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+    expect(digitKey('3').classList.contains('suggested')).toBe(true);
+    expect(digitKey('5').classList.contains('filled')).toBe(false);
+    expect(digitKey('5').classList.contains('suggested')).toBe(false);
+
+    // the unconfirmed guess never drives the value-match echo: the cell's
+    // value is not the selected value, so no cell echoes it bold
+    expect(cellButton(40).classList.contains('selected')).toBe(false);
+
+    // the keys say what they do on the check surface
+    expect(digitKey('7').getAttribute('aria-label')).toBe('keep 7');
+    expect(digitKey('3').getAttribute('aria-label')).toBe('3, runner-up');
+    expect(digitKey('5').getAttribute('aria-label')).toBe('enter 5');
+    expect(eraserKey().getAttribute('aria-label')).toBe('leave the cell empty');
+  });
+
+  it('a check-mode digit key is an explicit answer — it lands as a given and spends the flag', () => {
+    showKeypad(flaggedPuzzle(), 'PUZZLE');
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    digitKey('3').click(); // the runner-up — a correction
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('3');
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(true);
+    // the flag and its suggestions are spent with the answer — and check
+    // mode dissolves with them
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(false);
+    expect(fixture.componentInstance.cells[4][4].checkCandidates).toBeUndefined();
+    expect(keypadContainer().classList.contains('checking')).toBe(false);
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeping the scan\'s guess is an answer too — the flag is spent, the clue stands', () => {
+    showKeypad(flaggedPuzzle(), 'PUZZLE');
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    digitKey('7').click(); // the guess itself — keep it
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBe('7');
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(true);
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(false);
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('the check-mode eraser is the single Empty button — the cell lands empty, un-given', () => {
+    showKeypad(flaggedPuzzle(), 'PUZZLE');
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    tapCell(40);
+    eraserKey().click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+    expect(fixture.componentInstance.cells[4][4].readonly).toBe(false);
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(false);
+    expect(fixture.componentInstance.cells[4][4].checkCandidates).toBeUndefined();
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('board mode: armed actions never reach a flagged clue — the keypad answers in its place', () => {
+    showKeypad(flaggedPuzzle(), 'PUZZLE');
+    enableBoardMode();
+    const edited = vi.fn();
+    fixture.componentInstance.edited.subscribe(edited);
+
+    // arm the eraser, then tap the flagged clue: the tap only selects — the
+    // armed action never executes on a flagged cell (gotcha 16), and the
+    // eraser's arm is visually suspended while the pad checks
+    eraserKey().click();
+    fixture.detectChanges();
+    tapCell(40);
+    expect(fixture.componentInstance.cells[4][4].value).toBe('7');
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(true);
+    expect(edited).not.toHaveBeenCalled();
+    expect(eraserKey().classList.contains('armed')).toBe(false);
+
+    // a digit key on the check surface is an ANSWER, not an arm — it lands
+    // on the selected flagged cell right away, in board mode as well
+    digitKey('3').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cells[4][4].value).toBe('3');
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(false);
+    expect(edited).toHaveBeenCalledTimes(1);
+  });
+
+  it('check mode dissolves when the selection moves — the pad is the pad again', () => {
+    showKeypad(flaggedPuzzle(), 'PUZZLE');
+
+    tapCell(40);
+    expect(keypadContainer().classList.contains('checking')).toBe(true);
+
+    // the selection moves to an unflagged neighbour: the pad drops the check
+    // channel — no filled guess, no dashed runner-up, the plain labels back
+    tapCell(41);
+    expect(keypadContainer().classList.contains('checking')).toBe(false);
+    expect(digitKey('7').classList.contains('filled')).toBe(false);
+    expect(digitKey('3').classList.contains('suggested')).toBe(false);
+    expect(digitKey('7').getAttribute('aria-label')).toBeNull();
+    expect(eraserKey().getAttribute('aria-label')).toBe('erase');
+  });
+
+  it('a flagged cell with no guess — ink but unreadable — has no filled key; the runner-up still suggests', () => {
+    // the recognizer saw ink it could not read: no guess to echo, only the
+    // runner-up behind the flag (the cell component's own picker-free spec
+    // covers the tap; here the pad's shapes)
+    const puzzle = puzzleWith({});
+    puzzle[4][4].needsCheck = true;
+    puzzle[4][4].checkCandidates = ['3'];
+    showKeypad(puzzle, 'PUZZLE');
+
+    tapCell(40);
+
+    expect(digitKey('3').classList.contains('suggested')).toBe(true);
+    expect(digitKey('3').getAttribute('aria-label')).toBe('3, runner-up');
+    // no key echoes a guess — the cell holds none
+    for (const value of ['1', '2', '4', '5', '6', '7', '8', '9'] as CellValue[]) {
+      expect(digitKey(value).classList.contains('filled')).toBe(false);
+    }
+
+    // Empty still spends the flag: the cell was already empty, but the
+    // leave-empty bookkeeping runs and the flag goes with it
+    eraserKey().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(false);
+    expect(fixture.componentInstance.cells[4][4].value).toBeNull();
+  });
+
+  it('a legacy flagged save (no suggestions) still checks — the guess echoes, every key is an answer', () => {
+    // saved games from before checkCandidates existed flag cells without
+    // suggestions: the guess still echoes (the cell's own value) and every
+    // key is a plain answer
+    const puzzle = puzzleWith({ '4,4': '7' });
+    puzzle[4][4].needsCheck = true;
+    showKeypad(puzzle, 'PUZZLE');
+
+    tapCell(40);
+
+    expect(digitKey('7').classList.contains('filled')).toBe(true);
+    expect(digitKey('7').getAttribute('aria-label')).toBe('keep 7');
+    expect(digitKey('3').classList.contains('suggested')).toBe(false);
+    expect(digitKey('3').getAttribute('aria-label')).toBe('enter 3');
+
+    digitKey('5').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cells[4][4].value).toBe('5');
+    expect(fixture.componentInstance.cells[4][4].needsCheck).toBe(false);
   });
 });

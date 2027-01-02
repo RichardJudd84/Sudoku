@@ -222,6 +222,54 @@ describe('App', () => {
     expect(settings.settings().soundEffects).toBe(true);
   });
 
+  it('opens the settings menu with the default input mode radios, cell by default', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    // the model's fourth setting: a radio pair, not a checkbox — cell mode is
+    // the default, so a fresh session starts the keypad in cell mode
+    const menu = fixture.nativeElement.querySelector('.settings-menu');
+    expect(menu.textContent).toContain('Default input mode');
+    const radios = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__radio',
+    );
+    expect(radios.length).toBe(2);
+    expect((radios[0] as HTMLInputElement).checked).toBe(true);
+    expect((radios[1] as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('switches the default input mode from the settings menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('header-component button.settings-link')
+      ?.click();
+    await settle(fixture);
+
+    const settings = TestBed.inject(AppSettings);
+    const radios = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.settings-menu__radio',
+    );
+
+    // cell by default — opting into board mode is a real write, not a default
+    (radios[1] as HTMLInputElement).checked = true;
+    radios[1].dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().boardMode).toBe(true);
+    expect(JSON.parse(localStorage.getItem('app_settings')!).boardMode).toBe(true);
+
+    (radios[0] as HTMLInputElement).checked = true;
+    radios[0].dispatchEvent(new Event('change'));
+    await settle(fixture);
+
+    expect(settings.settings().boardMode).toBe(false);
+  });
+
   it('closes the settings menu on a tap outside it', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

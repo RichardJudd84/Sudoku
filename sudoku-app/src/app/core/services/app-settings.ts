@@ -6,11 +6,11 @@ import { Injectable, signal } from '@angular/core';
  * The notes/auto-removal settings that once lived here were removed (notes
  * are always on; candidates are the player's own pencil work); the settings
  * that came back are {@link AppSettingsModel.markWrongEntries},
- * {@link AppSettingsModel.celebrateCompletion}, and
- * {@link AppSettingsModel.soundEffects}. The load path validates every known
- * key, so a save from an older (or newer) version fills in whatever is
- * missing with its default, and a save carrying keys this version no longer
- * knows is dropped.
+ * {@link AppSettingsModel.celebrateCompletion}, {@link AppSettingsModel.
+ * soundEffects}, and {@link AppSettingsModel.boardMode}. The load path
+ * validates every known key, so a save from an older (or newer) version
+ * fills in whatever is missing with its default, and a save carrying keys
+ * this version no longer knows is dropped.
  */
 export interface AppSettingsModel {
   /** Marks placed entries that differ from the puzzle's solution in the
@@ -29,6 +29,13 @@ export interface AppSettingsModel {
    *  message. On by default; off, the celebration is silent (the wave and
    *  the fireworks still play — this gates the sound alone). */
   soundEffects: boolean;
+  /** The board's default keypad mode: BOARD mode — a keypad key arms an
+   *  action (a digit or the eraser) and the next cell tap performs it —
+   *  instead of CELL mode (a tap only selects; the keys act on the selected
+   *  cell). Off by default. This is the PERSISTED DEFAULT — the keypad's
+   *  Board/Cell toggle starts from it each session and never writes back (a
+   *  session's switch is not a preference change). */
+  boardMode: boolean;
 }
 
 /**
@@ -47,6 +54,7 @@ export class AppSettings {
     markWrongEntries: false,
     celebrateCompletion: true,
     soundEffects: true,
+    boardMode: false,
   };
 
   readonly settings = signal<AppSettingsModel>(AppSettings.load());

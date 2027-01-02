@@ -124,6 +124,7 @@
        so the board draws nothing. -->
   <app-sudoku-board
     [cells]="puzzle"
+    [(boardMode)]="boardMode"
     [markWrong]="markWrong"
     [celebrating]="celebrating"
     [hintChain]="chainSteps"

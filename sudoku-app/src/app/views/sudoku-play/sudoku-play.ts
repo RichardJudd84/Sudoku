@@ -72,6 +72,15 @@ export class SudokuPlayComponent implements SaveOnNav {
    *  the field never leaves `null` through edits — the die-hard way, checking
    *  one's own solutions. */
   completion: CompletionAssessment | null = null;
+  /** The board's keypad mode — BOARD mode (a key arms an action and the next
+   *  cell tap performs it) vs CELL mode (a tap only selects; the keys act on
+   *  the selected cell). Seeded from the settings menu's Default input mode at
+   *  construction (a fresh session starts from the persisted preference) and
+   *  switched per-session by the keypad's own Board/Cell toggle (the
+   *  two-way `[(boardMode)]` binding); the in-session switch never writes back
+   *  — a session's choice is not a preference change (the settings menu owns
+   *  the default). */
+  boardMode = false;
   faChevronUp = faChevronUp;
   faChevronDown = faChevronDown;
 
@@ -85,6 +94,7 @@ export class SudokuPlayComponent implements SaveOnNav {
   ) {
     this.puzzle = this.dataProvider.getPuzzle() ?? [];
     this.tier = this.dataProvider.getTier();
+    this.boardMode = this.settings.settings().boardMode;
   }
 
   @HostListener('window:beforeunload')

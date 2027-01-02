@@ -8,6 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { SudokuDataProvider } from '../../core/services/sudoku-data-provider';
+import { AppSettings } from '../../core/services/app-settings';
 import {
   SudokuScanner,
   ScanFailure,
@@ -87,6 +88,15 @@ export class PuzzleNewComponent {
   /** True while a puzzle is being generated: the busy overlay covers the
    *  board (the generation blocks the main thread — see `generate`). */
   generating = false;
+  /** The board's keypad mode — BOARD mode (a key arms an action and the next
+   *  cell tap performs it) vs CELL mode (a tap only selects; the keys act on
+   *  the selected cell). Seeded from the settings menu's Default input mode at
+   *  construction (a fresh session starts from the persisted preference) and
+   *  switched per-session by the keypad's own Board/Cell toggle (the two-way
+   *  `[(boardMode)]` binding); the in-session switch never writes back — a
+   *  session's choice is not a preference change (the settings menu owns the
+   *  default). */
+  boardMode = false;
   /** The tiers the picker offers — the guide's own scale order, with 'Beyond
    *  Expert' last (served from the curated pattern library, not dug). */
   readonly generatableTiers = GENERATABLE_TIERS;
@@ -107,9 +117,11 @@ export class PuzzleNewComponent {
     private readonly builder: SudokuBuilder,
     private readonly scanner: SudokuScanner,
     private readonly utils: SudokuUtils,
+    private readonly settings: AppSettings,
     private readonly router: Router,
   ) {
     this.puzzle = this.builder.getNewPuzzle();
+    this.boardMode = this.settings.settings().boardMode;
     this.updateAssessment();
   }
 
@@ -338,14 +350,15 @@ export class PuzzleNewComponent {
 
   /**
    * A fresh grid whose recognized clues are readonly givens, with `needsCheck`
-   * on the reads the recognizer was not sure of, and the check picker's
-   * suggestions (`checkCandidates`) behind them. Two tiers: a clue that passed
-   * the recognizer's gates but matched weakly (score under UNCERTAIN_SCORE, or
-   * a margin under UNCERTAIN_MARGIN over the runner-up digit) is prefilled
-   * with the guess and flagged; a cell with ink but no confident match (the
-   * `unrecognized` count) is left empty and flagged. The user confirms or
-   * corrects the flagged cells — an explicit choice in the check picker (or a
-   * typed digit) clears the flag.
+   * on the reads the recognizer was not sure of, and the check-mode
+   * suggestions (`checkCandidates`) behind them. Two tiers: a clue that
+   * passed the recognizer's gates but matched weakly (score under
+   * UNCERTAIN_SCORE, or a margin under UNCERTAIN_MARGIN over the runner-up
+   * digit) is prefilled with the guess and flagged; a cell with ink but no
+   * confident match (the `unrecognized` count) is left empty and flagged. The
+   * user confirms or corrects the flagged cells — selecting one turns the
+   * keypad into its check surface, and an explicit answer there (or a typed
+   * digit) clears the flag.
    */
   private buildPuzzle(result: ScanResult): SudokuPuzzle {
     const puzzle = this.builder.getNewPuzzle();

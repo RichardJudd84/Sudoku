@@ -945,4 +945,80 @@ describe('SudokuPlayComponent', () => {
       play.mockRestore();
     });
   });
+
+  /**
+   * The keypad is the board's ONLY input surface (the key-bar is gone): its
+   * Board/Cell toggle lives in the keypad's action row and flips the view's
+   * `boardMode` through the two-way binding — seeded from the settings menu's
+   * Default input mode at construction, per-session (the toggle never writes
+   * the setting back).
+   */
+  describe('keypad board mode', () => {
+    function board(): HTMLElement {
+      return fixture.nativeElement.querySelector('app-sudoku-board');
+    }
+
+    /** The keypad's Board/Cell toggle. */
+    function modeToggle(): HTMLButtonElement {
+      return board().querySelector('.keypad__toggle') as HTMLButtonElement;
+    }
+
+    it('renders the keypad as the board’s only input surface', () => {
+      // the key-bar is gone for good: no surface toggle on the controls row,
+      // no key-bar in the board — the keypad is all there is
+      expect(fixture.nativeElement.querySelector('app-keypad-control')).toBeNull();
+      expect(board().querySelector('.keypad__container')).not.toBeNull();
+      expect(board().querySelector('.value_selector__container')).toBeNull();
+    });
+
+    it('starts in cell mode — the toggle offers board mode', () => {
+      expect(fixture.componentInstance.boardMode).toBe(false);
+      // the toggle carries no on-state class of its own — the icon swap
+      // carries the mode; the aria-label says what the next press does
+      expect(modeToggle().getAttribute('aria-label')).toBe('switch to board mode');
+    });
+
+    it('the keypad toggle flips the mode — and back', () => {
+      modeToggle().click();
+      fixture.detectChanges();
+
+      // the board's two-way binding carries the flip into the view's field
+      expect(fixture.componentInstance.boardMode).toBe(true);
+      // the icon swaps (crosshairs → table-cells) and the label follows
+      expect(modeToggle().getAttribute('aria-label')).toBe('switch to cell mode');
+
+      modeToggle().click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.boardMode).toBe(false);
+      expect(modeToggle().getAttribute('aria-label')).toBe('switch to board mode');
+    });
+
+    it('seeds from the settings menu default', async () => {
+      // gotcha 22: AppSettings reads the save once, at construction — the
+      // non-default setting must be stored before the view (and with it the
+      // service) is built
+      localStorage.setItem('app_settings', JSON.stringify({ boardMode: true }));
+      await TestBed.resetTestingModule();
+      await configureWith('Intermediate');
+      fixture = TestBed.createComponent(SudokuPlayComponent);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.boardMode).toBe(true);
+      expect(modeToggle().getAttribute('aria-label')).toBe('switch to cell mode');
+    });
+
+    it('the toggle is per-session — it never writes the setting back', () => {
+      const settings = TestBed.inject(AppSettings);
+      expect(settings.settings().boardMode).toBe(false);
+
+      modeToggle().click();
+      fixture.detectChanges();
+
+      // the settings menu owns the persisted default; the keypad's toggle
+      // only flips this session's mode
+      expect(settings.settings().boardMode).toBe(false);
+      expect(localStorage.getItem('app_settings')).toBeNull();
+    });
+  });
 });

@@ -86,3 +86,30 @@
   height: 18px;
   cursor: pointer;
 }
+
+/* The "default input mode" row: a radio pair (Cell / Board) instead of one
+   checkbox — the two keypad modes are mutually exclusive, so the setting
+   reads as a choice between them. Each option is its own label, its text
+   naming its radio; the radios take the toggles' comfortable touch size. */
+.settings-menu__options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-menu__option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  color: black;
+  cursor: pointer;
+}
+
+.settings-menu__radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}

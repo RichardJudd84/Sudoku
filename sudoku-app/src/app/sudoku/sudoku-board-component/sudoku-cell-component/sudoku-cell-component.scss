@@ -25,6 +25,17 @@
     &.selected {
       font-weight: 700;
     }
+    /* The cell the keypad targets (the tap that selected it): a solid ring
+       inset inside the cell — the selection the keypad keys act on. A
+       different channel from the amber dashed needs-check outline and the
+       crimson conflict tint: on the new-puzzle board the ring can share a
+       cell with the dashed outline (a selected flagged clue — the pair that
+       drives the keypad's check mode), solid ring over dashed outline, each
+       still reading its own message. */
+    &.focused {
+      outline: 2px solid steelblue;
+      outline-offset: -2px;
+    }
     &.readonly {
       color: var(--puzzleColor);
     }
@@ -43,11 +54,6 @@
     &.conflicting {
       background-color: rgba(220, 20, 60, 0.22);
       color: var(--conflictColor);
-    }
-    /* The flagged cell whose check picker is open: tinted so the picker and
-       the cell it belongs to read as one. */
-    &.checking {
-      background-color: rgba(255, 165, 0, 0.25);
     }
   }
 
@@ -76,64 +82,6 @@
     &.struck {
       text-decoration: line-through;
       opacity: 0.55;
-    }
-  }
-
-  /* The check picker: a mini number pad anchored next to the tapped cell.
-     Fixed (not absolute) so the board host's overflow:hidden cannot clip it;
-     left/top are written by the component. It scales with the board through
-     --boardSide, which the board host sets and every descendant inherits.
-     Generously sized: it is the main way to correct a scan, so fat targets
-     beat a compact pad. */
-  .check_picker {
-    position: fixed;
-    z-index: 30;
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    gap: 6px;
-    padding: 10px;
-    font-size: max(30px, calc(var(--boardSide, 300px) * 0.1));
-    background-color: white;
-    border: 2px solid var(--checkColor);
-    border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-
-    .check_picker__digit {
-      width: max(60px, 1.6em);
-      height: max(60px, 1.6em);
-      padding: 0;
-      background: none;
-      border: 1px solid darkgray;
-      border-radius: 8px;
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 1em;
-      line-height: 1;
-      color: black;
-      cursor: pointer;
-
-      /* the scan's guess: tapping it keeps the clue */
-      &.current {
-        background-color: var(--checkColor);
-        border-color: var(--checkColor);
-        color: white;
-        font-weight: 700;
-      }
-      /* the runner-up the recognizer recorded: a hint, not the answer */
-      &.suggested {
-        border: 2px dashed var(--checkColor);
-      }
-    }
-
-    .check_picker__empty {
-      grid-column: 1 / -1;
-      padding: 6px 0 0 0;
-      background: none;
-      border: none;
-      border-top: 1px solid darkgray;
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 0.8em;
-      color: dimgray;
-      cursor: pointer;
     }
   }
 }

@@ -6,6 +6,17 @@
   font-family: 'Courier New', Courier, monospace;
 }
 
+/* Double-tap zoom off on every button. Rapid repeated tapping is normal play
+   here — the paper cycle walks one key null → written → struck, and board
+   mode taps the same cell again and again — and iOS Safari reads a quick
+   double-tap as a zoom gesture (it ignores the viewport's maximum-scale, so
+   the meta tag cannot stop it). `manipulation` drops exactly that gesture —
+   and the 300 ms tap-delay it waits out — while keeping pinch-zoom and
+   scrolling, so the page stays zoomable for anyone who needs it. */
+button {
+  touch-action: manipulation;
+}
+
 html,
 body {
   min-width: 320px;

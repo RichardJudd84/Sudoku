@@ -18,6 +18,7 @@
   <app-sudoku-board
     [cells]="puzzle"
     [inputMode]="'PUZZLE'"
+    [(boardMode)]="boardMode"
     [validate]="true"
     (edited)="updateAssessment()"
   >

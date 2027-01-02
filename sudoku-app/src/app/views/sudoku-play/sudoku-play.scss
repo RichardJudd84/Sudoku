@@ -273,8 +273,13 @@
    win, tying the message to the wave it announces. */
 .completion__overlay {
   position: absolute;
-  left: var(--boardPadding, 8px);
+  /* Centered over the board square, not pinned to the host's left edge: the
+     board component centers its stack (justify-content: center), and the
+     host's padding is symmetric, so the padding box's 50% IS the board's
+     center — the overlay tracks --boardSide wherever it sits. */
+  left: 50%;
   top: var(--boardPadding, 8px);
+  transform: translateX(-50%);
   width: var(--boardSide);
   height: var(--boardSide);
   display: flex;

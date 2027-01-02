@@ -106,7 +106,7 @@ describe('SudokuCellComponent', () => {
     expect(button.classList.contains('needs-check')).toBe(false);
   });
 
-  it('opens the check picker on a flagged cell without touching the clue', () => {
+  it('a bare tap on a flagged cell never edits it — the tap only selects', () => {
     const cell = {
       value: '4' as CellValue,
       possibleValues: freshCandidates(),
@@ -122,122 +122,17 @@ describe('SudokuCellComponent', () => {
     (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    // the tap that used to overwrite the guess with the pad's number now only
-    // opens the picker: the clue, the flag and the suggestions are untouched
+    // the guess, the flag and the suggestions all stand: the cell's tap is
+    // select-only, and the board's keypad turns into the check surface where
+    // every key is an explicit answer (gotcha 16 — a wrong readonly clue is
+    // the worst scan failure)
     expect(cell.value).toBe('4');
     expect(cell.readonly).toBe(true);
     expect(cell.needsCheck).toBe(true);
+    expect(cell.checkCandidates).toEqual(['4', '7']);
 
-    const picker = fixture.nativeElement.querySelector('.check_picker') as HTMLElement;
-    expect(picker).not.toBeNull();
-    expect(picker.querySelectorAll('.check_picker__digit')).toHaveLength(9);
-    // the scan's guess is highlighted (tapping it keeps the clue) ...
-    expect(picker.querySelector('.check_picker__digit.current')?.textContent).toContain('4');
-    // ... and the runner-up is marked as a suggestion
-    expect(picker.querySelector('.check_picker__digit.suggested')?.textContent).toContain('7');
-
-    // a second tap on the cell closes the picker again, still without changes
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    // the old floating picker is gone — the keypad IS the check surface now
     expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
-    expect(cell.needsCheck).toBe(true);
-  });
-
-  it('choosing a digit in the picker sets the clue and clears the flag', () => {
-    const cell = {
-      value: '4' as CellValue,
-      possibleValues: freshCandidates(),
-      readonly: true,
-      needsCheck: true,
-      checkCandidates: ['4', '7'] as CellValue[],
-    };
-    fixture.componentRef.setInput('cell', cell);
-    fixture.componentRef.setInput('inputMode', 'PUZZLE');
-    fixture.detectChanges();
-
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const digits = fixture.nativeElement.querySelectorAll('.check_picker__digit');
-    (digits[6] as HTMLButtonElement).click(); // '7'
-    fixture.detectChanges();
-
-    expect(cell.value).toBe('7');
-    expect(cell.readonly).toBe(true);
-    expect(cell.needsCheck).toBe(false);
-    expect(cell.checkCandidates).toBeUndefined();
-    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
-  });
-
-  it('keeping the guess in the picker confirms the clue and clears the flag', () => {
-    const cell = {
-      value: '4' as CellValue,
-      possibleValues: freshCandidates(),
-      readonly: true,
-      needsCheck: true,
-      checkCandidates: ['4', '7'] as CellValue[],
-    };
-    fixture.componentRef.setInput('cell', cell);
-    fixture.componentRef.setInput('inputMode', 'PUZZLE');
-    fixture.detectChanges();
-
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    (
-      fixture.nativeElement.querySelector('.check_picker__digit.current') as HTMLButtonElement
-    ).click();
-    fixture.detectChanges();
-
-    expect(cell.value).toBe('4');
-    expect(cell.readonly).toBe(true);
-    expect(cell.needsCheck).toBe(false);
-    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
-  });
-
-  it('declares a flagged cell empty from the picker', () => {
-    const cell = {
-      value: '4' as CellValue,
-      possibleValues: freshCandidates(),
-      readonly: true,
-      needsCheck: true,
-      checkCandidates: ['4', '7'] as CellValue[],
-    };
-    fixture.componentRef.setInput('cell', cell);
-    fixture.componentRef.setInput('inputMode', 'PUZZLE');
-    fixture.detectChanges();
-
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.check_picker__empty') as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    expect(cell.value).toBeNull();
-    expect(cell.readonly).toBe(false);
-    expect(cell.needsCheck).toBe(false);
-    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
-  });
-
-  it('closes the picker on a tap outside without changing the clue', () => {
-    const cell = {
-      value: '4' as CellValue,
-      possibleValues: freshCandidates(),
-      readonly: true,
-      needsCheck: true,
-      checkCandidates: ['4', '7'] as CellValue[],
-    };
-    fixture.componentRef.setInput('cell', cell);
-    fixture.componentRef.setInput('inputMode', 'PUZZLE');
-    fixture.detectChanges();
-
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.check_picker')).not.toBeNull();
-
-    document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
-    expect(cell.value).toBe('4');
-    expect(cell.needsCheck).toBe(true);
   });
 
   it('edits a flagged cell directly when a digit is typed on it', () => {
@@ -256,34 +151,12 @@ describe('SudokuCellComponent', () => {
     button.dispatchEvent(new KeyboardEvent('keydown', { key: '7' }));
     fixture.detectChanges();
 
-    // typing is an explicit answer, so it goes straight through — no picker
+    // typing is an explicit answer, so it goes straight through — the flag
+    // and its suggestions are spent with the edit
     expect(cell.value).toBe('7');
     expect(cell.readonly).toBe(true);
     expect(cell.needsCheck).toBe(false);
     expect(cell.checkCandidates).toBeUndefined();
-    expect(fixture.nativeElement.querySelector('.check_picker')).toBeNull();
-  });
-
-  it('still offers the full picker for a flagged cell saved without candidates', () => {
-    // saved games from before checkCandidates existed flag cells without
-    // suggestions: the picker must still work, showing the current guess
-    const cell = {
-      value: '4' as CellValue,
-      possibleValues: freshCandidates(),
-      readonly: true,
-      needsCheck: true,
-    };
-    fixture.componentRef.setInput('cell', cell);
-    fixture.componentRef.setInput('inputMode', 'PUZZLE');
-    fixture.detectChanges();
-
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    const picker = fixture.nativeElement.querySelector('.check_picker') as HTMLElement;
-    expect(picker).not.toBeNull();
-    expect(picker.querySelector('.check_picker__digit.current')?.textContent).toContain('4');
-    expect(picker.querySelector('.check_picker__digit.suggested')).toBeNull();
   });
 
   describe('validation wiring', () => {
@@ -378,37 +251,26 @@ describe('SudokuCellComponent', () => {
       expect(edited).toHaveBeenCalledTimes(1);
     });
 
-    it('announces a check-picker choice, digit or empty', () => {
-      // a fresh flagged cell per choice: the picker spends the flag on the
-      // cell in place, so the second half needs a new object to be flagged
-      const flaggedCell = () => ({
+    it('announces a typed digit on a flagged cell — the spend rides the edit', () => {
+      // the typed-digit path spends the flag in place (the cell's PUZZLE
+      // bookkeeping) and announces the edit like any other value change —
+      // the board's revalidation and the consumers' reacts ride along
+      fixture.componentRef.setInput('cell', {
         value: '4' as CellValue,
         possibleValues: freshCandidates(),
         readonly: true,
         needsCheck: true,
         checkCandidates: ['4', '7'] as CellValue[],
       });
-      fixture.componentRef.setInput('cell', flaggedCell());
       fixture.componentRef.setInput('inputMode', 'PUZZLE');
       fixture.detectChanges();
 
-      // choosing a digit in the picker edits the clue
-      clickCell();
-      fixture.detectChanges();
-      (
-        fixture.nativeElement.querySelector('.check_picker__digit.suggested') as HTMLButtonElement
-      ).click();
-      expect(component.cell.value).toBe('7');
-      expect(edited).toHaveBeenCalledTimes(1);
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: '7' }));
 
-      // declaring a flagged cell empty does too
-      fixture.componentRef.setInput('cell', flaggedCell());
-      fixture.detectChanges();
-      clickCell();
-      fixture.detectChanges();
-      (fixture.nativeElement.querySelector('.check_picker__empty') as HTMLButtonElement).click();
-      expect(component.cell.value).toBeNull();
-      expect(edited).toHaveBeenCalledTimes(2);
+      expect(component.cell.value).toBe('7');
+      expect(component.cell.needsCheck).toBe(false);
+      expect(edited).toHaveBeenCalledTimes(1);
     });
 
     it('marks a conflicting cell', () => {
@@ -488,6 +350,241 @@ describe('SudokuCellComponent', () => {
       // `edited`, which closes the hint card on its own): no tap happened, so
       // `clicked` stays silent
       expect(clicked).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * The keypad's selection ring and the two tap behaviors: cell mode
+   * (`selectOnly`) — a tap only selects the cell (the board rings it), the
+   * keypad keys are the only input path, so a tap must not also apply the
+   * selected digit; board mode (the default here, `selectOnly` off) — a tap
+   * performs the armed action: the selected digit, or the eraser while it
+   * holds the arm (see the armed-eraser describe below).
+   */
+  describe('keypad selection', () => {
+    let clicked: ReturnType<typeof vi.fn>;
+    let edited: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      clicked = vi.fn();
+      edited = vi.fn();
+      component.clicked.subscribe(clicked);
+      component.edited.subscribe(edited);
+    });
+
+    function clickCell() {
+      (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    }
+
+    function cellButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    }
+
+    it('rings the focused cell — the keypad\'s selection target', () => {
+      fixture.componentRef.setInput('focused', true);
+      fixture.detectChanges();
+
+      expect(cellButton().classList.contains('focused')).toBe(true);
+
+      fixture.componentRef.setInput('focused', false);
+      fixture.detectChanges();
+      expect(cellButton().classList.contains('focused')).toBe(false);
+    });
+
+    it('a select-only tap only selects — it applies nothing and emits the tap', () => {
+      fixture.componentRef.setInput('selectOnly', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      // the tap announced itself (the board rings the cell on it), but nothing
+      // was applied: the value stayed empty, no edit was announced
+      expect(clicked).toHaveBeenCalledTimes(1);
+      expect(component.cell.value).toBeNull();
+      expect(edited).not.toHaveBeenCalled();
+    });
+
+    it('a select-only tap on a pencil-mode cell cycles nothing either', () => {
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      fixture.componentRef.setInput('selectOnly', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(clicked).toHaveBeenCalledTimes(1);
+      expect(component.cell.possibleValues['1']).toBeNull();
+      expect(edited).not.toHaveBeenCalled();
+    });
+
+    it('board mode keeps tap-to-apply — selectOnly is off by default', () => {
+      // the default fixture: selectOnly false, value mode, '1' selected
+      clickCell();
+
+      expect(component.cell.value).toBe('1');
+      expect(edited).toHaveBeenCalledTimes(1);
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  /**
+   * Board mode with the eraser armed (`armedEraser`): the next tap on the
+   * cell ERASES it — the placed value in value mode, every candidate in notes
+   * mode (silent: candidates are never validated), the clue's bookkeeping in
+   * PUZZLE mode — instead of placing the armed digit. A flagged clue's tap
+   * only selects it — the armed action never reaches it (gotcha 16 — a wrong
+   * readonly clue is the worst scan failure); the board's keypad turns into
+   * its check surface instead. The arm also silences the value-match echo:
+   * the suspended digit stops echoing its bold on the cells and candidates.
+   */
+  describe('armed eraser', () => {
+    let clicked: ReturnType<typeof vi.fn>;
+    let edited: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      clicked = vi.fn();
+      edited = vi.fn();
+      component.clicked.subscribe(clicked);
+      component.edited.subscribe(edited);
+    });
+
+    function clickCell() {
+      (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    }
+
+    it('erases the placed value — and announces the edit', () => {
+      fixture.componentRef.setInput('cell', {
+        value: '5' as CellValue,
+        possibleValues: freshCandidates(),
+        readonly: false,
+      });
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.value).toBeNull();
+      expect(edited).toHaveBeenCalledTimes(1);
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('is silent on a readonly cell in play mode — a given is not the player\'s to erase', () => {
+      fixture.componentRef.setInput('cell', {
+        value: '5' as CellValue,
+        possibleValues: freshCandidates(),
+        readonly: true,
+      });
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.value).toBe('5');
+      expect(edited).not.toHaveBeenCalled();
+    });
+
+    it('blanks every candidate in notes mode — silently', () => {
+      const marks = freshCandidates();
+      marks['3'] = true;
+      marks['7'] = false;
+      fixture.componentRef.setInput('cell', {
+        value: null,
+        possibleValues: marks,
+        readonly: false,
+      });
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      for (const value of ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as CellValue[]) {
+        expect(component.cell.possibleValues[value]).toBeNull();
+      }
+      // blanking candidates is a pencil act: no edit is announced
+      expect(edited).not.toHaveBeenCalled();
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('un-gives the clue in puzzle mode — value and readonly bookkeeping', () => {
+      fixture.componentRef.setInput('cell', {
+        value: '5' as CellValue,
+        possibleValues: freshCandidates(),
+        readonly: true,
+      });
+      fixture.componentRef.setInput('inputMode', 'PUZZLE');
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      expect(component.cell.value).toBeNull();
+      // the leave-empty bookkeeping: a cleared clue is no longer a given
+      expect(component.cell.readonly).toBe(false);
+      expect(edited).toHaveBeenCalledTimes(1);
+    });
+
+    it('the armed eraser never reaches a flagged clue — the tap only selects it', () => {
+      fixture.componentRef.setInput('cell', {
+        value: '4' as CellValue,
+        possibleValues: freshCandidates(),
+        readonly: true,
+        needsCheck: true,
+        checkCandidates: ['4', '7'] as CellValue[],
+      });
+      fixture.componentRef.setInput('inputMode', 'PUZZLE');
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+
+      clickCell();
+
+      // the flag comes before the armed action (gotcha 16): the guess stands
+      // untouched, nothing is announced — the board's keypad is the flagged
+      // clue's check surface, where the Empty answer lives instead
+      expect(component.cell.value).toBe('4');
+      expect(component.cell.needsCheck).toBe(true);
+      expect(edited).not.toHaveBeenCalled();
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('silences the value-match echo — the suspended digit stops echoing', () => {
+      // the cell carries the selected digit ('1' — the fixture default): it
+      // echoes the bold while the digit arm holds
+      fixture.componentRef.setInput('cell', {
+        value: '1' as CellValue,
+        possibleValues: freshCandidates(),
+        readonly: false,
+      });
+      fixture.detectChanges();
+      const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      expect(button.classList.contains('selected')).toBe(true);
+
+      // the eraser takes the arm: the digit is suspended, and its echo goes
+      // quiet with it
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+      expect(button.classList.contains('selected')).toBe(false);
+
+      // disarming brings the echo back — suspended, not erased
+      fixture.componentRef.setInput('armedEraser', false);
+      fixture.detectChanges();
+      expect(button.classList.contains('selected')).toBe(true);
+    });
+
+    it('silences the candidate echo in notes mode too', () => {
+      const marks = freshCandidates();
+      marks['1'] = true;
+      fixture.componentRef.setInput('cell', {
+        value: null,
+        possibleValues: marks,
+        readonly: false,
+      });
+      fixture.componentRef.setInput('inputMode', 'POSSIBLE_VALUES');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.possible_value.selected')).not.toBeNull();
+
+      fixture.componentRef.setInput('armedEraser', true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.possible_value.selected')).toBeNull();
     });
   });
 

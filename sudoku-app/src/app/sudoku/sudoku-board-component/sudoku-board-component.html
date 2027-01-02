@@ -12,8 +12,11 @@
               [conflicting]="conflicts().has(cell)"
               [wrong]="wrong().has(cell)"
               [hideNotes]="overlay() !== null"
+              [focused]="selectedCell === cell"
+              [selectOnly]="!boardMode"
+              [armedEraser]="armedEraser"
               (edited)="cellEdited(cell)"
-              (clicked)="clicked.emit()"
+              (clicked)="cellClicked(cell)"
             />
           }
         </div>
@@ -199,38 +202,89 @@
         }
       }
     </div>
-    <div class="value_selector__container">
-      @for (value of cellValues; track $index) {
+    <!-- The keypad: the board's ONLY input surface (the key-bar is gone). A
+         3×3 pad of digits with the eraser, the Value/Notes toggle, and the
+         Board/Cell toggle. Cell mode (the default): a cell tap only selects
+         (the ring on the board) and the keys act on the selected cell — value
+         mode sets or toggles its digit, notes mode walks the paper cycle on
+         its candidate slot, the eraser clears its value or every one of its
+         candidates. Board mode: a key ARMS an action — a digit or the eraser —
+         and the next cell tap performs it (toggling the tap-to-apply idiom
+         the key-bar used to own). A key mirroring the armed/selected state
+         wears the filled look (a struck candidate wears the filled look PLUS
+         the diagonal strike); while the eraser holds the arm NO digit key is
+         filled — the digit arm is suspended — and the eraser itself wears a
+         thicker border; a done digit — all nine of its cells
+         placed — renders dulled but stays pressable (the board's state is the
+         player's to correct). With no cell selected the cell-mode keys are
+         inert. The Value/Notes toggle hides while entering clues (PUZZLE mode
+         — a puzzle is constructed, not solved, so there is nothing to take
+         notes on); the Board/Cell toggle stays, and needs no on-state look of
+         its own — the icon swap (table-cells ↔ crosshairs) carries the mode.
+         With a flagged clue selected on the clue-entry board the pad turns
+         into the cell's CHECK surface (`checking`): every key an explicit
+         answer — the scan's guess wears the filled look (the cell's own
+         value, not the arm), the runner-up a dashed border, the eraser the
+         single Empty button — in the orange check channel, in BOTH keypad
+         modes (gotcha 16). -->
+    <div
+      class="keypad__container"
+      [class.notes]="inputMode === 'POSSIBLE_VALUES'"
+      [class.checking]="checkMode"
+    >
+      <div class="keypad__digits">
+        @for (value of cellValues; track $index) {
+          <button
+            type="button"
+            class="keypad__key"
+            [class.filled]="isKeypadKeyFilled(value)"
+            [class.struck]="isKeypadKeyStruck(value)"
+            [class.suggested]="isKeypadKeySuggested(value)"
+            [class.done]="isKeypadKeyDone(value)"
+            [attr.aria-label]="keypadKeyAria(value)"
+            (click)="keypadDigit(value)"
+          >
+            {{ value }}
+          </button>
+        }
+      </div>
+      <div class="keypad__actions">
         <button
           type="button"
-          class="value_selector__button"
-          [class.selected]="value === selectedValue"
-          [class.notes]="inputMode === 'POSSIBLE_VALUES'"
-          [class.new_puzzle]="inputMode === 'PUZZLE'"
-          (click)="selectValue(value)"
+          class="keypad__key keypad__eraser"
+          [class.armed]="armedEraser && !checkMode"
+          [attr.aria-label]="checkMode ? 'leave the cell empty' : 'erase'"
+          (click)="keypadEraser()"
         >
-          {{ value }}
+          <fa-icon [icon]="faEraser"></fa-icon>
         </button>
-      }
-      <!-- The value/notes mode toggle. Disabled while entering clues (PUZZLE
-           mode — a puzzle is constructed, not solved, so there is nothing to
-           take notes on). -->
-      <button
-        type="button"
-        class="value_selector__button"
-        [class.notes]="inputMode === 'POSSIBLE_VALUES'"
-        [class.new_puzzle]="inputMode === 'PUZZLE'"
-        [disabled]="inputMode === 'PUZZLE'"
-        (click)="inputModeControlClicked()"
-      >
-        @if (inputMode === 'VALUE') {
-          <fa-icon [icon]="faPencil"></fa-icon>
-        } @else if (inputMode === 'POSSIBLE_VALUES') {
-          <fa-icon [icon]="faPenToSquare"></fa-icon>
-        } @else if (inputMode === 'PUZZLE') {
-          <fa-icon [icon]="faPen"></fa-icon>
+        @if (inputMode !== 'PUZZLE') {
+          <button
+            type="button"
+            class="keypad__key keypad__mode"
+            [attr.aria-label]="inputMode === 'VALUE' ? 'switch to notes' : 'switch to values'"
+            (click)="inputModeControlClicked()"
+          >
+            @if (inputMode === 'VALUE') {
+              <fa-icon [icon]="faPencil"></fa-icon>
+            } @else {
+              <fa-icon [icon]="faPenToSquare"></fa-icon>
+            }
+          </button>
         }
-      </button>
+        <button
+          type="button"
+          class="keypad__key keypad__toggle"
+          [attr.aria-label]="boardMode ? 'switch to cell mode' : 'switch to board mode'"
+          (click)="toggleBoardMode()"
+        >
+          @if (boardMode) {
+            <fa-icon [icon]="faTableCellsLarge"></fa-icon>
+          } @else {
+            <fa-icon [icon]="faCrosshairs"></fa-icon>
+          }
+        </button>
+      </div>
     </div>
   </div>
 </div>

@@ -1,6 +1,18 @@
 [
   {
     "date": "2027-01-01",
+    "title": "Keypad input",
+    "notes": [
+      "The keypad is now the board's only way to enter digits, on both the solve screen and the new-puzzle screen: tap a cell to select it — a digit it holds, or one you place, becomes the selected digit, and the board marks every cell holding that digit — then tap a digit key, the same digit pressed again toggles back off, and the eraser clears it.",
+      "A Board/Cell switch on the keypad changes how the keys work: in cell mode they act on the selected cell, and in board mode a key arms a digit or the eraser — the armed digit lights up on the pad and every cell holding it, arming the eraser puts a thick border around it and pauses the digit until it is pressed again — and the next cell you tap performs it.",
+      "Tapping a scanned clue the reader wasn't sure about on the new-puzzle screen turns the keypad orange into that cell's checking surface: the scan's guess lights up — press it to keep it — the runner-up wears a dashed outline, and the eraser becomes a single leave-empty button. Every key is an explicit answer, and nothing changes until you press one.",
+      "Every key's outline now matches its text colour — dark magenta as you enter digits, pencil green as you take notes, orange when checking a scanned clue — and a key whose value is selected wears a thicker outline of that colour: an armed digit, the selected cell's digit, a marked candidate, or the armed eraser.",
+      "Tapping quickly on the board or the keypad no longer zooms the page by accident.",
+      "A \"Default input mode\" setting in Settings chooses how the keypad starts — cell mode, as usual, or board mode."
+    ]
+  },
+  {
+    "date": "2027-01-01",
     "title": "The board celebrates",
     "notes": [
       "The board now notices the moment you place the last digit: a correct finish sends a wave rippling across the grid, fireworks light up the screen, a fanfare rings out, and a card centered on the board says \"Well done!\".",

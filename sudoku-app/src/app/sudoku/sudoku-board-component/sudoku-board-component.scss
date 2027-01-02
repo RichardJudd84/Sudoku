@@ -30,6 +30,15 @@
     display: flex;
     flex-direction: row;
 
+    /* The board + bar stack sits centered in the host, not flush left: the
+       board's side is height-constrained on wide screens — and the keypad's
+       height reservation shrinks it further — so a left-aligned stack would
+       read as off-centre the moment the board narrows below the host's width.
+       The projected overlays (the busy spinner, the completion pill) center
+       the same way — left: 50% + translateX(-50%) over the host's symmetric
+       padding — to stay exactly over the square at any --boardSide. */
+    justify-content: center;
+
     .board__container {
       flex-grow: 0;
       flex-shrink: 0;
@@ -378,47 +387,158 @@
       }
     }
 
-    .value_selector__container {
+    /* The keypad (the board's ONLY input surface — the key-bar is gone): a
+       3×3 pad of digits with the eraser, the Value/Notes toggle, and the
+       Board/Cell toggle. Sized to the board's side like the old key-bar, but
+       taller — KEYPAD_HEIGHT_FACTOR (0.45) of the side, the constant the board
+       reserves space for before sizing itself (see updateBoardSide; the
+       margin-top must match KEYPAD_MARGIN). The digits take the top three
+       quarters of the height (a 3×3 grid), the action row the bottom quarter —
+       the same 3:1 proportion the old six-column grid wore. */
+    .keypad__container {
       width: var(--boardSide);
-      display: grid;
-      grid-template-columns: repeat(10, 1fr);
+      height: calc(var(--boardSide) * 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px;
       border: 4px solid black;
       border-radius: 8px;
       margin-top: 4px;
+      background-color: lightyellow;
 
-      .value_selector__button {
-        aspect-ratio: 1;
-        border: none;
-        border-right: 1px solid black;
-        border-left: 1px solid black;
+      /* The 3×3 digit pad: three quarters of the height. */
+      .keypad__digits {
+        flex: 3;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        gap: 4px;
+      }
 
-        background-color: lightyellow;
+      /* The action row: the eraser, the Value/Notes toggle, and the Board/Cell
+         toggle — a flex row, so each shares the width equally and the row
+         re-flows when the Value/Notes toggle hides in PUZZLE mode (two buttons
+         then take half each). */
+      .keypad__actions {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        gap: 4px;
+
+        .keypad__key {
+          flex: 1;
+        }
+      }
+
+      .keypad__key {
+        position: relative;
+        /* Clipped to the key's box: the struck candidate's diagonal slash
+           (see `&.struck::after`) is sized off the key's width, and the keys
+           are wide and short — without this its rotated ends would poke past
+           the top and bottom borders. The key's own border and outline are
+           never clipped by its own overflow, so the 3px selected cue is safe. */
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        /* The key's outline takes its own font colour — darkmagenta in value
+           mode, pencil-green in notes mode — via currentColor. The
+           filled/armed key's thicker border grows inward from here, so the
+           key never changes size (see `&.filled` / `&.armed`). */
+        box-sizing: border-box;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+        background-color: white;
         color: var(--solutionColor);
         font-family: 'Courier New', Courier, monospace;
-        font-size: 0.65em;
+        font-size: 0.75em;
+        cursor: pointer;
 
         fa-icon {
           font-size: 0.7em;
         }
 
-        &.selected {
+        /* The armed/selected state echoed on the pad: board mode — the key of
+           the armed digit; cell mode — the key of the selected cell's current
+           digit (value mode) or a marked candidate slot (notes mode). The
+           digit wears the board's own selected-value styling — bold, in the
+           digit's colour (the cell's `.selected` idiom: the key's base colour
+           is the board digit colour in both modes, so the pad and the grid
+           mark the value the same way — no inversion) — PLUS the pad's
+           thicker-border cue: a selected key is outlined at 3px, in its own
+           colour (currentColor), growing inward so the key keeps its size. */
+        &.filled {
           font-weight: 700;
+          border-width: 3px;
         }
 
-        &.notes {
-          color: var(--possibleValueColor);
+        /* The notes-mode struck candidate: filled like a written one, with a
+           diagonal through it — the paper idiom for "ruled out, but I saw
+           it", the same slash the hint's candidate picture wears. */
+        &.struck::after {
+          content: '';
+          position: absolute;
+          left: 20%;
+          right: 20%;
+          top: 50%;
+          height: max(1.5px, calc(var(--boardSide, 300px) * 0.005));
+          background-color: currentColor;
+          transform: rotate(-45deg);
         }
 
-        &.new_puzzle {
-          color: var(--puzzleColor);
+        /* A done digit — all nine of its cells placed: dulled, but the key
+           stays pressable (the board's state is the player's to correct). */
+        &.done {
+          opacity: 0.45;
         }
 
-        &:nth-child(1) {
-          border-left: none;
+        /* The eraser's arm (board mode): the same thicker-border cue the
+           filled digit keys wear — the eraser IS the selected thing while it
+           holds the arm, so its key is outlined at 3px (in its own colour,
+           growing inward). The armed digit steps aside while it holds the arm
+           (no key is filled, the board's bold echo goes quiet). The Board/Cell
+           toggle needs no on-state look of its own: its icon swap
+           (table-cells ↔ crosshairs) carries the mode. */
+        &.armed {
+          border-width: 3px;
         }
+      }
 
-        &:nth-child(10) {
-          border-right: none;
+      /* Notes mode: the pad's keys take the pencil-mark green — the same
+         tint the board's candidates wear, so a filled key reads bold green:
+         exactly the written candidate it mirrors. The armed eraser takes the
+         green too, thicker border and all — the pad reads in one colour, the
+         mode's (value mode keeps every key, eraser included, in the digit
+         magenta). */
+      &.notes .keypad__key {
+        color: var(--possibleValueColor);
+      }
+
+      /* Check mode (a flagged clue selected on the clue-entry board): the pad
+         IS the clue's check surface — every key takes the orange check
+         channel (the tint the flagged clue's own dashed outline wears, so pad
+         and clue read as one surface), the container's border with it. The
+         guess keeps the filled look (bold + 3px solid), the runner-up wears
+         the dashed 3px border — a hint, not the answer — and the eraser is
+         the single Empty button. Same geometry, same thicker-border cue;
+         only the channel changes. */
+      &.checking {
+        border-color: var(--checkColor);
+
+        .keypad__key {
+          color: var(--checkColor);
+
+          /* The runner-up the recognizer recorded: dashed instead of solid —
+             a hint, not the answer (the guess itself wears the filled look:
+             solid + bold). The same 3px, growing inward like every selected
+             key's border, so the key keeps its size (box-sizing:
+             border-box). */
+          &.suggested {
+            border-style: dashed;
+            border-width: 3px;
+          }
         }
       }
     }

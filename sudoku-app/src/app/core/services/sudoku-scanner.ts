@@ -42,11 +42,11 @@ export function needsUserCheck(recognition: CellRecognition): boolean {
 }
 
 /**
- * The digits the check picker suggests for a flagged cell: the scan's guess
- * (so keeping it is one tap), then the runner-up the recognizer recorded as
- * the closest competing digit. Either can be missing — an ink-but-unreadable
- * cell has no guess, and a clean win has no competition. Suggestions only:
- * the picker offers every digit regardless.
+ * The digits the keypad's check mode suggests for a flagged cell: the scan's
+ * guess (so keeping it is one key), then the runner-up the recognizer
+ * recorded as the closest competing digit. Either can be missing — an
+ * ink-but-unreadable cell has no guess, and a clean win has no competition.
+ * Suggestions only: the check-mode pad offers every digit regardless.
  */
 export function checkCandidatesFor(recognition: CellRecognition): CellValue[] {
   const candidates: CellValue[] = [];

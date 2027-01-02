@@ -61,6 +61,17 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /** The menu's "default input mode" radios — the keypad's persisted default
+   *  mode: CELL mode (a tap only selects; the keys act on the selected cell)
+   *  vs BOARD mode (a key arms an action and the next cell tap performs it).
+   *  A radio's change fires only on the option that BECAME selected, so each
+   *  radio names its own mode in the template; the write persists the DEFAULT
+   *  the keypad's Board/Cell toggle starts from each session (the in-session
+   *  switch never writes back). */
+  protected onDefaultInputModeChange(mode: 'cell' | 'board'): void {
+    this.settings.update({ boardMode: mode === 'board' });
+  }
+
   private outsideClick?: (event: MouseEvent) => void;
   private readonly host: HTMLElement;
 

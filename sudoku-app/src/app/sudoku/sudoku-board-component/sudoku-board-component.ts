@@ -15,10 +15,16 @@ import { SudokuCellComponent } from './sudoku-cell-component/sudoku-cell-compone
 import { CellValue, ISudokuCell, InputMode, SudokuPuzzle } from '../models/sudoku-models';
 import { cellValues } from '../models/sudoku-constants';
 import { faPenToSquare } from '@fortawesome/free-regular-svg-icons';
-import { faPencil, faPen } from '@fortawesome/free-solid-svg-icons';
+import {
+  faCrosshairs,
+  faEraser,
+  faPencil,
+  faTableCellsLarge,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { SudokuValidator } from '../../core/services/sudoku-validator';
 import { CellConflicts, isWrongEntry } from '../domain/validation';
+import { clearAllMarks } from '../domain/notes';
 import { TechniqueStep } from '../domain/solver/board';
 
 /** A cell's centre in overlay grid units (the overlay's viewBox is 9×9, so one
@@ -46,6 +52,17 @@ const CROSS_INSET = 0.1875;
  *  it: the visible end is the head's point, and the stroke's end (wider than
  *  the head near its tip, and rounded) never pokes past it. */
 const ARROW_HEAD = 0.3;
+
+/** The keypad bar's height, as a fraction of the board side — the SCSS sizes
+ *  the bar to match (`calc(var(--boardSide) * 0.45)`). The keypad is the
+ *  board's only input surface, so the board ALWAYS reserves this space before
+ *  sizing itself (see {@link SudokuBoardComponent.updateBoardSide}), and the
+ *  taller bar never pushes the board out of the host, which clips. */
+const KEYPAD_HEIGHT_FACTOR = 0.45;
+
+/** The keypad bar's top margin (px) — reserved alongside its height. Must
+ *  match the SCSS `margin-top`. */
+const KEYPAD_MARGIN = 4;
 
 /** The hint overlay's shapes, in grid units (1 = one cell): everything the
  *  template draws for an active `TechniqueStep`. */
@@ -134,7 +151,9 @@ interface HintStepOverlay extends HintOverlay {
 export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges {
   faPenToSquare = faPenToSquare;
   faPencil = faPencil;
-  faPen = faPen;
+  faEraser = faEraser;
+  faTableCellsLarge = faTableCellsLarge;
+  faCrosshairs = faCrosshairs;
 
   protected readonly cellValues = cellValues;
   @Input({ required: true }) cells!: SudokuPuzzle;
@@ -181,8 +200,23 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  from the top-left corner — the last digit placed lands the grid. Driven
    *  by the solve view's completion assessment; off by default. */
   @Input() celebrating = false;
+  /** True while the keypad's BOARD mode is active: a keypad key arms an
+   *  action — a digit or the eraser — and tapping a cell performs it (the tap
+   *  rings the cell too). Cell mode (the default, `false`) is the keypad's
+   *  other half: a tap only selects (rings), and the keys act on the
+   *  selected cell. Driven by the keypad's own Board/Cell toggle (see
+   *  {@link boardModeChange}); each view seeds it from the settings menu's
+   *  Board mode default at construction — a session's switch never writes the
+   *  setting back. */
+  @Input() boardMode = false;
 
-  /** Re-emits the cells' placed-value edits (tap, key, or check-picker choice —
+  /** Emits when the keypad's Board/Cell toggle flips the mode — the
+   *  two-way companion to {@link boardMode} (the views bind
+   *  `[(boardMode)]`, seeding it from the settings default and keeping the
+   *  session's choice in their own field). */
+  @Output() boardModeChange = new EventEmitter<boolean>();
+
+  /** Re-emits the cells' placed-value edits (tap, key, or check-mode answer —
    *  never pencil-mark toggles, which emit nothing) so a consumer can react to
    *  board changes. The new-puzzle view uses this to re-rate the puzzle's
    *  difficulty live. Wholesale replacements (a scan, a reset) change the `cells`
@@ -196,7 +230,47 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
    *  hint card on the first tap of the puzzle. */
   @Output() clicked = new EventEmitter<void>();
 
+  /** The armed digit. Board mode: the digit a keypad key arms — the next
+   *  cell tap places it (or cycles its candidate slot in notes mode) — and
+   *  the digit the pad's filled look mirrors; only the keypad moves it (a
+   *  cell tap never re-arms). While the eraser holds the arm the digit is
+   *  suspended, not erased: no key is filled and the board's value-match
+   *  echo falls silent until the eraser is disarmed (see `armedEraser`).
+   *  Cell mode: the digit the cells' value-match
+   *  idiom echoes (the bold `.selected` digit, the highlighted candidate) —
+   *  it follows the player's focus on the board: tapping a valued cell, or
+   *  placing a value (keypad, keyboard entry, check-mode answer), makes that
+   *  value the selected value (see `followCellValue`); an empty cell leaves
+   *  it alone, and a cell's keyboard entry updates it directly. */
   protected selectedValue: CellValue = '1';
+
+  /** The cell the board's selection ring marks — set by the tap that
+   *  selects it, in every keypad mode (a board-mode tap performs the armed
+   *  action AND rings; a cell-mode tap only rings). The cell-mode keypad
+   *  keys act on it. `null` — nothing selected: the keys are inert. Cells
+   *  are plain objects shared by reference, so a wholesale replacement with
+   *  fresh cells simply stops matching (nothing rings); a reset keeps the
+   *  same cells, selection and all. */
+  protected selectedCell: ISudokuCell | null = null;
+
+  /** Board mode only: the eraser holds the arm — the next cell tap erases
+   *  (the value, or every candidate in notes mode) instead of placing the
+   *  armed digit — and the armed digit steps aside with it: the pad shows
+   *  no filled key, the board's value-match echo falls silent (the cell's
+   *  `armedEraser` input guards it there too), and the eraser itself wears a
+   *  thicker border. Pressing it again
+   *  disarms and the digit arm comes back (suspended, not erased); a digit
+   *  key disarms it outright; flipping the Board/Cell toggle clears it (a
+   *  stale arm never survives the round trip). Cell mode ignores it: the
+   *  eraser acts on the selected cell immediately. */
+  protected armedEraser = false;
+
+  /** The digits whose nine cells are all filled (every occurrence placed on
+   *  the board): the keypad's value keys for them render dulled — but stay
+   *  pressable, the board's state is the player's to correct. Recomputed with
+   *  the conflicts (every placed-value edit, wholesale replacement, input
+   *  change). */
+  protected readonly doneDigits = signal<ReadonlySet<CellValue>>(new Set());
 
   /** The conflicting cells and the units they violate. Cells mutate in place,
    *  so edits arrive through the cell's `edited` event rather than input
@@ -237,6 +311,10 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     // and rebuild
     this.revalidate();
     this.rebuildHint();
+    // the keypad's appearance changes what the host must fit (the taller bar
+    // reserves space — see updateBoardSide), so the board re-sizes on every
+    // input change; the no-op guard inside keeps a same-size rewrite away
+    this.updateBoardSide();
   }
 
   ngAfterViewInit(): void {
@@ -254,8 +332,17 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     this.resizeObserver?.disconnect();
   }
 
-  protected selectValue(value: CellValue) {
-    this.selectedValue = value;
+  /** The keypad's Board/Cell toggle: flips the board between board mode (a
+   *  key arms an action — a digit or the eraser — and a cell tap performs
+   *  it) and cell mode (a tap only selects, the keys act on the selected
+   *  cell). Per session — the views seed `boardMode` from the settings
+   *  menu's default at construction and the switch never writes back. The
+   *  eraser's arm clears with the flip: a stale arm never survives the round
+   *  trip. */
+  protected toggleBoardMode(): void {
+    this.boardMode = !this.boardMode;
+    this.armedEraser = false;
+    this.boardModeChange.emit(this.boardMode);
   }
 
   protected inputModeControlClicked() {
@@ -271,19 +358,314 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     }
   }
 
-  /** A cell's placed value changed (tap, key, or the check picker): revalidate
-   *  the whole board and let consumers know (see `edited`). */
+  /** A cell was tapped (any mode, whether or not the tap changes anything):
+   *  the tap selects the cell — the ring follows every tap, in both keypad
+   *  modes — and in cell mode the selected value follows the cell too (a
+   *  valued cell makes that value the selected value, see
+   *  `followCellValue`). The touch is re-announced to consumers (the solve
+   *  view closes its hint card on it). What the tap DOES beyond ringing is
+   *  the cell's own business: cell mode (select-only), board mode (the armed
+   *  action), a flagged clue's select-only tap (which turns the keypad into
+   *  its check surface, see `checkMode` — gotcha 16). */
+  protected cellClicked(cell: ISudokuCell): void {
+    this.selectedCell = cell;
+    // A flagged clue's guess is NOT confirmed: selecting it must not drive
+    // the value-match echo — check mode's filled look comes from the cell's
+    // own value instead (see `isKeypadKeyFilled`).
+    if (!(this.inputMode === 'PUZZLE' && cell.needsCheck)) {
+      this.followCellValue(cell);
+    }
+    this.clicked.emit();
+  }
+
+  /** True while the selected cell is a flagged clue on the clue-entry board:
+   *  the keypad turns into the cell's check surface — every key an explicit
+   *  answer (gotcha 16): a digit confirms or replaces the scan's guess, the
+   *  eraser is the single Empty button. Check mode ignores `boardMode` —
+   *  no armed action can ever execute on a flagged cell — and dissolves the
+   *  moment the selection moves or the flag is spent. */
+  protected get checkMode(): boolean {
+    return this.inputMode === 'PUZZLE' && (this.selectedCell?.needsCheck ?? false);
+  }
+
+  /** Cell mode: the selected value follows the cell's placed value — a cell
+   *  that carries a value makes that value the selected value, so the
+   *  board's value-match idiom (every cell holding it, bold — the cell's
+   *  `.selected` look) marks the digit the selection or the edit landed on,
+   *  exactly as board mode's armed digit does. An empty cell leaves the
+   *  selected value alone (a toggle-off or an erase is not a set), and board
+   *  mode never follows — there `selectedValue` is the arm, and only the
+   *  keypad moves it. */
+  private followCellValue(cell: ISudokuCell): void {
+    if (!this.boardMode && cell.value) {
+      this.selectedValue = cell.value;
+    }
+  }
+
+  /** A keypad digit key was pressed. Board mode: the key ARMS the digit (the
+   *  eraser's arm disarms) — the next cell tap performs it. Cell mode: the
+   *  selected cell takes the digit — or gives it back, when the key matches
+   *  the cell's current value (the tap-to-toggle the cell taps share; the
+   *  eraser is the explicit clear). Inert without a selection; inert on a
+   *  given outside clue construction (see {@link canApplyTo}). In PUZZLE
+   *  mode a placed digit IS a given — the entry state — and the toggle-off
+   *  clears it back to an ordinary empty cell. The edit flows through
+   *  `cellEdited` — the same revalidation + `edited` emit a cell tap
+   *  produces — so the solve view's hint dismissal and completion check ride
+   *  along. */
+  protected keypadDigit(value: CellValue): void {
+    // Check mode: the selected cell is a flagged clue — every digit key is
+    // an explicit ANSWER on it, in BOTH keypad modes (no armed action gets a
+    // say: a flagged cell is never edited by an armed action, gotcha 16).
+    // The answer lands the digit as a given and spends the flag with its
+    // suggestions (see `answerCheck`).
+    if (this.checkMode) {
+      this.answerCheck(value);
+      return;
+    }
+    if (this.boardMode) {
+      this.selectedValue = value;
+      this.armedEraser = false;
+      return;
+    }
+    const cell = this.selectedCell;
+    if (!cell || !this.canApplyTo(cell)) {
+      return;
+    }
+    if (this.inputMode === 'POSSIBLE_VALUES') {
+      // Notes mode: the paper cycle on the digit's candidate slot — write,
+      // strike, erase — the same cycle a pencil-mode tap walks (and like a
+      // pencil-mode tap, it emits nothing: candidates are never validated)
+      const current = cell.possibleValues[value];
+      cell.possibleValues[value] = current === null ? true : current === true ? false : null;
+      return;
+    }
+    cell.value = cell.value === value ? null : value;
+    if (this.inputMode === 'PUZZLE') {
+      // clue construction: a placed digit is a given (the entry state), the
+      // toggle-off un-gives it — the readonly bookkeeping a cell tap's
+      // PUZZLE path performs
+      cell.readonly = cell.value !== null;
+    }
+    this.cellEdited(cell);
+  }
+
+  /** The keypad's eraser key was pressed. Board mode: the key ARMS the
+   *  eraser — toggled, pressing it again disarms, back to the digit — and
+   *  the next cell tap erases. Cell mode, value mode: the selected cell's
+   *  value is cleared (the explicit clear beside the tap-to-toggle); notes
+   *  mode: every one of the selected cell's candidates is cleared — a blank
+   *  candidate grid, the fresh-page act on one cell. Inert without a
+   *  selection or where the digit keys are (see {@link canApplyTo}); in
+   *  PUZZLE mode the erase also un-gives the cell — the leave-empty
+   *  bookkeeping. */
+  protected keypadEraser(): void {
+    // Check mode: the eraser is the check surface's single Empty button —
+    // the guess was wrong and there is no digit (the answer lands the cell
+    // empty, un-given, and spends the flag; see `answerCheckEmpty`).
+    if (this.checkMode) {
+      this.answerCheckEmpty();
+      return;
+    }
+    if (this.boardMode) {
+      this.armedEraser = !this.armedEraser;
+      return;
+    }
+    const cell = this.selectedCell;
+    if (!cell || !this.canApplyTo(cell)) {
+      return;
+    }
+    if (this.inputMode === 'POSSIBLE_VALUES') {
+      clearAllMarks(cell.possibleValues);
+      return;
+    }
+    if (cell.value === null) {
+      return;
+    }
+    if (this.inputMode === 'PUZZLE') {
+      cell.readonly = false;
+    }
+    cell.value = null;
+    this.cellEdited(cell);
+  }
+
+  /** Whether the cell-mode keypad keys may act on this cell. A given (a
+   *  readonly cell) is not the player's to edit outside clue construction —
+   *  and in PUZZLE mode readonly is the entry state, so a scanned given IS
+   *  correctable from the pad (the act the key-bar's taps performed). A
+   *  flagged clue is blocked here too — a defensive guard: the check-mode
+   *  keypad routes its answers before this gate is ever reached, so no
+   *  armed or cell-mode path can land on a flagged cell (gotcha 16). */
+  private canApplyTo(cell: ISudokuCell): boolean {
+    if (cell.readonly && this.inputMode !== 'PUZZLE') {
+      return false;
+    }
+    if (cell.needsCheck && this.inputMode === 'PUZZLE') {
+      return false;
+    }
+    return true;
+  }
+
+  /** The check-mode keypad's digit answer: the chosen digit — the scan's
+   *  guess kept, or a correction — lands on the flagged cell as a given,
+   *  and the flag with its suggestions is spent. Routes through `cellEdited`
+   *  so the revalidation and the `edited` emit ride along; the spent flag
+   *  dissolves check mode on the next change-detection pass. */
+  private answerCheck(value: CellValue): void {
+    const cell = this.selectedCell;
+    if (!cell) {
+      return;
+    }
+    cell.value = value;
+    cell.readonly = true;
+    cell.needsCheck = false;
+    cell.checkCandidates = undefined;
+    this.cellEdited(cell);
+  }
+
+  /** The check-mode keypad's Empty answer (the eraser key, repurposed — the
+   *  pad's single empty button): the guess was wrong and there is no digit.
+   *  The value clears, the cell un-readonlys, and the flag with its
+   *  suggestions is spent. */
+  private answerCheckEmpty(): void {
+    const cell = this.selectedCell;
+    if (!cell) {
+      return;
+    }
+    cell.value = null;
+    cell.readonly = false;
+    cell.needsCheck = false;
+    cell.checkCandidates = undefined;
+    this.cellEdited(cell);
+  }
+
+  /** Whether a keypad key wears its highlighted (filled) look. Board mode:
+   *  the ARMED digit — the action the next cell tap performs — in both value
+   *  and notes mode; while the eraser holds the arm NO key is filled — the
+   *  digit arm is suspended and the eraser takes the arm's thicker border
+   *  (see `armedEraser`). Cell mode, value mode: the key of the selected
+   *  cell's current value — what the cell holds, echoed on the pad. Cell
+   *  mode, notes mode: a candidate slot the player has marked (`true`
+   *  written or `false` struck — both are marks; `null` is blank). Check
+   *  mode: the scan's guess, echoed from the CELL's own value — not the arm
+   *  (the pad mirrors the clue, not the board mode's selection). Plain —
+   *  never filled — with no selection. */
+  protected isKeypadKeyFilled(value: CellValue): boolean {
+    if (this.checkMode) {
+      return this.selectedCell?.value === value;
+    }
+    if (this.boardMode) {
+      return !this.armedEraser && this.selectedValue === value;
+    }
+    const cell = this.selectedCell;
+    if (!cell) {
+      return false;
+    }
+    if (this.inputMode === 'POSSIBLE_VALUES') {
+      return cell.possibleValues[value] !== null;
+    }
+    return cell.value === value;
+  }
+
+  /** Whether a keypad key wears the dashed runner-up border: in check mode,
+   *  a digit the recognizer recorded as the closest competitor (the
+   *  suggestions behind the flag) that is NOT the cell's current guess —
+   *  a hint, not the answer (the guess itself wears the filled look).
+   *  Never outside check mode. */
+  protected isKeypadKeySuggested(value: CellValue): boolean {
+    if (!this.checkMode) {
+      return false;
+    }
+    const cell = this.selectedCell;
+    return (
+      cell !== null && value !== cell.value && (cell.checkCandidates?.includes(value) ?? false)
+    );
+  }
+
+  /** The digit key's aria-label: in check mode the pad's keys say what they
+   *  do — "keep 4" for the guess, the runner-up named as such, every other
+   *  digit "enter 4" (the check surface is a different semantic surface from
+   *  the pad's plain digits). Null outside check mode, where the key's own
+   *  text is the label. */
+  protected keypadKeyAria(value: CellValue): string | null {
+    if (!this.checkMode) {
+      return null;
+    }
+    if (this.isKeypadKeyFilled(value)) {
+      return `keep ${value}`;
+    }
+    if (this.isKeypadKeySuggested(value)) {
+      return `${value}, runner-up`;
+    }
+    return `enter ${value}`;
+  }
+
+  /** Whether a keypad key wears the diagonal strike-through: the notes-mode
+   *  struck candidate (`false`) — highlighted (see {@link
+   *  isKeypadKeyFilled}) and crossed out, the paper cycle's middle state.
+   *  Board mode never strikes: there is no target cell to mirror a struck
+   *  candidate from (the arm is a digit, not a cell's state). */
+  protected isKeypadKeyStruck(value: CellValue): boolean {
+    if (this.boardMode) {
+      return false;
+    }
+    const cell = this.selectedCell;
+    return (
+      cell !== null && this.inputMode === 'POSSIBLE_VALUES' && cell.possibleValues[value] === false
+    );
+  }
+
+  /** Whether a keypad key is dulled as a done digit: one whose nine cells are
+   *  all filled (value mode only — notes mode mirrors candidate state
+   *  instead). Dulled, never disabled: the board's state is the player's to
+   *  correct, so the key still presses. */
+  protected isKeypadKeyDone(value: CellValue): boolean {
+    return this.inputMode === 'VALUE' && this.doneDigits().has(value);
+  }
+
+  /** A cell's placed value changed (tap, key, or the check-mode keypad): revalidate
+   *  the whole board and let consumers know (see `edited`). In cell mode the
+   *  selected value follows the new value too (see `followCellValue`) — a
+   *  value that just landed becomes the selected value. */
   protected cellEdited(cell: ISudokuCell): void {
+    this.followCellValue(cell);
     this.revalidate();
     this.edited.emit();
   }
 
   /** Both live marks re-run together: every trigger (a placed-value edit, a
    *  wholesale replacement, an input change — the settings toggle arriving
-   *  mid-session) re-evaluates conflicts and wrong entries in one pass. */
+   *  mid-session) re-evaluates conflicts and wrong entries in one pass. The
+   *  keypad's done-digit set rides the same pass (it is derived state too,
+   *  and the keypad shows on the solve view, where `validate` is off — so its
+   *  recompute is unconditional, unlike the two marks above). */
   private revalidate(): void {
     this.revalidateConflicts();
     this.revalidateWrong();
+    this.revalidateDone();
+  }
+
+  /** The digits whose nine cells are all filled (every occurrence placed on
+   *  the board): the keypad's value keys for them render dulled — but stay
+   *  pressable, the board's state is the player's to correct. One counting
+   *  pass over the board; a digit reaching nine is done, and only ever grows
+   *  from there (an edit that empties a cell drops it back out). */
+  private revalidateDone(): void {
+    const counts = new Map<CellValue, number>();
+    for (const row of this.cells) {
+      for (const cell of row) {
+        if (cell.value != null) {
+          counts.set(cell.value, (counts.get(cell.value) ?? 0) + 1);
+        }
+      }
+    }
+    const done = new Set<CellValue>();
+    for (const [value, count] of counts) {
+      if (count >= 9) {
+        done.add(value);
+      }
+    }
+    this.doneDigits.set(done);
   }
 
   private revalidateConflicts(): void {
@@ -589,7 +971,14 @@ export class SudokuBoardComponent implements AfterViewInit, OnDestroy, OnChanges
     const padH = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     const padV = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
     const widthLimit = this.host.clientWidth - padH;
-    const heightLimit = (this.host.clientHeight - padV - 16) * 0.9;
+    const available = this.host.clientHeight - padV;
+    // The keypad bar is taller than the old key-bar's thin profile: the
+    // board and the bar must TOGETHER fit the host, which clips overflow (the
+    // ResizeObserver-loop guard). The bar's height is KEYPAD_HEIGHT_FACTOR of
+    // the board's side plus its top margin, so the side has to leave room for
+    // both: side * (1 + factor) + margin <= available. The keypad is the
+    // board's only input surface now, so this reservation is unconditional.
+    const heightLimit = (available - KEYPAD_MARGIN) / (1 + KEYPAD_HEIGHT_FACTOR);
     const side = Math.max(0, Math.min(widthLimit, heightLimit));
     if (side === this.lastBoardSide) {
       // a height-only change can leave the side untouched; rewriting the
